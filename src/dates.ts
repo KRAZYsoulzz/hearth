@@ -85,6 +85,10 @@ export function formatDue(iso: string): string {
   })
 }
 
+export function formatMonthDay(iso: string): string {
+  return parseISODate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
 export function formatClock(value: string | null): string | null {
   if (!value) return null
   const [hRaw, mRaw] = value.slice(0, 5).split(':')

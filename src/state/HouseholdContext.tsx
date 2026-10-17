@@ -10,17 +10,22 @@ import {
   markPipSeen,
   planWeek,
   removeChore,
+  addIngredientsToGroceries,
   removeEvent,
   removeGrocery,
   removeInstance,
   removeMeal,
   removePerson,
+  removeRecipe,
   removeReminder,
   renameHousehold,
   reopenReminder,
+  restoreEventDate,
   saveEvent,
   saveMeal,
+  saveRecipe,
   saveReminder,
+  skipEventDate,
   sendMessage,
   setInstance,
   setMessageStatus,
@@ -29,11 +34,12 @@ import {
   updatePerson,
   type EventInput,
   type MealInput,
+  type RecipeInput,
   type ReminderInput,
   type Result,
 } from '../lib/mutate.ts'
 import { resetLocal, saveLocal } from '../lib/storage.ts'
-import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, shouldRetryNotice, subscribe, supabase, type Boot } from '../lib/supabase.ts'
+import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
 import type { AvatarId, Data, MessageStatus, Status } from '../types.ts'
 
 type State = {
@@ -71,7 +77,13 @@ type Api = State & {
   removeGrocery: (id: string) => void
   clearDoneGroceries: () => void
   saveEvent: (input: EventInput) => void
+  skipEventDate: (id: string, date: string) => void
+  restoreEventDate: (id: string, date: string) => void
   removeEvent: (id: string) => void
+  saveRecipe: (input: RecipeInput) => string | undefined
+  removeRecipe: (id: string) => void
+  addIngredientsToGroceries: (recipeId: string) => void
+  uploadRecipePhoto: (recipeId: string, file: File) => Promise<string>
   sendMessage: (personId: string, text: string) => void
   setMessageStatus: (id: string, status: MessageStatus) => void
   markPipSeen: () => void
@@ -117,6 +129,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     })
   }, [applyBoot])
 
+  const [generation, setGeneration] = useState(schemaGeneration)
+
+  useEffect(() => onSchemaChange(() => setGeneration(schemaGeneration())), [])
+
   useEffect(() => {
     refresh(false)
   }, [refresh])
@@ -155,17 +171,17 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         setState((current) => ({ ...current, error: friendly(error) }))
       })
     })
-  }, [state.mode, state.data?.household.id, reload])
+  }, [state.mode, state.data?.household.id, reload, generation])
 
-  const commit = useCallback((mutator: (data: Data) => Result) => {
+  const commit = useCallback((mutator: (data: Data) => Result): string | undefined => {
     const current = dataRef.current
     if (!current) return
     const result = mutator(current)
     if (result.error) {
       setState((prev) => ({ ...prev, error: result.error ?? 'Something went sideways.' }))
-      return
+      return result.error
     }
-    if (result.changes.length === 0 && result.data === current) return
+    if (result.changes.length === 0 && result.data === current) return undefined
     dataRef.current = result.data
     setState((prev) => ({ ...prev, data: result.data, error: null }))
     if (modeRef.current === 'local') {
@@ -250,7 +266,28 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     removeGrocery: (id) => commit((data) => removeGrocery(data, id)),
     clearDoneGroceries: () => commit((data) => clearDoneGroceries(data)),
     saveEvent: (input) => commit((data) => saveEvent(data, input)),
+    skipEventDate: (id, date) => commit((data) => skipEventDate(data, id, date)),
+    restoreEventDate: (id, date) => commit((data) => restoreEventDate(data, id, date)),
     removeEvent: (id) => commit((data) => removeEvent(data, id)),
+    saveRecipe: (input) => commit((data) => saveRecipe(data, input)),
+    removeRecipe: (id) => commit((data) => removeRecipe(data, id)),
+    addIngredientsToGroceries: (recipeId) => commit((data) => addIngredientsToGroceries(data, recipeId)),
+    uploadRecipePhoto: async (recipeId, file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        const message = 'Photos need to be 5 MB or smaller.'
+        setState((prev) => ({ ...prev, error: message }))
+        throw new Error(message)
+      }
+      try {
+        if (modeRef.current === 'local') return await readPhoto(file)
+        const householdId = dataRef.current?.household.id
+        if (!householdId) throw new Error('Open the hearth first.')
+        return await uploadRecipePhoto(householdId, recipeId, file)
+      } catch (error) {
+        setState((prev) => ({ ...prev, error: friendly(error) }))
+        throw error
+      }
+    },
     sendMessage: (personId, text) => commit((data) => sendMessage(data, personId, text)),
     setMessageStatus: (id, next) => commit((data) => setMessageStatus(data, id, next)),
     markPipSeen: () => commit((data) => markPipSeen(data)),
@@ -268,4 +305,13 @@ export function useHousehold(): Api {
   const value = useContext(HouseholdContext)
   if (!value) throw new Error('useHousehold must be used inside HouseholdProvider')
   return value
+}
+
+function readPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(new Error('That photo could not be read.'))
+    reader.readAsDataURL(file)
+  })
 }

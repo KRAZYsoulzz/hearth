@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { addDays, formatDayHeading } from '../dates.ts'
+import { addDays, formatClock, formatDayHeading } from '../dates.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
+import type { Meal } from '../types.ts'
 import { Empty, PersonChips } from './bits.tsx'
+import { RecipeCard, RecipeSheet } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function MealsView({ weekStart, selected, today, onSelect, onShift, onToday }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
@@ -11,6 +13,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const [pane, setPane] = useState<'dinner' | 'groceries'>('dinner')
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   if (!data) return null
   const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
@@ -33,16 +36,22 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
           {meals.length === 0 && !adding && <Empty title="No dinner yet" body="Add whatever is cooking, who is at the stove, and a recipe link if you have one." />}
           {meals.map((meal) => {
             const cook = data.people.find((person) => person.id === meal.cookId)
-            const recipe = safeHttpUrl(meal.recipeUrl)
+            const link = safeHttpUrl(meal.recipeUrl)
+            const recipe = data.recipes.find((item) => item.id === meal.recipeId)
+            const when = formatClock(meal.dinnerTime)
             if (editing === meal.id) {
-              return <MealForm key={meal.id} date={selected} initial={{ id: meal.id, title: meal.title, notes: meal.notes, recipeUrl: meal.recipeUrl, cookId: meal.cookId }} onDone={() => setEditing(null)} />
+              return <MealForm key={meal.id} date={selected} initial={meal} onDone={() => setEditing(null)} />
             }
             return (
-              <article key={meal.id} className="card">
+              <article key={meal.id} className="card meal-card">
+                <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
                 <h3>{meal.title}</h3>
                 <p className="meta">{cook ? `${cook.name} is cooking` : 'Cook not set'}</p>
                 {meal.notes && <p>{meal.notes}</p>}
-                {recipe && <a href={recipe} target="_blank" rel="noreferrer">Recipe</a>}
+                {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
+                {recipe ? <RecipeCard recipe={recipe} onEdit={() => setRecipeMeal(meal)} /> : (
+                  <button className="btn secondary" type="button" onClick={() => setRecipeMeal(meal)}>Add a recipe card</button>
+                )}
                 <div className="row-actions">
                   <button className="text-btn" type="button" onClick={() => setEditing(meal.id)}>Edit</button>
                   <button className="text-btn" type="button" onClick={() => api.removeMeal(meal.id)}>Remove</button>
@@ -73,26 +82,37 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
           {groceries.some((item) => item.done) && <button className="btn secondary" type="button" onClick={() => api.clearDoneGroceries()}>Clear done</button>}
         </>
       )}
+      {recipeMeal && (
+        <RecipeSheet
+          meal={recipeMeal}
+          recipe={data.recipes.find((item) => item.id === recipeMeal.recipeId) ?? null}
+          onClose={() => setRecipeMeal(null)}
+        />
+      )}
     </div>
   )
 }
 
-function MealForm({ date, initial, onDone }: { date: string; initial?: { id: string; title: string; notes: string; recipeUrl: string; cookId: string | null }; onDone: () => void }) {
+function MealForm({ date, initial, onDone }: { date: string; initial?: Meal; onDone: () => void }) {
   const api = useHousehold()
   const people = api.data?.people ?? []
   const [title, setTitle] = useState(initial?.title ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [recipeUrl, setRecipeUrl] = useState(initial?.recipeUrl ?? '')
   const [cookId, setCookId] = useState<string | null>(initial?.cookId ?? null)
+  const [dinnerTime, setDinnerTime] = useState(initial?.dinnerTime ?? (initial ? '' : '18:00'))
   return (
     <form className="card stack" onSubmit={(event) => {
       event.preventDefault()
       if (!title.trim()) return
-      api.saveMeal({ id: initial?.id, date, title, notes, recipeUrl, cookId })
+      api.saveMeal({ id: initial?.id, date, title, notes, recipeUrl, cookId, dinnerTime: dinnerTime || null })
       if (title.trim() && safeHttpUrl(recipeUrl) !== null) onDone()
     }}>
       <label>Dinner
         <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Tacos" />
+      </label>
+      <label>Dinner time
+        <input type="time" value={dinnerTime} onChange={(event) => setDinnerTime(event.target.value)} />
       </label>
       <p className="kicker">Who's cooking?</p>
       <PersonChips people={people} value={cookId} onChange={setCookId} allowClear emptyLabel="Anyone" />

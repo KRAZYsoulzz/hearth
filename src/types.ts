@@ -53,6 +53,20 @@ export type Meal = {
   notes: string
   recipeUrl: string
   cookId: string | null
+  dinnerTime: string | null
+  recipeId: string | null
+}
+
+export type Recipe = {
+  id: string
+  title: string
+  ingredients: string[]
+  steps: string
+  prepMinutes: number | null
+  cookMinutes: number | null
+  servings: number | null
+  sourceUrl: string
+  photoPath: string
 }
 
 export type GroceryItem = {
@@ -72,6 +86,9 @@ export type CalendarEvent = {
   notes: string
   daysOfWeek: number[]
   eventDate: string | null
+  allDay: boolean
+  endDate: string | null
+  exceptionDates: string[]
 }
 
 export type Message = {
@@ -118,6 +135,7 @@ export type Data = {
   messages: Message[]
   notes: AssistantNote[]
   reminders: Reminder[]
+  recipes: Recipe[]
 }
 
 export function isAvatar(value: string): value is AvatarId {

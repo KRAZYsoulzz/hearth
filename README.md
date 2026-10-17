@@ -17,7 +17,7 @@ Open [http://127.0.0.1:4731](http://127.0.0.1:4731). The dev server listens on p
 
 The public Supabase URL and publishable key are the defaults, also listed in `.env.example`. Copy that file to `.env` only if you want to point at a different project. Set `VITE_HEARTH_LOCAL=1` to skip the network and use this phone only.
 
-If the schema is not applied yet, or anonymous sign-in is off, Hearth says so and keeps the starter week in `localStorage` (`hearth.v1`). The “turned off” banner is shown only when Supabase auth settings report `anonymous_users: false`, or when sign-in fails with `anonymous_provider_disabled` and that setting is not on. Any other failure stays a connection message. Hearth rechecks that setting on its own, and **Check again** on the banner runs the check immediately. The inbox, reminders, meals, and calendar all work in that mode. House Pip does not reply until Supabase is connected.
+If the schema is not applied yet, or anonymous sign-in is off, Hearth says so and keeps the starter week in `localStorage` (`hearth.v1`). That on-phone starter includes Saturday dinner at 6:00pm with a recipe card, and an all-day cabin weekend from Oct 17 through Oct 19. The Supabase seed does not add those. The “turned off” banner is shown only when Supabase auth settings report `anonymous_users: false`, or when sign-in fails with `anonymous_provider_disabled` and that setting is not on. Any other failure stays a connection message. Hearth rechecks that setting on its own, and **Check again** on the banner runs the check immediately. The inbox, reminders, meals, and calendar all work in that mode. House Pip does not reply until Supabase is connected.
 
 Android Chrome can install Hearth. The production build includes a web manifest, a service worker that caches the app shell, and an **Install app** button when the browser offers the prompt.
 
@@ -26,9 +26,10 @@ Android Chrome can install Hearth. The production build includes a web manifest,
 Do this in the project at `https://esptevwgjgfvwdxwesgs.supabase.co`. The app does not create or change that project by itself.
 
 1. Open the SQL editor and run the whole file [`supabase/schema.sql`](supabase/schema.sql). It is idempotent: tables, policies, seed function, and realtime publication. Running it again replaces functions and policies without duplicating a household.
-2. In **Authentication → Sign In / Providers**, turn on **Anonymous sign-ins**. Each phone gets an anonymous user. Membership, not a shared password stored in the database in plain text, decides what they can read.
-3. Open Hearth, choose **Create**, name the household, and pick a passcode of at least 8 characters (a phrase, not a short pin). Creating a household inserts Gage, Alexa, Lilah, the starter chores for Sat Oct 17–Sat Oct 24 2026, and the weekly plans.
-4. On the other phones, choose **Join** and enter the same passcode.
+2. Run [`supabase/migrations/002_events_meals_recipes.sql`](supabase/migrations/002_events_meals_recipes.sql) in the same editor. It only adds columns, a reusable `recipes` table, and a private `recipe-photos` storage bucket. Existing rows stay. Hearth still opens the week if this file has not been applied yet. Dinner times, skipped dates, all-day ranges, and recipe cards save once it has been applied.
+3. In **Authentication → Sign In / Providers**, turn on **Anonymous sign-ins**. Each phone gets an anonymous user. Membership, not a shared password stored in the database in plain text, decides what they can read.
+4. Open Hearth, choose **Create**, name the household, and pick a passcode of at least 8 characters (a phrase, not a short pin). Creating a household inserts Gage, Alexa, Lilah, the starter chores for Sat Oct 17–Sat Oct 24 2026, and the weekly plans.
+5. On the other phones, choose **Join** and enter the same passcode.
 
 The passcode is bcrypt-hashed. The browser only has the publishable key (`VITE_SUPABASE_ANON_KEY`). Authenticated family members can change their own household. They cannot insert House Pip messages or morning notes. They can dismiss notes, post as themselves, and create or complete reminders.
 
@@ -54,10 +55,10 @@ Family weeks run Saturday through the next Saturday so the catch-up Saturday sta
 
 ## What the family sees
 
-- **Today** — morning notes, reminders that are due or overdue, today’s chores, dinner, and plans.
+- **Today** — morning notes, reminders that are due or overdue, today’s chores, dinner (with its time and recipe card), and plans. Skip one occurrence of a repeating or multi-day plan from the day it lands on.
 - **Chores** — the Saturday-to-Saturday week. Each visit can be to do, doing, or done, and can be assigned. Marking done pops the cottage. Repeating chores are editable. An empty week can be laid out from those repeats; the trailing Saturday stays open for catch-up.
-- **Meals** — a dinner for the day (notes, recipe link, who’s cooking) and a shared grocery list.
-- **Week** — school, gymnastics, bedtime, disc golf, and Putt Night. Alexa’s work is about 6:00am–8:00pm on alternating 2-day and 3-day weeks, with no days chosen yet. Pick days to repeat weekly, or “Just this date” for one week.
+- **Meals** — a dinner for the day, with a time, notes, who’s cooking, an optional link, and a recipe card. The grocery list can take a recipe’s ingredients. Recipe cards live in their own table so a recipe book can come later; this screen does not list the book.
+- **Week** — school, gymnastics, bedtime, disc golf, and Putt Night. Alexa’s work is about 6:00am–8:00pm on alternating 2-day and 3-day weeks, with no days chosen yet. Pick days to repeat weekly, or “Just this date” for one day or an all-day date range. A repeating plan can end on a date, and Skip this day leaves the other days alone. Dinner time shows on the selected day.
 - **Inbox** — messages and reminders. A message has an author, text, time, and status `new`, `seen`, or `handled`. House Pip replies show up as their own bubbles. A reminder has text, a due date and time, an optional person, and an optional daily or weekly repeat.
 - **Us** — rename people, colors, and avatars. The same people are used everywhere.
 
@@ -217,7 +218,7 @@ The phone does the same roll-forward when someone taps Done, including in the on
 
 ### Chores, meals, and events
 
-Chore status is `todo`, `in_progress`, or `done`. Event `days_of_week` uses `0` for Sunday through `6` for Saturday. An empty `days_of_week` and a null `event_date` means the plan is not on the calendar yet (Alexa’s work). A one-off has `event_date` set and an empty `days_of_week`.
+Chore status is `todo`, `in_progress`, or `done`. Event `days_of_week` uses `0` for Sunday through `6` for Saturday. An empty `days_of_week` and a null `event_date` means the plan is not on the calendar yet (Alexa’s work). A one-off has `event_date` set and an empty `days_of_week`. After the migration, `all_day` clears the times, `end_date` is the inclusive last day of a one-off range or the last day a weekly plan still occurs, and `exception_dates` lists days to skip. Meals can set `dinner_time` and `recipe_id`. Recipe photos go in the private `recipe-photos` bucket at `{household_id}/{recipe_id}/{file}`.
 
 ```bash
 # Edit a chore template
@@ -262,7 +263,9 @@ curl -X POST "$SUPABASE_URL/rest/v1/meals" \
     "title": "Tacos",
     "notes": "Lilah likes them mild",
     "recipe_url": "",
-    "cook_id": "ALEXA_UUID"
+    "cook_id": "ALEXA_UUID",
+    "dinner_time": "18:00",
+    "recipe_id": null
   }'
 
 # One-off event
@@ -280,8 +283,58 @@ curl -X POST "$SUPABASE_URL/rest/v1/events" \
     "leave_time": "15:20",
     "notes": "",
     "days_of_week": [],
-    "event_date": "2026-10-21"
+    "event_date": "2026-10-21",
+    "all_day": false,
+    "end_date": null,
+    "exception_dates": []
+  }'
+
+# All-day range
+curl -X POST "$SUPABASE_URL/rest/v1/events" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "title": "Cabin weekend",
+    "person_id": null,
+    "start_time": null,
+    "end_time": null,
+    "leave_time": null,
+    "notes": "",
+    "days_of_week": [],
+    "event_date": "2026-10-17",
+    "all_day": true,
+    "end_date": "2026-10-19",
+    "exception_dates": []
+  }'
+
+# Skip one occurrence. Replace the array with the full list you want to keep.
+curl -X PATCH "$SUPABASE_URL/rest/v1/events?id=eq.EVENT_UUID" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{"exception_dates":["2026-10-17"]}'
+
+# Recipe card, then point a meal at it
+curl -X POST "$SUPABASE_URL/rest/v1/recipes" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "title": "Tomato soup and grilled cheese",
+    "ingredients": ["1 can tomato soup", "butter", "sliced cheddar"],
+    "steps": "Warm the soup.\nGrill the sandwiches.",
+    "prep_minutes": 10,
+    "cook_minutes": 15,
+    "servings": 3,
+    "source_url": "",
+    "photo_path": ""
   }'
 ```
 
-PATCH the same tables with `?id=eq.UUID` to edit. Grocery rows are `grocery_items` (`name`, `done`). The same publishable-key app subscribes to realtime changes on these tables after the schema’s publication statements succeed.
+PATCH the same tables with `?id=eq.UUID` to edit. Grocery rows are `grocery_items` (`name`, `done`). The same publishable-key app subscribes to realtime changes on these tables after the schema’s publication statements succeed. Upload a recipe photo with the service role to `recipe-photos/{household_id}/{recipe_id}/{filename}` and store that path in `photo_path`. Family members can upload through the app; the bucket is not public.
