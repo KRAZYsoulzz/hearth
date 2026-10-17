@@ -47,7 +47,7 @@ export function InboxView({ active }: { active: boolean }) {
         {done.length > 0 && <button className="text-btn" type="button" onClick={() => setShowDone((value) => !value)}>{showDone ? 'Hide done' : `Show done (${done.length})`}</button>}
         {showDone && done.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setDraft(fromReminder(reminder))} />)}
       </section>
-      <section>
+      <section className="inbox-messages-card">
         <h3 className="subhead">Messages</h3>
         {data.messages.length === 0 && <Empty title="The board is quiet" body="Leave a note for the house. House Pip checks new notes when the family is connected, and replies in this thread." />}
         {data.messages.length > 0 && (
@@ -71,20 +71,20 @@ export function InboxView({ active }: { active: boolean }) {
             })}
           </div>
         )}
+        <form className="composer" onSubmit={(event) => {
+          event.preventDefault()
+          if (!chosen) return
+          api.sendMessage(chosen, text)
+          setText('')
+          localStorage.setItem('hearth.speaker', chosen)
+        }}>
+          <PersonChips people={people} value={chosen} onChange={(id) => { if (id) { setSpeaker(id); localStorage.setItem('hearth.speaker', id) } }} />
+          <div className="composer-row">
+            <input value={text} onChange={(event) => setText(event.target.value)} placeholder={chosen ? 'Write a note…' : 'Add a person first'} aria-label="Message" />
+            <button className="btn" type="submit" disabled={!chosen || !text.trim()}>Send</button>
+          </div>
+        </form>
       </section>
-      <form className="composer" onSubmit={(event) => {
-        event.preventDefault()
-        if (!chosen) return
-        api.sendMessage(chosen, text)
-        setText('')
-        localStorage.setItem('hearth.speaker', chosen)
-      }}>
-        <PersonChips people={people} value={chosen} onChange={(id) => { if (id) { setSpeaker(id); localStorage.setItem('hearth.speaker', id) } }} />
-        <div className="composer-row">
-          <input value={text} onChange={(event) => setText(event.target.value)} placeholder={chosen ? 'Write a note…' : 'Add a person first'} aria-label="Message" />
-          <button className="btn" type="submit" disabled={!chosen || !text.trim()}>Send</button>
-        </div>
-      </form>
       <Sheet open={Boolean(draft)} title={draft?.id ? 'Edit reminder' : 'New reminder'} onClose={() => setDraft(null)}>
         {draft && <ReminderForm key={draft.id ?? 'new'} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
       </Sheet>

@@ -61,20 +61,25 @@ function Shell() {
       if (isTab(hash)) setTab(hash)
     }
     window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    window.addEventListener('popstate', onHash)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener('popstate', onHash)
+    }
   }, [tab])
 
   function selectTab(next: Tab) {
+    if (next === tab && !carry) return
     setCarry(false)
     setTab(next)
     const url = `${window.location.pathname}${window.location.search}#${next}`
-    window.history.replaceState(null, '', url)
+    window.history.pushState(null, '', url)
   }
 
   function openCarry() {
     setCarry(true)
     const url = `${window.location.pathname}${window.location.search}#carry`
-    window.history.replaceState(null, '', url)
+    window.history.pushState(null, '', url)
   }
 
   function shiftWeek(dir: -1 | 1) {
