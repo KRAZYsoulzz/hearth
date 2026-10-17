@@ -27,27 +27,28 @@ export function Face({ avatar, color, size = 28, bob = false }: { avatar: FaceId
   const kid = avatar === 'lilah'
   const hair = HAIR[avatar]
   const phase = phaseOf(avatar + color)
-  const eye = kid ? 7.5 : 6.2
-  const eyeY = kid ? 33.5 : 34.5
-  const left = kid ? 22.6 : 23.8
+  const eye = kid ? 6.6 : 5.5
+  const eyeY = kid ? 39 : 38.4
+  const left = kid ? 23.4 : 24.4
   const right = 64 - left
   return (
     <span className={bob ? 'face-bob' : 'face-still'} aria-hidden="true">
       <svg className="face" width={size} height={size} viewBox="0 0 64 64">
         <circle cx="32" cy="32" r="30.5" fill="#fffaf4" stroke="#f3e0d2" strokeWidth="1" />
-        <BackBits avatar={avatar} color={color} hair={hair} />
-        <path fill={hair} d="M16 36c0-13 6.2-22 16-22s16 9 16 22c-2-8-7.5-12-16-12s-14 4-16 12z" />
-        <circle cx="32" cy="34" r="16.8" fill="#ffe8d6" />
+        <BackBits avatar={avatar} color={color} />
+        <HairCap hair={hair} />
+        <circle cx="32" cy="39" r="14.6" fill="#ffe8d6" />
+        <HairFront hair={hair} />
         {avatar === 'lilah' && <Pigtails hair={hair} color={color} />}
-        <path fill={hair} d={kid ? 'M20 26c1.6-5 6.4-7 12-7s10.4 2 12 7c-2.4-3-6.2-4.2-12-4.2s-9.6 1.2-12 4.2z' : 'M19 28.5c2-6 7-8.2 13-8.2s11 2.2 13 8.2c-2.6-3.4-6.6-4.6-13-4.6s-10.4 1.2-13 4.6z'} />
-        <path fill={color} d="M17 45c3.4-7 26.6-7 30 0 1.6 7.2-6 13-15 13s-16.6-5.8-15-13z" />
+        {avatar === 'alexa' && <Bun hair={hair} />}
+        <path fill={color} d="M18 49c3-6 25-6 28 0 1.4 6.4-5.4 10.2-14 10.2S16.6 55.4 18 49z" />
         <g className={`face-eyes d${phase}`}>
           <Eye cx={left} cy={eyeY} r={eye} />
           <Eye cx={right} cy={eyeY} r={eye} />
         </g>
-        <ellipse cx="16.5" cy="40.5" rx={kid ? 4.2 : 3.4} ry="2.5" fill="#f6a8b5" />
-        <ellipse cx="47.5" cy="40.5" rx={kid ? 4.2 : 3.4} ry="2.5" fill="#f6a8b5" />
-        <path d={kid ? 'M25 42.8c1.8 3.8 12.2 3.8 14 0' : 'M26.5 43.6c1.6 3.2 9.4 3.2 11 0'} stroke="#e08980" strokeWidth="2.7" strokeLinecap="round" fill="none" />
+        <ellipse cx="18" cy="45" rx={kid ? 3.6 : 3.1} ry="2.2" fill="#f6a8b5" />
+        <ellipse cx="46" cy="45" rx={kid ? 3.6 : 3.1} ry="2.2" fill="#f6a8b5" />
+        <path d={kid ? 'M26 46.2c1.6 3.2 10.4 3.2 12 0' : 'M27 46.4c1.4 2.8 8.6 2.8 10 0'} stroke="#e08980" strokeWidth="2.6" strokeLinecap="round" fill="none" />
         {avatar === 'gage' && <Glasses left={left} right={right} y={eyeY} r={eye + 1.5} />}
         {avatar === 'lilah' && <Bow color={color} />}
         {avatar === 'pip' && <ChefHat />}
@@ -69,17 +70,37 @@ function Eye({ cx, cy, r }: { cx: number; cy: number; r: number }) {
   )
 }
 
-function BackBits({ avatar, color, hair }: { avatar: FaceId; color: string; hair: string }) {
-  if (avatar === 'alexa') {
-    return (
-      <g>
-        <circle cx="32" cy="13" r="6.5" fill={hair} />
-        <path fill={hair} d="M15 34c-1 9 2 14 5.5 14-1.5-5-1.2-10 .2-14z" />
-        <path fill={hair} d="M49 34c1 9-2 14-5.5 14 1.5-5 1.2-10-.2-14z" />
-      </g>
-    )
-  }
-  if (avatar === 'lilah') return null
+function HairCap({ hair }: { hair: string }) {
+  return (
+    <g>
+      <ellipse cx="32" cy="30" rx="22" ry="16" fill={hair} />
+      <ellipse cx="13" cy="40" rx="8" ry="13" fill={hair} />
+      <ellipse cx="51" cy="40" rx="8" ry="13" fill={hair} />
+    </g>
+  )
+}
+
+function HairFront({ hair }: { hair: string }) {
+  return (
+    <g>
+      <path fill={hair} d="M16 38c1.4-16 8-20 16-20s14.6 4 16 20c-3.6-7.2-9-8.4-16-8.4S19.6 30.8 16 38z" />
+      <ellipse cx="16" cy="42" rx="5.4" ry="11" fill={hair} />
+      <ellipse cx="48" cy="42" rx="5.4" ry="11" fill={hair} />
+    </g>
+  )
+}
+
+function Bun({ hair }: { hair: string }) {
+  return (
+    <g>
+      <ellipse cx="32" cy="18" rx="9" ry="4" fill={hair} />
+      <circle cx="32" cy="12" r="7.4" fill={hair} />
+      <ellipse cx="29.5" cy="10" rx="2.2" ry="1.4" fill="#fff" opacity="0.28" />
+    </g>
+  )
+}
+
+function BackBits({ avatar, color }: { avatar: FaceId; color: string }) {
   if (avatar === 'bear') {
     return (
       <g>
@@ -115,10 +136,10 @@ function BackBits({ avatar, color, hair }: { avatar: FaceId; color: string; hair
 function Pigtails({ hair, color }: { hair: string; color: string }) {
   return (
     <g>
-      <circle cx="11" cy="40" r="8" fill={hair} />
-      <circle cx="53" cy="40" r="8" fill={hair} />
-      <circle cx="11" cy="40" r="3" fill={color} />
-      <circle cx="53" cy="40" r="3" fill={color} />
+      <circle cx="10" cy="46" r="8" fill={hair} />
+      <circle cx="54" cy="46" r="8" fill={hair} />
+      <circle cx="10" cy="46" r="3.1" fill={color} />
+      <circle cx="54" cy="46" r="3.1" fill={color} />
     </g>
   )
 }
@@ -135,7 +156,7 @@ function Glasses({ left, right, y, r }: { left: number; right: number; y: number
 
 function Bow({ color }: { color: string }) {
   return (
-    <g transform="translate(50 27)">
+    <g transform="translate(54 36)">
       <ellipse cx="-3.6" cy="0" rx="4" ry="2.5" fill={color} />
       <ellipse cx="3.6" cy="0" rx="4" ry="2.5" fill={color} />
       <circle r="1.7" fill="#fff6ea" />
