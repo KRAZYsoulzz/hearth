@@ -26,8 +26,22 @@ export function eventsOnDate(events: CalendarEvent[], iso: string): CalendarEven
     .sort((a, b) => sortKey(a) - sortKey(b) || a.title.localeCompare(b.title))
 }
 
+function placedOnCalendar(event: CalendarEvent): boolean {
+  return Boolean(event.eventDate) || event.daysOfWeek.length > 0
+}
+
 export function unscheduledEvents(events: CalendarEvent[]): CalendarEvent[] {
-  return events.filter((event) => !event.eventDate && event.daysOfWeek.length === 0)
+  return events.filter((event) => {
+    if (placedOnCalendar(event)) return false
+    const title = event.title.trim().toLowerCase()
+    const covered = events.some((other) =>
+      other.id !== event.id
+      && other.personId === event.personId
+      && other.title.trim().toLowerCase() === title
+      && placedOnCalendar(other),
+    )
+    return !covered
+  })
 }
 
 export function describeDays(event: CalendarEvent): string {

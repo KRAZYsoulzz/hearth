@@ -38,8 +38,8 @@ import {
   type ReminderInput,
   type Result,
 } from '../lib/mutate.ts'
-import { resetLocal, saveLocal } from '../lib/storage.ts'
-import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
+import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
+import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
 import type { AvatarId, Data, MessageStatus, Status } from '../types.ts'
 
 type State = {
@@ -118,6 +118,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setState({ ready: true, mode: 'supabase', needsGate: true, notice: null, data: null, error: null })
       return
     }
+    if (!result.data) {
+      dataRef.current = null
+      setState({ ready: true, mode: 'supabase', needsGate: false, notice: result.notice, data: null, error: null })
+      return
+    }
+    clearStoredHousehold()
     dataRef.current = result.data
     setState({ ready: true, mode: 'supabase', needsGate: false, notice: null, data: result.data, error: null })
   }, [])
@@ -138,7 +144,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   useEffect(() => {
-    if (!state.ready || state.mode !== 'local' || !state.notice || !shouldRetryNotice(state.notice)) return
+    const waiting = state.mode === 'supabase' && !state.needsGate && !state.data
+    const localRetry = state.mode === 'local' && Boolean(state.notice && shouldRetryNotice(state.notice))
+    if (!state.ready || (!waiting && !localRetry)) return
     let stopped = false
     const kick = () => {
       if (!stopped) refresh(true)
@@ -155,10 +163,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       window.clearInterval(later)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [refresh, state.mode, state.notice, state.ready])
+  }, [refresh, state.mode, state.notice, state.ready, state.needsGate, state.data])
 
   const reload = useCallback(async (householdId: string) => {
     const fresh = await fetchAll(householdId)
+    clearStoredHousehold()
     dataRef.current = fresh
     setState((current) => ({ ...current, data: fresh, needsGate: false, mode: 'supabase', ready: true, error: null }))
   }, [])
@@ -197,6 +206,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         setState((prev) => ({ ...prev, error: friendly(error) }))
         try {
           const fresh = await fetchAll(hid)
+          clearStoredHousehold()
           dataRef.current = fresh
           setState((prev) => ({ ...prev, data: fresh }))
         } catch {
@@ -204,6 +214,21 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         }
       }
     })
+  }, [])
+
+  const adoptHousehold = useCallback(async (householdId: string) => {
+    clearStoredHousehold()
+    try {
+      const fresh = await fetchAll(householdId)
+      clearStoredHousehold()
+      dataRef.current = fresh
+      modeRef.current = 'supabase'
+      setState({ ready: true, mode: 'supabase', needsGate: false, notice: null, data: fresh, error: null })
+    } catch (error) {
+      dataRef.current = null
+      modeRef.current = 'supabase'
+      setState({ ready: true, mode: 'supabase', needsGate: false, notice: NOTICES.syncFailed, data: null, error: friendly(error) })
+    }
   }, [])
 
   const api = useMemo<Api>(() => ({
@@ -221,10 +246,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         setState((prev) => ({ ...prev, error: friendly(error) }))
         return
       }
-      const fresh = await fetchAll(String(data))
-      dataRef.current = fresh
-      modeRef.current = 'supabase'
-      setState({ ready: true, mode: 'supabase', needsGate: false, notice: null, data: fresh, error: null })
+      clearStoredHousehold()
+      await adoptHousehold(String(data))
     },
     joinHousehold: async (passcode) => {
       const { data, error } = await supabase.rpc('join_household', { p_passcode: passcode })
@@ -237,10 +260,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         setState((prev) => ({ ...prev, error: 'That passcode did not open a hearth.' }))
         return
       }
-      const fresh = await fetchAll(row.id)
-      dataRef.current = fresh
-      modeRef.current = 'supabase'
-      setState({ ready: true, mode: 'supabase', needsGate: false, notice: null, data: fresh, error: null })
+      clearStoredHousehold()
+      await adoptHousehold(row.id)
     },
     renameHousehold: (name) => commit((data) => renameHousehold(data, name)),
     restoreLocal: () => {
@@ -296,7 +317,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     completeReminder: (id) => commit((data) => completeReminder(data, id)),
     reopenReminder: (id) => commit((data) => reopenReminder(data, id)),
     removeReminder: (id) => commit((data) => removeReminder(data, id)),
-  }), [commit, refresh, state, status])
+  }), [adoptHousehold, commit, refresh, state, status])
 
   return <HouseholdContext.Provider value={api}>{children}</HouseholdContext.Provider>
 }

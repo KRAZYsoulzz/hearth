@@ -14,7 +14,7 @@ import {
   mapReminder,
   type TableName,
 } from './rows.ts'
-import { loadLocal } from './storage.ts'
+import { clearStoredHousehold, loadLocal } from './storage.ts'
 import type { Data } from '../types.ts'
 
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -27,6 +27,7 @@ export type Boot =
   | { mode: 'local'; notice: string; data: Data }
   | { mode: 'supabase'; needsGate: true }
   | { mode: 'supabase'; needsGate: false; data: Data }
+  | { mode: 'supabase'; needsGate: false; data: null; notice: string }
 
 export const NOTICES = {
   local: 'This phone is keeping the week.',
@@ -34,10 +35,16 @@ export const NOTICES = {
   offline: 'The cottage could not reach Supabase, so this phone is keeping the week.',
   anonymousOff: 'Anonymous sign-in is turned off, so this phone is keeping the week.',
   catchingUp: 'Family sync is catching up, so this phone is keeping the week.',
+  signedOutage: 'The cottage could not reach Supabase. This phone is signed in, so it is waiting instead of showing a sample week.',
+  syncFailed: 'The family week did not load. This phone will not show a sample week in its place.',
 } as const
 
 export function shouldRetryNotice(notice: string): boolean {
-  return notice === NOTICES.schema || notice === NOTICES.offline || notice === NOTICES.anonymousOff || notice === NOTICES.catchingUp
+  return notice === NOTICES.schema || notice === NOTICES.offline || notice === NOTICES.anonymousOff || notice === NOTICES.catchingUp || notice === NOTICES.signedOutage || notice === NOTICES.syncFailed
+}
+
+function waitingForHousehold(notice: string): Boot {
+  return { mode: 'supabase', needsGate: false, data: null, notice }
 }
 
 let ticket = 0
@@ -63,14 +70,21 @@ async function runBoot(): Promise<Boot> {
   if (forceLocal) {
     return { mode: 'local', notice: NOTICES.local, data: loadLocal() }
   }
+  let hadSession = false
+  try {
+    const existing = await supabase.auth.getSession()
+    hadSession = Boolean(existing.data.session)
+  } catch {
+    hadSession = false
+  }
   try {
     const probe = await withTimeout(Promise.resolve(supabase.from('households').select('id').limit(1)), 8000)
     if (probe.error) {
       if (isSchemaMissing(probe.error)) {
-        return { mode: 'local', notice: NOTICES.schema, data: loadLocal() }
+        return hadSession ? waitingForHousehold(NOTICES.signedOutage) : { mode: 'local', notice: NOTICES.schema, data: loadLocal() }
       }
       if (!isPermission(probe.error)) {
-        return { mode: 'local', notice: NOTICES.offline, data: loadLocal() }
+        return hadSession ? waitingForHousehold(NOTICES.signedOutage) : { mode: 'local', notice: NOTICES.offline, data: loadLocal() }
       }
     }
     const signedIn = await ensureSession()
@@ -84,16 +98,20 @@ async function runBoot(): Promise<Boot> {
       .order('created_at', { ascending: true })
       .limit(1)
     if (members.error) {
-      if (isSchemaMissing(members.error)) {
-        return { mode: 'local', notice: NOTICES.schema, data: loadLocal() }
-      }
-      return { mode: 'local', notice: NOTICES.offline, data: loadLocal() }
+      return waitingForHousehold(NOTICES.signedOutage)
     }
     const householdId = members.data?.[0]?.household_id as string | undefined
     if (!householdId) return { mode: 'supabase', needsGate: true }
-    const data = await fetchAll(householdId)
-    return { mode: 'supabase', needsGate: false, data }
+    try {
+      const data = await fetchAll(householdId)
+      clearStoredHousehold()
+      return { mode: 'supabase', needsGate: false, data }
+    } catch {
+      clearStoredHousehold()
+      return waitingForHousehold(NOTICES.syncFailed)
+    }
   } catch {
+    if (hadSession) return waitingForHousehold(NOTICES.signedOutage)
     return { mode: 'local', notice: NOTICES.offline, data: loadLocal() }
   }
 }
@@ -385,9 +403,11 @@ function isSchemaMissing(error: QueryError): boolean {
 }
 
 function isMissingColumn(error: QueryError): boolean {
-  if ((error.code ?? '') === 'PGRST204') return true
+  const code = error.code ?? ''
+  if (code === 'PGRST204' || code === '42703') return true
   const message = (error.message ?? '').toLowerCase()
-  return message.includes('schema cache') && message.includes('column')
+  if (message.includes('schema cache') && message.includes('column')) return true
+  return message.includes('column') && message.includes('does not exist')
 }
 
 function isMissingTable(error: QueryError): boolean {
