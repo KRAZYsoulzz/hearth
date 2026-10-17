@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react'
+import { combineLocal, formatDue, formatStamp, splitLocal, todayISO } from '../dates.ts'
+import { repeatLabel } from '../schedule.ts'
+import { useHousehold } from '../state/HouseholdContext.tsx'
+import type { Reminder, Repeat } from '../types.ts'
+import { Empty, PersonChips, Sheet } from './bits.tsx'
+
+export function InboxView({ active }: { active: boolean }) {
+  const api = useHousehold()
+  const data = api.data
+  const [speaker, setSpeaker] = useState<string | null>(() => localStorage.getItem('hearth.speaker'))
+  const [text, setText] = useState('')
+  const [showDone, setShowDone] = useState(false)
+  const [draft, setDraft] = useState<ReminderDraft | null>(null)
+  useEffect(() => {
+    if (active) api.markPipSeen()
+  }, [active, api])
+  if (!data) return null
+  const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
+  const chosen = speaker && people.some((person) => person.id === speaker) ? speaker : people[0]?.id ?? null
+  const open = data.reminders.filter((reminder) => !reminder.done).sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+  const done = data.reminders.filter((reminder) => reminder.done).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
+  return (
+    <div className="stack inbox">
+      <div className="section-row">
+        <h2>Family board</h2>
+        <button className="btn secondary" type="button" onClick={() => setDraft(blankReminder())}>Reminder</button>
+      </div>
+      <section>
+        <h3 className="subhead">Reminders</h3>
+        {open.length === 0 && <p className="quiet">No open reminders. Add one for a gym bag, a pickup, or anything the day should not forget.</p>}
+        {open.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setDraft(fromReminder(reminder))} />)}
+        {done.length > 0 && <button className="text-btn" type="button" onClick={() => setShowDone((value) => !value)}>{showDone ? 'Hide done' : `Show done (${done.length})`}</button>}
+        {showDone && done.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setDraft(fromReminder(reminder))} />)}
+      </section>
+      <section>
+        <h3 className="subhead">Messages</h3>
+        {data.messages.length === 0 && <Empty title="The board is quiet" body="Leave a note for the house. House Pip checks new notes when the family is connected, and replies in this thread." />}
+        <div className="thread">
+          {data.messages.map((message) => {
+            const person = data.people.find((item) => item.id === message.personId)
+            const pip = message.authorKind === 'assistant'
+            const name = pip ? 'House Pip' : person?.name ?? message.authorLabel
+            return (
+              <article key={message.id} className={`bubble ${pip ? 'pip' : 'person'}`} style={pip ? undefined : { boxShadow: `inset 3px 0 0 ${person?.color ?? '#e7d3c3'}` }}>
+                <p className="kicker">{name}</p>
+                <p>{message.body}</p>
+                <div className="bubble-meta">
+                  <time dateTime={message.createdAt}>{formatStamp(message.createdAt)}</time>
+                  <button className={`status status-${message.status}`} type="button" onClick={() => api.setMessageStatus(message.id, nextStatus(message.status))} aria-label={`Status ${message.status}`}>
+                    {message.status}
+                  </button>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      </section>
+      <form className="composer" onSubmit={(event) => {
+        event.preventDefault()
+        if (!chosen) return
+        api.sendMessage(chosen, text)
+        setText('')
+        localStorage.setItem('hearth.speaker', chosen)
+      }}>
+        <PersonChips people={people} value={chosen} onChange={(id) => { if (id) { setSpeaker(id); localStorage.setItem('hearth.speaker', id) } }} />
+        <div className="composer-row">
+          <input value={text} onChange={(event) => setText(event.target.value)} placeholder={chosen ? 'Write a note…' : 'Add a person first'} aria-label="Message" />
+          <button className="btn" type="submit" disabled={!chosen || !text.trim()}>Send</button>
+        </div>
+      </form>
+      <Sheet open={Boolean(draft)} title={draft?.id ? 'Edit reminder' : 'New reminder'} onClose={() => setDraft(null)}>
+        {draft && <ReminderForm draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
+      </Sheet>
+    </div>
+  )
+}
+
+function ReminderCard({ reminder, onEdit }: { reminder: Reminder; onEdit: () => void }) {
+  const api = useHousehold()
+  const person = api.data?.people.find((item) => item.id === reminder.personId)
+  const overdue = !reminder.done && new Date(reminder.dueAt).getTime() < Date.now()
+  return (
+    <article className={`card reminder ${reminder.done ? 'is-done' : ''} ${overdue ? 'is-overdue' : ''}`}>
+      <div>
+        <p className="kicker">{reminder.done ? 'Done' : overdue ? 'Overdue' : repeatLabel(reminder.repeat)}</p>
+        <h3>{reminder.body}</h3>
+        <p className="meta">{formatDue(reminder.dueAt)}{person ? ` · ${person.name}` : ''}</p>
+      </div>
+      <div className="row-actions">
+        {reminder.done ? (
+          <button className="btn secondary" type="button" onClick={() => api.reopenReminder(reminder.id)}>Undo</button>
+        ) : (
+          <button className="btn" type="button" onClick={() => { api.completeReminder(reminder.id); api.setStatus(`${reminder.body} is done.`) }}>Done</button>
+        )}
+        <button className="text-btn" type="button" onClick={onEdit}>Edit</button>
+      </div>
+    </article>
+  )
+}
+
+type ReminderDraft = { id?: string; body: string; date: string; time: string; personId: string | null; repeat: Repeat }
+
+function blankReminder(): ReminderDraft {
+  const now = new Date()
+  const hour = Math.min(23, now.getHours() + 1)
+  return { body: '', date: todayISO(), time: `${String(hour).padStart(2, '0')}:00`, personId: null, repeat: 'none' }
+}
+
+function fromReminder(reminder: Reminder): ReminderDraft {
+  const parts = splitLocal(reminder.dueAt)
+  return { id: reminder.id, body: reminder.body, date: parts.date, time: parts.time, personId: reminder.personId, repeat: reminder.repeat }
+}
+
+function ReminderForm({ draft, setDraft, onClose }: { draft: ReminderDraft; setDraft: (draft: ReminderDraft | null) => void; onClose: () => void }) {
+  const api = useHousehold()
+  const people = api.data?.people ?? []
+  return (
+    <form className="stack" onSubmit={(event) => {
+      event.preventDefault()
+      if (!draft.body.trim() || !draft.date || !draft.time) return
+      api.saveReminder({
+        id: draft.id,
+        body: draft.body,
+        dueAt: combineLocal(draft.date, draft.time || '09:00'),
+        personId: draft.personId,
+        repeat: draft.repeat,
+      })
+      onClose()
+    }}>
+      <label>Reminder
+        <input value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} placeholder="Pack the gym bag" />
+      </label>
+      <div className="split-fields">
+        <label>Date
+          <input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} required />
+        </label>
+        <label>Time
+          <input type="time" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} required />
+        </label>
+      </div>
+      <p className="kicker">Who, if anyone</p>
+      <PersonChips people={people} value={draft.personId} onChange={(personId) => setDraft({ ...draft, personId })} allowClear emptyLabel="Anyone" />
+      <label>Repeat
+        <select value={draft.repeat} onChange={(event) => setDraft({ ...draft, repeat: event.target.value as Repeat })}>
+          <option value="none">Does not repeat</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </label>
+      <div className="row-actions">
+        <button className="btn" type="submit">Save reminder</button>
+        {draft.id && <button className="btn danger" type="button" onClick={() => { api.removeReminder(draft.id!); onClose() }}>Remove</button>}
+      </div>
+    </form>
+  )
+}
+
+function nextStatus(status: 'new' | 'seen' | 'handled'): 'new' | 'seen' | 'handled' {
+  if (status === 'new') return 'seen'
+  if (status === 'seen') return 'handled'
+  return 'new'
+}

@@ -1,0 +1,255 @@
+import { isAvatar } from '../types.ts'
+import type {
+  AssistantNote,
+  AvatarId,
+  CalendarEvent,
+  Chore,
+  ChoreInstance,
+  GroceryItem,
+  Meal,
+  Message,
+  Person,
+  Reminder,
+  Status,
+} from '../types.ts'
+
+export type TableName =
+  | 'people'
+  | 'chores'
+  | 'chore_instances'
+  | 'meals'
+  | 'grocery_items'
+  | 'events'
+  | 'messages'
+  | 'assistant_notes'
+  | 'reminders'
+
+function asDays(value: unknown): number[] {
+  if (!Array.isArray(value)) return []
+  return value.map(Number).filter((day) => day >= 0 && day <= 6)
+}
+
+function clock(value: string | null): string | null {
+  if (!value) return null
+  return value.slice(0, 5)
+}
+
+export function mapPerson(row: { id: string; name: string; color: string; avatar: string; sort_order: number }): Person {
+  const avatar: AvatarId = isAvatar(row.avatar) ? row.avatar : 'sprout'
+  return { id: row.id, name: row.name, color: row.color, avatar, sortOrder: row.sort_order }
+}
+
+export function mapChore(row: { id: string; name: string; times_per_week: number; duration_minutes: number; sort_order: number }): Chore {
+  return {
+    id: row.id,
+    name: row.name,
+    timesPerWeek: row.times_per_week,
+    durationMinutes: row.duration_minutes,
+    sortOrder: row.sort_order,
+  }
+}
+
+export function mapInstance(row: { id: string; chore_id: string; scheduled_date: string; assignee_id: string | null; status: string }): ChoreInstance {
+  const status: Status = row.status === 'in_progress' || row.status === 'done' ? row.status : 'todo'
+  return { id: row.id, choreId: row.chore_id, date: row.scheduled_date, assigneeId: row.assignee_id, status }
+}
+
+export function mapMeal(row: { id: string; meal_date: string; title: string; notes: string | null; recipe_url: string | null; cook_id: string | null }): Meal {
+  return {
+    id: row.id,
+    date: row.meal_date,
+    title: row.title,
+    notes: row.notes ?? '',
+    recipeUrl: row.recipe_url ?? '',
+    cookId: row.cook_id,
+  }
+}
+
+export function mapGrocery(row: { id: string; name: string; done: boolean; sort_order: number }): GroceryItem {
+  return { id: row.id, name: row.name, done: row.done, sortOrder: row.sort_order }
+}
+
+export function mapEvent(row: {
+  id: string
+  title: string
+  person_id: string | null
+  start_time: string | null
+  end_time: string | null
+  leave_time: string | null
+  notes: string | null
+  days_of_week: unknown
+  event_date: string | null
+}): CalendarEvent {
+  return {
+    id: row.id,
+    title: row.title,
+    personId: row.person_id,
+    startTime: clock(row.start_time),
+    endTime: clock(row.end_time),
+    leaveTime: clock(row.leave_time),
+    notes: row.notes ?? '',
+    daysOfWeek: asDays(row.days_of_week),
+    eventDate: row.event_date,
+  }
+}
+
+export function mapMessage(row: {
+  id: string
+  author_kind: string
+  person_id: string | null
+  author_label: string
+  body: string
+  status: string
+  created_at: string
+}): Message {
+  return {
+    id: row.id,
+    authorKind: row.author_kind === 'assistant' ? 'assistant' : 'person',
+    personId: row.person_id,
+    authorLabel: row.author_label,
+    body: row.body,
+    status: row.status === 'seen' || row.status === 'handled' ? row.status : 'new',
+    createdAt: row.created_at,
+  }
+}
+
+export function mapNote(row: {
+  id: string
+  note_type: string
+  title: string
+  body: string
+  note_date: string
+  dismissed: boolean
+  created_at: string
+}): AssistantNote {
+  const noteType = row.note_type === 'debrief' || row.note_type === 'conflict' ? row.note_type : 'info'
+  return {
+    id: row.id,
+    noteType,
+    title: row.title,
+    body: row.body,
+    noteDate: row.note_date,
+    dismissed: row.dismissed,
+    createdAt: row.created_at,
+  }
+}
+
+export function mapReminder(row: {
+  id: string
+  body: string
+  due_at: string
+  person_id: string | null
+  repeat: string
+  done: boolean
+  completed_at: string | null
+  created_at: string
+}): Reminder {
+  const repeat = row.repeat === 'daily' || row.repeat === 'weekly' ? row.repeat : 'none'
+  return {
+    id: row.id,
+    body: row.body,
+    dueAt: row.due_at,
+    personId: row.person_id,
+    repeat,
+    done: row.done,
+    completedAt: row.completed_at,
+    createdAt: row.created_at,
+  }
+}
+
+export function personToRow(person: Person, householdId: string) {
+  return {
+    id: person.id,
+    household_id: householdId,
+    name: person.name,
+    color: person.color,
+    avatar: person.avatar,
+    sort_order: person.sortOrder,
+  }
+}
+
+export function choreToRow(chore: Chore, householdId: string) {
+  return {
+    id: chore.id,
+    household_id: householdId,
+    name: chore.name,
+    times_per_week: chore.timesPerWeek,
+    duration_minutes: chore.durationMinutes,
+    sort_order: chore.sortOrder,
+  }
+}
+
+export function instanceToRow(instance: ChoreInstance, householdId: string) {
+  return {
+    id: instance.id,
+    household_id: householdId,
+    chore_id: instance.choreId,
+    scheduled_date: instance.date,
+    assignee_id: instance.assigneeId,
+    status: instance.status,
+  }
+}
+
+export function mealToRow(meal: Meal, householdId: string) {
+  return {
+    id: meal.id,
+    household_id: householdId,
+    meal_date: meal.date,
+    title: meal.title,
+    notes: meal.notes,
+    recipe_url: meal.recipeUrl,
+    cook_id: meal.cookId,
+  }
+}
+
+export function groceryToRow(item: GroceryItem, householdId: string) {
+  return {
+    id: item.id,
+    household_id: householdId,
+    name: item.name,
+    done: item.done,
+    sort_order: item.sortOrder,
+  }
+}
+
+export function eventToRow(event: CalendarEvent, householdId: string) {
+  return {
+    id: event.id,
+    household_id: householdId,
+    title: event.title,
+    person_id: event.personId,
+    start_time: event.startTime,
+    end_time: event.endTime,
+    leave_time: event.leaveTime,
+    notes: event.notes,
+    days_of_week: event.daysOfWeek,
+    event_date: event.eventDate,
+  }
+}
+
+export function messageToRow(message: Message, householdId: string) {
+  return {
+    id: message.id,
+    household_id: householdId,
+    author_kind: message.authorKind,
+    person_id: message.personId,
+    author_label: message.authorLabel,
+    body: message.body,
+    status: message.status,
+    created_at: message.createdAt,
+  }
+}
+
+export function reminderToRow(reminder: Reminder, householdId: string) {
+  return {
+    id: reminder.id,
+    household_id: householdId,
+    body: reminder.body,
+    due_at: reminder.dueAt,
+    person_id: reminder.personId,
+    repeat: reminder.repeat,
+    done: reminder.done,
+    completed_at: reminder.completedAt,
+    created_at: reminder.createdAt,
+  }
+}
