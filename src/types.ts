@@ -1,0 +1,135 @@
+export const AVATARS = ['gage', 'alexa', 'lilah', 'bear', 'cat', 'star', 'flower', 'sun', 'sprout'] as const
+export type AvatarId = (typeof AVATARS)[number]
+
+export const COLORS = ['#2f6f62', '#e07a4c', '#f4a3c2', '#e2b043', '#6a8fce', '#8a6bab', '#d4656a', '#5e9e86'] as const
+
+export const AVATAR_LABELS: Record<AvatarId, string> = {
+  gage: 'Gage',
+  alexa: 'Alexa',
+  lilah: 'Lilah',
+  bear: 'Bear',
+  cat: 'Cat',
+  star: 'Star',
+  flower: 'Flower',
+  sun: 'Sun',
+  sprout: 'Sprout',
+}
+
+export type Status = 'todo' | 'in_progress' | 'done'
+export type AuthorKind = 'person' | 'assistant'
+export type MessageStatus = 'new' | 'seen' | 'handled'
+export type NoteType = 'debrief' | 'conflict' | 'info'
+export type Repeat = 'none' | 'daily' | 'weekly'
+export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'inbox' | 'family'
+
+export type Person = {
+  id: string
+  name: string
+  color: string
+  avatar: AvatarId
+  sortOrder: number
+}
+
+export type Chore = {
+  id: string
+  name: string
+  timesPerWeek: number
+  durationMinutes: number
+  sortOrder: number
+}
+
+export type ChoreInstance = {
+  id: string
+  choreId: string
+  date: string
+  assigneeId: string | null
+  status: Status
+}
+
+export type Meal = {
+  id: string
+  date: string
+  title: string
+  notes: string
+  recipeUrl: string
+  cookId: string | null
+}
+
+export type GroceryItem = {
+  id: string
+  name: string
+  done: boolean
+  sortOrder: number
+}
+
+export type CalendarEvent = {
+  id: string
+  title: string
+  personId: string | null
+  startTime: string | null
+  endTime: string | null
+  leaveTime: string | null
+  notes: string
+  daysOfWeek: number[]
+  eventDate: string | null
+}
+
+export type Message = {
+  id: string
+  authorKind: AuthorKind
+  personId: string | null
+  authorLabel: string
+  body: string
+  status: MessageStatus
+  createdAt: string
+}
+
+export type AssistantNote = {
+  id: string
+  noteType: NoteType
+  title: string
+  body: string
+  noteDate: string
+  dismissed: boolean
+  createdAt: string
+}
+
+export type Reminder = {
+  id: string
+  body: string
+  dueAt: string
+  personId: string | null
+  repeat: Repeat
+  done: boolean
+  completedAt: string | null
+  createdAt: string
+}
+
+export type Household = { id: string; name: string }
+
+export type Data = {
+  household: Household
+  people: Person[]
+  chores: Chore[]
+  instances: ChoreInstance[]
+  meals: Meal[]
+  groceries: GroceryItem[]
+  events: CalendarEvent[]
+  messages: Message[]
+  notes: AssistantNote[]
+  reminders: Reminder[]
+}
+
+export function isAvatar(value: string): value is AvatarId {
+  return (AVATARS as readonly string[]).includes(value)
+}
+
+export function isTab(value: string): value is Tab {
+  return value === 'today' || value === 'chores' || value === 'meals' || value === 'week' || value === 'inbox' || value === 'family'
+}
+
+export function cycleStatus(status: Status): Status {
+  if (status === 'todo') return 'in_progress'
+  if (status === 'in_progress') return 'done'
+  return 'todo'
+}

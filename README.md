@@ -1,3 +1,285 @@
-# New project
+# Hearth
 
-This project was created by a Cursor cloud agent.
+Hearth is a small family hub: chores, dinners, the week, and a shared inbox. A cottage scene celebrates finished chores. Phones share one household through Supabase. Until that database is ready, the same screens keep the week on this phone.
+
+Gage, Alexa, and Lilah start on the list. Alexa’s work hours are saved, with the days left open.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Open [http://127.0.0.1:4731](http://127.0.0.1:4731). The dev server listens on port **4731**.
+
+`npm run build` typechecks and writes `dist/`. `npm run preview` serves that build on the same port.
+
+The public Supabase URL and publishable key are the defaults, also listed in `.env.example`. Copy that file to `.env` only if you want to point at a different project. Set `VITE_HEARTH_LOCAL=1` to skip the network and use this phone only.
+
+If the schema is not applied yet, or anonymous sign-in is off, Hearth says so and keeps the starter week in `localStorage` (`hearth.v1`). The inbox, reminders, meals, and calendar all work in that mode. House Pip does not reply until Supabase is connected. Use **Us → Check family sync** after the database is ready.
+
+## Supabase
+
+Do this in the project at `https://esptevwgjgfvwdxwesgs.supabase.co`. The app does not create or change that project by itself.
+
+1. Open the SQL editor and run the whole file [`supabase/schema.sql`](supabase/schema.sql). It is idempotent: tables, policies, seed function, and realtime publication. Running it again replaces functions and policies without duplicating a household.
+2. In **Authentication → Sign In / Providers**, turn on **Anonymous sign-ins**. Each phone gets an anonymous user. Membership, not a shared password stored in the database in plain text, decides what they can read.
+3. Open Hearth, choose **Create**, name the household, and pick a passcode of at least 8 characters (a phrase, not a short pin). Creating a household inserts Gage, Alexa, Lilah, the starter chores for Sat Oct 17–Sat Oct 24 2026, and the weekly plans.
+4. On the other phones, choose **Join** and enter the same passcode.
+
+The passcode is bcrypt-hashed. The browser only has the publishable key (`VITE_SUPABASE_ANON_KEY`). Authenticated family members can change their own household. They cannot insert House Pip messages or morning notes. They can dismiss notes, post as themselves, and create or complete reminders.
+
+Optional reset from the SQL editor, signed in as the database owner. This replaces chores and calendar events for people named Gage, Alexa, and Lilah. It does not wipe meals, groceries, messages, notes, or reminders.
+
+```sql
+select public.reseed_starter('PASTE-HOUSEHOLD-UUID');
+```
+
+Family weeks run Saturday through the next Saturday so the catch-up Saturday stays on the same screen.
+
+## Deploy on Netlify
+
+`netlify.toml` sets the build command, the publish directory, the Node version, and the SPA redirect (`/*` → `/index.html` with status 200). Netlify serves real files first, so JS and CSS are not rewritten.
+
+1. Push this project to a Git host and import it in Netlify as a new site.
+2. Netlify reads `netlify.toml`:
+   - Build command: `npm run build`
+   - Publish directory: `dist`
+   - Node 22
+3. You do not have to set environment variables. The public Supabase URL and publishable key are built in. To override them, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in **Site configuration → Environment variables**, then redeploy. Never add a service role key under a `VITE_` name. Anything with that prefix is shipped to the browser.
+4. Deploy. Deep links such as `/#inbox` reload correctly because of the redirect.
+
+## What the family sees
+
+- **Today** — morning notes, reminders that are due or overdue, today’s chores, dinner, and plans.
+- **Chores** — the Saturday-to-Saturday week. Each visit can be to do, doing, or done, and can be assigned. Marking done pops the cottage. Repeating chores are editable. An empty week can be laid out from those repeats; the trailing Saturday stays open for catch-up.
+- **Meals** — a dinner for the day (notes, recipe link, who’s cooking) and a shared grocery list.
+- **Week** — school, gymnastics, bedtime, disc golf, and Putt Night. Alexa’s work is about 6:00am–8:00pm on alternating 2-day and 3-day weeks, with no days chosen yet. Pick days to repeat weekly, or “Just this date” for one week.
+- **Inbox** — messages and reminders. A message has an author, text, time, and status `new`, `seen`, or `handled`. House Pip replies show up as their own bubbles. A reminder has text, a due date and time, an optional person, and an optional daily or weekly repeat.
+- **Us** — rename people, colors, and avatars. The same people are used everywhere.
+
+Starter chores: Clean Bedrooms (weekly, 45 min), Clean Bathrooms (weekly, 45 min), Clean Kitchen & Living Room (weekly, 60 min), Cat Litter (3× a week, 10 min), Laundry (4× a week, 30 min). Litter and laundry durations are estimates and can be edited. Assignees start unset.
+
+Saturday Oct 17: laundry and litter. Sunday: bathrooms. Monday: laundry, litter, bedrooms. Tuesday: kitchen and living room. Wednesday: laundry. Thursday: litter. Friday: laundry. Saturday Oct 24: open.
+
+## House Pip
+
+House Pip is an external assistant. This app has no built-in model. Pip uses the **service role key on a server** and the Supabase REST API. The service role bypasses row level security, so it must never be placed in the repo, in Vite, or in a Netlify variable that starts with `VITE_`.
+
+```bash
+export SUPABASE_URL="https://esptevwgjgfvwdxwesgs.supabase.co"
+export SERVICE_ROLE_KEY="paste-the-service-role-key-here"
+export HOUSEHOLD_ID="the-household-uuid"
+```
+
+Send these headers on every call:
+
+```bash
+-H "apikey: $SERVICE_ROLE_KEY" \
+-H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+-H "Content-Type: application/json" \
+-H "Prefer: return=representation"
+```
+
+Do not select `passcode_hash`. Ask for `id, name` when you list households.
+
+```bash
+curl "$SUPABASE_URL/rest/v1/households?select=id,name" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY"
+```
+
+People, for ids when assigning work:
+
+```bash
+curl "$SUPABASE_URL/rest/v1/people?household_id=eq.$HOUSEHOLD_ID&select=id,name" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY"
+```
+
+### Read new messages, reply, and mark them handled
+
+A sensible order: read new person messages, mark them `seen`, do the work, post a reply, then mark the original `handled`.
+
+```bash
+# 1. New notes from the family
+curl "$SUPABASE_URL/rest/v1/messages?household_id=eq.$HOUSEHOLD_ID&author_kind=eq.person&status=eq.new&order=created_at.asc" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY"
+
+# 2. Mark one seen
+curl -X PATCH "$SUPABASE_URL/rest/v1/messages?id=eq.MESSAGE_UUID" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{"status":"seen"}'
+
+# 3. Reply as House Pip. The family sees this bubble.
+curl -X POST "$SUPABASE_URL/rest/v1/messages" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "author_kind": "assistant",
+    "person_id": null,
+    "author_label": "House Pip",
+    "body": "Saturday is laundry and litter. Bedtime is still 7:30.",
+    "status": "new"
+  }'
+
+# 4. Mark the original note handled
+curl -X PATCH "$SUPABASE_URL/rest/v1/messages?id=eq.MESSAGE_UUID" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{"status":"handled"}'
+```
+
+`status` is `new`, `seen`, or `handled`. `author_kind` is `person` or `assistant`. The app marks Pip replies `seen` when someone opens the inbox.
+
+### Morning notes and conflict alerts
+
+The app does not invent conflicts. Pip writes `assistant_notes`, and Today shows notes dated today plus undismissed conflicts from the last three days. The family can set `dismissed` to true and cannot insert notes with the publishable key.
+
+Thursday is a ready example: Lilah has gymnastics 6:00–8:00pm and bedtime at 7:30pm.
+
+```bash
+curl -X POST "$SUPABASE_URL/rest/v1/assistant_notes" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "note_type": "debrief",
+    "title": "Saturday",
+    "body": "Laundry and cat litter are on the list. Lilah'\''s bedtime is 7:30.",
+    "note_date": "2026-10-17",
+    "dismissed": false
+  }'
+```
+
+`note_type` is `debrief`, `conflict`, or `info`. Edit with `PATCH /rest/v1/assistant_notes?id=eq.NOTE_UUID`.
+
+### Reminders
+
+Reminders live in `public.reminders` and show on the inbox board. Today lists ones that are not done and whose due date is today or earlier. Columns:
+
+| Column | Meaning |
+| --- | --- |
+| `body` | The reminder text (1–500 characters) |
+| `due_at` | Timestamp, for example `2026-10-22T23:00:00Z` |
+| `person_id` | Optional person uuid, or `null` |
+| `repeat` | `none`, `daily`, or `weekly` |
+| `done` | `false` until someone completes it |
+| `completed_at` | Set when it is completed |
+
+```bash
+# Create
+curl -X POST "$SUPABASE_URL/rest/v1/reminders" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "body": "Pack the gym bag",
+    "due_at": "2026-10-22T23:00:00Z",
+    "person_id": "LILAH_UUID",
+    "repeat": "weekly",
+    "done": false
+  }'
+
+# Read open reminders, soonest first
+curl "$SUPABASE_URL/rest/v1/reminders?household_id=eq.$HOUSEHOLD_ID&done=eq.false&order=due_at.asc" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY"
+
+# Complete. Send only done=true.
+curl -X PATCH "$SUPABASE_URL/rest/v1/reminders?id=eq.REMINDER_UUID" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{"done": true}'
+```
+
+A one-time reminder stays `done: true`. A daily or weekly reminder is rolled forward by the database: `due_at` moves 1 day or 7 days (skipping slots already in the past), `done` returns to `false`, and `completed_at` is the last completion. Read the `Prefer: return=representation` body so you store the new due time. Edit text or schedule with PATCH on `body`, `due_at`, `person_id`, or `repeat`. Delete with `DELETE /rest/v1/reminders?id=eq.REMINDER_UUID`.
+
+The phone does the same roll-forward when someone taps Done, including in the on-phone copy.
+
+### Chores, meals, and events
+
+Chore status is `todo`, `in_progress`, or `done`. Event `days_of_week` uses `0` for Sunday through `6` for Saturday. An empty `days_of_week` and a null `event_date` means the plan is not on the calendar yet (Alexa’s work). A one-off has `event_date` set and an empty `days_of_week`.
+
+```bash
+# Edit a chore template
+curl -X PATCH "$SUPABASE_URL/rest/v1/chores?id=eq.CHORE_UUID" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{"name":"Clean Bedrooms","times_per_week":1,"duration_minutes":45}'
+
+# Add a visit. assignee_id may be null.
+curl -X POST "$SUPABASE_URL/rest/v1/chore_instances" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "chore_id": "CHORE_UUID",
+    "scheduled_date": "2026-10-24",
+    "assignee_id": null,
+    "status": "todo"
+  }'
+
+# Assign Alexa and mark it done
+curl -X PATCH "$SUPABASE_URL/rest/v1/chore_instances?id=eq.INSTANCE_UUID" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{"assignee_id":"ALEXA_UUID","status":"done"}'
+
+# Dinner
+curl -X POST "$SUPABASE_URL/rest/v1/meals" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "meal_date": "2026-10-17",
+    "title": "Tacos",
+    "notes": "Lilah likes them mild",
+    "recipe_url": "",
+    "cook_id": "ALEXA_UUID"
+  }'
+
+# One-off event
+curl -X POST "$SUPABASE_URL/rest/v1/events" \
+  -H "apikey: $SERVICE_ROLE_KEY" \
+  -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Prefer: return=representation" \
+  -d '{
+    "household_id": "'"$HOUSEHOLD_ID"'",
+    "title": "Dentist",
+    "person_id": "LILAH_UUID",
+    "start_time": "15:45",
+    "end_time": "16:30",
+    "leave_time": "15:20",
+    "notes": "",
+    "days_of_week": [],
+    "event_date": "2026-10-21"
+  }'
+```
+
+PATCH the same tables with `?id=eq.UUID` to edit. Grocery rows are `grocery_items` (`name`, `done`). The same publishable-key app subscribes to realtime changes on these tables after the schema’s publication statements succeed.
