@@ -167,13 +167,15 @@ async function readAnonymousEnabled(): Promise<boolean | null> {
 
 const MIGRATION = 'Apply supabase/migrations/002_events_meals_recipes.sql in the SQL editor, then use Check again.'
 const MIGRATION_SIGNALS = 'Apply supabase/migrations/003_push_and_calendar.sql in the SQL editor, then use Check again.'
+const MIGRATION_CARD = 'Apply supabase/migrations/004_recipe_card_style.sql in the SQL editor, then use Check again.'
 const PERSON_BASE = 'id, name, color, avatar, sort_order'
 const PERSON_EXTRA = `${PERSON_BASE}, notify_reminders, notify_notes, notify_inbox, notify_chores`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
 const EVENT_EXTRA = `${EVENT_BASE}, all_day, end_date, exception_dates`
 const MEAL_BASE = 'id, meal_date, title, notes, recipe_url, cook_id'
 const MEAL_EXTRA = `${MEAL_BASE}, dinner_time, recipe_id`
-const RECIPE_COLS = 'id, title, ingredients, steps, prep_minutes, cook_minutes, servings, source_url, photo_path'
+const RECIPE_BASE = 'id, title, ingredients, steps, prep_minutes, cook_minutes, servings, source_url, photo_path'
+const RECIPE_EXTRA = `${RECIPE_BASE}, emoji, subtitle, servings_label, protein_note, timing_label, footer`
 
 type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean; signals: boolean }
 let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true, signals: false }
@@ -275,10 +277,14 @@ async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras
 }
 
 async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
-  const result = await supabase.from('recipes').select(RECIPE_COLS).eq('household_id', householdId)
-  if (!result.error) return { rows: result.data ?? [], ok: true }
-  if (isMissingTable(result.error) || isMissingColumn(result.error)) return { rows: [], ok: false }
-  throw result.error
+  const extra = await supabase.from('recipes').select(RECIPE_EXTRA).eq('household_id', householdId)
+  if (!extra.error) return { rows: extra.data ?? [], ok: true }
+  if (isMissingRelation(extra.error)) return { rows: [], ok: false }
+  if (!isMissingColumn(extra.error)) throw extra.error
+  const base = await supabase.from('recipes').select(RECIPE_BASE).eq('household_id', householdId)
+  if (!base.error) return { rows: base.data ?? [], ok: true }
+  if (isMissingRelation(base.error) || isMissingColumn(base.error)) return { rows: [], ok: false }
+  throw base.error
 }
 
 export async function applyChange(change: Change, householdId: string) {
@@ -294,8 +300,8 @@ export async function applyChange(change: Change, householdId: string) {
     const { error } = await supabase.from(change.table).delete().eq('id', change.id)
     if (error) {
       if ((change.table === 'recipes' || change.table === 'push_subscriptions' || change.table === 'calendar_feeds') && (isMissingTable(error) || isMissingColumn(error))) {
-      throw new Error(migrationMessage(change.table))
-    }
+        throw new Error(change.table === 'recipes' && isMissingRelation(error) ? MIGRATION : migrationMessage(change.table))
+      }
       throw error
     }
     return
@@ -318,15 +324,18 @@ const EXTRA_KEYS: Record<string, string[]> = {
   events: ['all_day', 'end_date', 'exception_dates'],
   meals: ['dinner_time', 'recipe_id'],
   people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
+  recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer'],
 }
 
 function migrationMessage(table: string): string {
   if (table === 'people' || table === 'push_subscriptions' || table === 'calendar_feeds') return MIGRATION_SIGNALS
+  if (table === 'recipes') return MIGRATION_CARD
   return MIGRATION
 }
 
 function extrasMatter(table: string, row: Record<string, unknown>): boolean {
-  if (table === 'recipes' || table === 'push_subscriptions' || table === 'calendar_feeds') return true
+  if (table === 'recipes') return (EXTRA_KEYS.recipes ?? []).some((key) => typeof row[key] === 'string' && row[key].length > 0)
+  if (table === 'push_subscriptions' || table === 'calendar_feeds') return true
   if (table === 'people') return EXTRA_KEYS.people.some((key) => key in row)
   if (table === 'events') {
     if (row.all_day === true) return true
@@ -359,6 +368,7 @@ async function insertRow(table: TableName, row: Record<string, unknown>) {
   const { error } = await supabase.from(table).insert(row)
   if (!error) return
   if (!needsMigration(error, table)) throw error
+  if (isMissingRelation(error)) throw new Error(table === 'recipes' ? MIGRATION : migrationMessage(table))
   if (extrasMatter(table, row)) throw new Error(migrationMessage(table))
   const again = await supabase.from(table).insert(withoutExtras(table, row))
   if (again.error) throw again.error
@@ -368,6 +378,7 @@ async function updateRow(table: TableName, id: string, patch: Record<string, unk
   const { error } = await supabase.from(table).update(patch).eq('id', id)
   if (!error) return
   if (!needsMigration(error, table)) throw error
+  if (isMissingRelation(error)) throw new Error(table === 'recipes' ? MIGRATION : migrationMessage(table))
   if (extrasMatter(table, patch)) throw new Error(migrationMessage(table))
   const stripped = withoutExtras(table, patch)
   if (Object.keys(stripped).length === 0) return
@@ -458,6 +469,11 @@ function isMissingColumn(error: QueryError): boolean {
   const message = (error.message ?? '').toLowerCase()
   if (message.includes('schema cache') && message.includes('column')) return true
   return message.includes('column') && message.includes('does not exist')
+}
+
+function isMissingRelation(error: QueryError): boolean {
+  const code = error.code ?? ''
+  return code === 'PGRST205' || code === '42P01'
 }
 
 function isMissingTable(error: QueryError): boolean {

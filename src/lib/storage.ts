@@ -89,6 +89,12 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       servings: recipe.servings ?? null,
       sourceUrl: recipe.sourceUrl ?? '',
       photoPath: recipe.photoPath ?? '',
+      subtitle: recipe.subtitle ?? '',
+      emoji: recipe.emoji ?? '',
+      servingsLabel: recipe.servingsLabel ?? '',
+      proteinNote: recipe.proteinNote ?? '',
+      timingLabel: recipe.timingLabel ?? '',
+      footer: recipe.footer ?? '',
     })),
     pushDevices: stored.pushDevices ?? [],
     calendarFeeds: (stored.calendarFeeds ?? []).map((feed) => ({

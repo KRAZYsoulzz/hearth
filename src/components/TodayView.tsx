@@ -4,7 +4,7 @@ import { canSkipDate, describeDays, dueReminders, eventsOnDate, formatSpan, reci
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Tab } from '../types.ts'
 import { ChoreCard, Empty } from './bits.tsx'
-import { RecipeImage, RecipeSheet } from './RecipeCard.tsx'
+import { RecipeSheet } from './RecipeCard.tsx'
 
 export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: Tab) => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
@@ -97,11 +97,11 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
               {meal.notes && <p>{meal.notes}</p>}
               {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
               {recipe && (
-                <button className="recipe-peek" type="button" onClick={() => setRecipeMeal(meal)}>
-                  <RecipeImage path={recipe.photoPath} alt="" />
+                <button className="pip-peek" type="button" onClick={() => setRecipeMeal(meal)}>
+                  <span className="pip-peek-emoji" aria-hidden="true">{recipe.emoji || '🍽'}</span>
                   <span>
                     <strong>{recipe.title}</strong>
-                    <em>{timing || 'Recipe card'}</em>
+                    <em>{recipe.subtitle || timing || 'Recipe card'}</em>
                   </span>
                 </button>
               )}

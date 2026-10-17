@@ -268,35 +268,132 @@ textarea { min-height: 72px; resize: vertical; }
   border-radius: 18px;
   padding: 10px;
 }
-.recipe-photo {
+.recipe-meta { color: var(--soft); font-weight: 700; }
+.pip-wrap { display: flex; flex-direction: column; gap: 10px; }
+.pip-card {
+  position: relative;
+  background: #fffaf3;
+  color: #4a2c1d;
+  border: 5px dashed #f2a65a;
+  border-radius: 28px;
+  padding: 20px 16px 16px;
+  font-family: Nunito, sans-serif;
+  line-height: 1.35;
+}
+.pip-emoji {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  font-size: clamp(2.7rem, 11vw, 6.8rem);
+  line-height: 1;
+}
+.pip-title {
+  font-family: Fredoka, Nunito, sans-serif;
+  font-weight: 700;
+  color: #c8553d;
+  font-size: clamp(1.85rem, 6.4vw, 4.25rem);
+  line-height: 1;
+  margin: 0;
+  padding-right: 3.1rem;
+}
+.pip-sub {
+  font-family: Fredoka, Nunito, sans-serif;
+  font-weight: 500;
+  color: #e88a3c;
+  font-size: clamp(1.05rem, 3vw, 2rem);
+  margin: 6px 0 0;
+}
+.pip-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
+.pip-chip {
+  background: #ffe1c2;
+  color: #4a2c1d;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-weight: 700;
+  font-size: clamp(0.82rem, 2.2vw, 1.35rem);
+}
+.pip-chip.protein { background: #c8553d; color: #fff; }
+.pip-panel {
+  background: #fff;
+  border-radius: 22px;
+  padding: 14px 14px 12px;
+  box-shadow: 0 4px 0 #f6d3b0;
+  margin-bottom: 12px;
+}
+.pip-panel h4 {
+  font-family: Fredoka, Nunito, sans-serif;
+  font-weight: 700;
+  color: #c8553d;
+  font-size: clamp(1.15rem, 3.1vw, 2.1rem);
+  margin: 0 0 8px;
+}
+.pip-ings {
+  margin: 0;
+  padding-left: 1.15em;
+  columns: 2;
+  column-gap: 18px;
+  font-size: clamp(0.86rem, 2.2vw, 1.35rem);
+}
+.pip-ings li { break-inside: avoid; margin: 0 0 6px; }
+.pip-ings i, .pip-steps i { font-style: italic; }
+.pip-steps { list-style: none; margin: 0; padding: 0; font-size: clamp(0.86rem, 2.2vw, 1.35rem); }
+.pip-steps li { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+.pip-n {
+  flex: none;
+  width: 1.65em;
+  height: 1.65em;
+  border-radius: 50%;
+  background: #f2a65a;
+  color: #fff;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95em;
+}
+.pip-pull {
+  background: #fff3b0;
+  border: 3px solid #f2c94c;
+  border-radius: 18px;
+  padding: 8px 10px;
+}
+.pip-pull .pip-n { background: #e0a800; }
+.pip-foot {
+  text-align: center;
+  color: #a0705a;
+  font-size: clamp(0.78rem, 1.8vw, 1.15rem);
+  margin-top: 4px;
+}
+.pip-original-img {
   width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 16px;
+  height: auto;
+  border-radius: 18px;
   background: #f6d7c3;
 }
-.recipe-photo.placeholder {
-  display: grid;
-  place-items: center;
-  color: #a85a52;
-  font-size: 2rem;
-}
-.recipe-meta { color: var(--soft); font-weight: 700; }
-.recipe-list { margin: 0; padding-left: 1.15rem; display: flex; flex-direction: column; gap: 4px; }
-.recipe-peek {
+.pip-original-label { text-align: center; color: #a0705a; font-weight: 700; font-size: 0.85rem; margin-top: -4px; }
+.pip-peek {
   display: flex;
   gap: 10px;
   align-items: center;
   width: 100%;
   text-align: left;
-  background: #fff6ea;
-  border: 0;
-  border-radius: 16px;
-  padding: 8px;
+  background: #fffaf3;
+  border: 3px dashed #f2a65a;
+  border-radius: 18px;
+  padding: 8px 10px;
+  color: #4a2c1d;
 }
-.recipe-peek .recipe-photo { width: 84px; aspect-ratio: 1; flex: none; }
-.recipe-peek span { display: flex; flex-direction: column; gap: 2px; }
-.recipe-peek em { color: var(--soft); font-style: normal; font-weight: 700; }
+.pip-peek-emoji { font-size: 1.8rem; line-height: 1; }
+.pip-peek span { display: flex; flex-direction: column; gap: 2px; }
+.pip-peek strong { font-family: Fredoka, Nunito, sans-serif; color: #c8553d; font-size: 1.05rem; }
+.pip-peek em { color: #e88a3c; font-style: normal; font-weight: 700; }
+@media (min-width: 720px) {
+  .pip-card { border-width: 6px; border-radius: 40px; padding: 36px 44px 28px; }
+  .pip-emoji { right: 28px; top: 18px; }
+  .pip-title { padding-right: 7rem; }
+  .pip-panel { border-radius: 28px; padding: 18px 28px; }
+}
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
 }
