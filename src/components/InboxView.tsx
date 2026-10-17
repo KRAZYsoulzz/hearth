@@ -4,6 +4,7 @@ import { repeatLabel } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Reminder, Repeat } from '../types.ts'
 import { Empty, PersonChips, Sheet } from './bits.tsx'
+import { Face, PersonMark } from './Face.tsx'
 
 export function InboxView({ active }: { active: boolean }) {
   const api = useHousehold()
@@ -51,7 +52,7 @@ export function InboxView({ active }: { active: boolean }) {
             const name = pip ? 'House Pip' : person?.name ?? message.authorLabel
             return (
               <article key={message.id} className={`bubble ${pip ? 'pip' : 'person'}`} style={pip ? undefined : { boxShadow: `inset 3px 0 0 ${person?.color ?? '#e7d3c3'}` }}>
-                <p className="kicker">{name}</p>
+                <p className="kicker">{pip ? <Face avatar="pip" color="#e8895a" size={24} /> : <PersonMark person={person} size={24} />}{name}</p>
                 <p>{message.body}</p>
                 <div className="bubble-meta">
                   <time dateTime={message.createdAt}>{formatStamp(message.createdAt)}</time>
@@ -93,7 +94,7 @@ function ReminderCard({ reminder, onEdit }: { reminder: Reminder; onEdit: () => 
       <div>
         <p className="kicker">{reminder.done ? 'Done' : overdue ? 'Overdue' : repeatLabel(reminder.repeat)}</p>
         <h3>{reminder.body}</h3>
-        <p className="meta">{formatDue(reminder.dueAt)}{person ? ` · ${person.name}` : ''}</p>
+        <p className="meta face-line">{formatDue(reminder.dueAt)}{person ? <><PersonMark person={person} size={22} />{person.name}</> : null}</p>
       </div>
       <div className="row-actions">
         {reminder.done ? (

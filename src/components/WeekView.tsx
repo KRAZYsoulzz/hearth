@@ -4,6 +4,7 @@ import { canSkipDate, describeDays, eventsOnDate, formatSpan, unscheduledEvents 
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarEvent } from '../types.ts'
 import { Empty, PersonChips, Sheet } from './bits.tsx'
+import { PersonMark } from './Face.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function WeekView({ weekStart, selected, today, onSelect, onShift, onToday, onOpenCarry }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onOpenCarry: () => void }) {
@@ -46,7 +47,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
           return (
             <li key={event.id} className="event-block">
               <button className="event-open" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
-                <i style={{ background: person?.color ?? '#e7d3c3' }} />
+                <PersonMark person={person} size={34} />
                 <div>
                   <strong>{event.title}</strong>
                   <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>

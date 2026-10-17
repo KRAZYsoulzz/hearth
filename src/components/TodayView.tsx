@@ -4,6 +4,7 @@ import { canSkipDate, describeDays, dueReminders, eventsOnDate, formatSpan, reci
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Tab } from '../types.ts'
 import { ChoreCard, Empty } from './bits.tsx'
+import { PersonMark } from './Face.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
 
 export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: Tab) => void; onCelebrate: (name: string) => void }) {
@@ -46,7 +47,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
               <div>
                 <p className="kicker">{overdue ? 'Overdue' : repeatLabel(reminder.repeat)}</p>
                 <h3>{reminder.body}</h3>
-                <p className="meta">{formatDue(reminder.dueAt)}{person ? ` · ${person.name}` : ''}</p>
+                <p className="meta face-line">{formatDue(reminder.dueAt)}{person ? <><PersonMark person={person} size={22} />{person.name}</> : null}</p>
               </div>
               <button className="btn" type="button" onClick={() => { api.completeReminder(reminder.id); api.setStatus(`${reminder.body} is done.`) }}>Done</button>
             </article>
@@ -93,7 +94,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
             <article key={meal.id} className="card">
               <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
               <h3>{meal.title}</h3>
-              <p className="meta">{cook ? `${cook.name} is cooking` : 'Cook not set'}</p>
+              <p className="meta face-line">{cook ? <><PersonMark person={cook} size={22} />{cook.name} is cooking</> : 'Cook not set'}</p>
               {meal.notes && <p>{meal.notes}</p>}
               {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
               {recipe && (
@@ -121,7 +122,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
             return (
               <li key={event.id} className="event-block">
                 <div className="event-open">
-                  <i style={{ background: person?.color ?? '#e7d3c3' }} />
+                  <PersonMark person={person} size={34} />
                   <div>
                     <strong>{event.title}</strong>
                     <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>

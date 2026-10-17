@@ -4,6 +4,7 @@ import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal } from '../types.ts'
 import { Empty, PersonChips } from './bits.tsx'
+import { PersonMark } from './Face.tsx'
 import { RecipeCard, RecipeSheet } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
@@ -46,7 +47,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               <article key={meal.id} className="card meal-card">
                 <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
                 <h3>{meal.title}</h3>
-                <p className="meta">{cook ? `${cook.name} is cooking` : 'Cook not set'}</p>
+                <p className="meta face-line">{cook ? <><PersonMark person={cook} size={22} />{cook.name} is cooking</> : 'Cook not set'}</p>
                 {meal.notes && <p>{meal.notes}</p>}
                 {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
                 {recipe ? <RecipeCard recipe={recipe} onEdit={() => setRecipeMeal(meal)} /> : (

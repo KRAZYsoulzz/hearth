@@ -15,6 +15,7 @@ import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { cycleStatus, isTab, type Tab } from './types.ts'
+import { PersonMark } from './components/Face.tsx'
 
 const TITLES: Record<Tab, string> = {
   today: 'Today',
@@ -172,7 +173,7 @@ function Shell() {
             </div>
             <ul className="legend">
               {people.map((person) => (
-                <li key={person.id}><i style={{ background: person.color }} />{person.name}</li>
+                <li key={person.id}><PersonMark person={person} size={36} bob />{person.name}</li>
               ))}
             </ul>
           </div>

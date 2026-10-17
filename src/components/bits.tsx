@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { frequencyLabel } from '../dates.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
+import { Face, PersonMark } from './Face.tsx'
 
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
@@ -37,6 +38,7 @@ export function PersonChips({ people, value, onChange, allowClear = false, empty
     <div className="chips" role="group">
       {emptyLabel && (
         <button type="button" className="chip" aria-pressed={value === null} onClick={() => onChange(null)}>
+          <Face avatar="hearth" color="#e7c3a4" size={26} />
           {emptyLabel}
         </button>
       )}
@@ -48,7 +50,7 @@ export function PersonChips({ people, value, onChange, allowClear = false, empty
           aria-pressed={value === person.id}
           onClick={() => onChange(allowClear && value === person.id ? null : person.id)}
         >
-          <i style={{ background: person.color }} />
+          <PersonMark person={person} size={26} />
           {person.name}
         </button>
       ))}
