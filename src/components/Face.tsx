@@ -4,6 +4,12 @@ export type FaceId = AvatarId | 'pip' | 'hearth'
 
 type FacePerson = { avatar: AvatarId; color: string }
 
+const PORTRAIT_PNG: Partial<Record<FaceId, string>> = {
+  gage: '/avatars/gage.png',
+  alexa: '/avatars/alexa.png',
+  lilah: '/avatars/lilah.png',
+}
+
 const SKIN: Record<FaceId, string> = {
   gage: '#e0c2a0',
   alexa: '#f4d0bc',
@@ -39,15 +45,35 @@ export function PersonMark({ person, size = 28, bob = false }: { person?: FacePe
 
 export function Face({ avatar, color, size = 28, bob = false }: { avatar: FaceId; color: string; size?: number; bob?: boolean }) {
   const phase = phaseOf(avatar + color)
+  const pngSrc = PORTRAIT_PNG[avatar]
   return (
     <span className={bob ? 'face-bob' : 'face-still'} aria-hidden="true">
-      <svg className="face" width={size} height={size} viewBox="0 0 64 64">
-        {avatar === 'pip' && <Pip phase={phase} />}
-        {avatar === 'hearth' && <HearthMark color={color} />}
-        {avatar !== 'pip' && avatar !== 'hearth' && (
-          <PersonBust avatar={avatar} shirt={color} phase={phase} />
-        )}
-      </svg>
+      {pngSrc ? (
+        <img
+          className="face"
+          src={pngSrc}
+          alt=""
+          width={size}
+          height={size}
+          decoding="async"
+          draggable={false}
+          style={{
+            width: size,
+            height: size,
+            objectFit: 'contain',
+            display: 'block',
+            borderRadius: '50%',
+          }}
+        />
+      ) : (
+        <svg className="face" width={size} height={size} viewBox="0 0 64 64">
+          {avatar === 'pip' && <Pip phase={phase} />}
+          {avatar === 'hearth' && <HearthMark color={color} />}
+          {avatar !== 'pip' && avatar !== 'hearth' && (
+            <PersonBust avatar={avatar} shirt={color} phase={phase} />
+          )}
+        </svg>
+      )}
     </span>
   )
 }

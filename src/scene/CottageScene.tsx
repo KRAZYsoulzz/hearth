@@ -1,7 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { AdaptiveDpr, Float } from '@react-three/drei'
-import type { Group, Mesh, MeshStandardMaterial } from 'three'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { AdaptiveDpr, Billboard, Float } from '@react-three/drei'
+import { SRGBColorSpace, TextureLoader, type Group, type Mesh, type MeshStandardMaterial, type Texture } from 'three'
 import type { AvatarId, Chore, ChoreInstance, Person, Status } from '../types.ts'
 
 type SceneProps = {
@@ -234,6 +234,34 @@ function Flags({ count }: { count: number }) {
   )
 }
 
+const PORTRAIT_SRC: Partial<Record<AvatarId, string>> = {
+  gage: '/avatars/gage.png',
+  alexa: '/avatars/alexa.png',
+  lilah: '/avatars/lilah.png',
+}
+const portraitCache = new Map<string, Texture>()
+
+function Portrait({ src, height }: { src: string; height: number }) {
+  const invalidate = useThree((state) => state.invalidate)
+  const map = useMemo(() => {
+    const cached = portraitCache.get(src)
+    if (cached) return cached
+    const texture = new TextureLoader().load(src, () => invalidate())
+    texture.colorSpace = SRGBColorSpace
+    texture.anisotropy = 8
+    portraitCache.set(src, texture)
+    return texture
+  }, [src, invalidate])
+  return (
+    <Billboard position={[0, height * 0.5 + 0.02, 0]}>
+      <mesh>
+        <planeGeometry args={[height, height]} />
+        <meshBasicMaterial map={map} transparent alphaTest={0.08} toneMapped={false} />
+      </mesh>
+    </Billboard>
+  )
+}
+
 function Character({ person, index, count, cheer, busy, reduced }: { person: Person; index: number; count: number; cheer: number; busy: boolean; reduced: boolean }) {
   const group = useRef<Group>(null)
   const eyes = useRef<Group>(null)
@@ -264,126 +292,288 @@ function Character({ person, index, count, cheer, busy, reduced }: { person: Per
       eyes.current.scale.y = closing && cycle < 3.98 ? 0.12 : closing ? 0.5 : 1
     }
   })
-  const eyeY = 0.008
-  const eyeX = 0.048
+  const eyeY = kid ? 0.012 : 0.01
+  const eyeX = kid ? 0.052 : 0.05
+  const portrait = PORTRAIT_SRC[person.avatar]
   return (
     <group ref={group} position={[x, 0, 0.22]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <circleGeometry args={[kid ? 0.16 : 0.22, 14]} />
+        <circleGeometry args={[kid ? 0.17 : 0.23, 16]} />
         <meshBasicMaterial color="#e7c4a4" transparent opacity={0.45} />
       </mesh>
+      {portrait ? (
+        <Portrait src={portrait} height={kid ? 0.8 : 0.9} />
+      ) : (
       <group scale={kid ? 0.78 : 1}>
-        <MiiBody shirt={person.color} skin={look.skin} />
+        <MiiBody avatar={person.avatar} shirt={person.color} skin={look.skin} />
         <group position={[0, 1.05, 0]}>
-          <mesh scale={[1, 1.16, 0.92]}>
-            <sphereGeometry args={[0.145, 18, 14]} />
-            <meshStandardMaterial color={look.skin} roughness={0.94} metalness={0} />
+          {/* Pixar-proportioned head with soft warm sheen */}
+          <mesh scale={kid ? [1.05, 1.12, 0.96] : [1.02, 1.16, 0.94]}>
+            <sphereGeometry args={[0.148, 22, 18]} />
+            <meshStandardMaterial color={look.skin} roughness={0.68} metalness={0.02} />
           </mesh>
+          {/* Soft Pixar-style lower cheek fullness */}
+          <mesh position={[0, -0.032, 0.024]} scale={kid ? [1.02, 0.78, 0.88] : [0.96, 0.76, 0.85]}>
+            <sphereGeometry args={[0.132, 16, 12]} />
+            <meshStandardMaterial color={look.skin} roughness={0.68} metalness={0.02} />
+          </mesh>
+          {/* Cute sculpted ears */}
+          <MiiEars skin={look.skin} hasStud={person.avatar === 'gage'} />
+          {/* Rosy Pixar blush on cheeks */}
+          <CheekBlush blush={look.blush} />
           <MiiHair avatar={person.avatar} shirt={person.color} hair={look.hair} hair2={look.hair2} />
-          <Brow x={-0.046} y={0.062} color={look.brow} tilt={0.22} />
-          <Brow x={0.046} y={0.062} color={look.brow} tilt={-0.22} />
+          <Brow x={-0.048} y={kid ? 0.068 : 0.064} color={look.brow} tilt={person.avatar === 'gage' ? 0.14 : 0.2} thick={person.avatar === 'gage'} />
+          <Brow x={0.048} y={kid ? 0.068 : 0.064} color={look.brow} tilt={person.avatar === 'gage' ? -0.14 : -0.2} thick={person.avatar === 'gage'} />
           <group ref={eyes} position={[0, eyeY, 0]}>
-            <MiiEye x={-eyeX} z={faceDepth(eyeX, eyeY) + 0.008} iris={look.iris} big={kid} />
-            <MiiEye x={eyeX} z={faceDepth(eyeX, eyeY) + 0.008} iris={look.iris} big={kid} />
+            <MiiEye x={-eyeX} z={faceDepth(eyeX, eyeY) + 0.008} iris={look.iris} skin={look.skin} big={kid} lashes={person.avatar === 'alexa' || kid} />
+            <MiiEye x={eyeX} z={faceDepth(eyeX, eyeY) + 0.008} iris={look.iris} skin={look.skin} big={kid} lashes={person.avatar === 'alexa' || kid} />
           </group>
-          <mesh position={[0, -0.02, faceDepth(0, -0.02) + 0.006]}>
-            <sphereGeometry args={[0.012, 8, 6]} />
-            <meshStandardMaterial color={look.nose} roughness={0.92} />
+          {/* Cute button nose */}
+          <mesh position={[0, -0.018, faceDepth(0, -0.018) + 0.012]} scale={person.avatar === 'gage' ? [1.05, 1.15, 1.1] : [1.1, 0.92, 1]}>
+            <sphereGeometry args={[0.016, 10, 8]} />
+            <meshStandardMaterial color={look.nose} roughness={0.65} />
           </mesh>
           {person.avatar === 'alexa' && <NoseStud />}
-          {person.avatar === 'alexa' && <Freckles />}
+          {(person.avatar === 'alexa' || person.avatar === 'lilah') && <Freckles />}
           {person.avatar === 'gage' && <Beard />}
-          <mesh position={[0, kid ? -0.062 : -0.05, faceDepth(0, kid ? -0.062 : -0.05) + 0.012]} rotation={[0.25, 0, Math.PI]} scale={kid ? [1.15, 0.85, 1] : [0.72, 0.55, 1]}>
-            <torusGeometry args={[0.04, kid ? 0.007 : 0.005, 5, 10, Math.PI]} />
-            <meshBasicMaterial color={kid ? '#c45d58' : '#a85a52'} />
-          </mesh>
+          <PixarSmile avatar={person.avatar} kid={kid} />
         </group>
       </group>
+      )}
     </group>
   )
 }
 
-function MiiBody({ shirt, skin }: { shirt: string; skin: string }) {
+function MiiBody({ avatar, shirt, skin }: { avatar: AvatarId; shirt: string; skin: string }) {
+  const isLilah = avatar === 'lilah'
+  const isAlexa = avatar === 'alexa'
+  const pantsColor = isLilah ? '#5b7db1' : isAlexa ? '#323842' : '#58514b'
+  const shoeColor = isLilah ? '#f278b8' : isAlexa ? '#f4efe9' : '#3d3733'
   return (
     <group>
-      <mesh position={[-0.08, 0.18, 0]}>
-        <cylinderGeometry args={[0.045, 0.05, 0.28, 8]} />
-        <meshStandardMaterial color="#5c534c" roughness={0.96} />
+      {/* Left and Right Legs */}
+      <mesh position={[-0.08, 0.19, 0]}>
+        <cylinderGeometry args={[0.046, 0.05, 0.28, 10]} />
+        <meshStandardMaterial color={pantsColor} roughness={0.88} />
       </mesh>
-      <mesh position={[0.08, 0.18, 0]}>
-        <cylinderGeometry args={[0.045, 0.05, 0.28, 8]} />
-        <meshStandardMaterial color="#5c534c" roughness={0.96} />
+      <mesh position={[0.08, 0.19, 0]}>
+        <cylinderGeometry args={[0.046, 0.05, 0.28, 10]} />
+        <meshStandardMaterial color={pantsColor} roughness={0.88} />
       </mesh>
-      <mesh position={[-0.08, 0.05, 0.02]} scale={[1, 0.5, 1.4]}>
-        <sphereGeometry args={[0.055, 8, 6]} />
-        <meshStandardMaterial color="#3f3a36" roughness={1} />
+      {/* Lilah's signature cute pink rainboots! */}
+      {isLilah ? (
+        <>
+          <group position={[-0.08, 0.09, 0]}>
+            <mesh position={[0, 0.03, 0]}>
+              <cylinderGeometry args={[0.056, 0.054, 0.13, 10]} />
+              <meshStandardMaterial color="#f278b8" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.095, 0]}>
+              <torusGeometry args={[0.054, 0.008, 6, 12]} />
+              <meshStandardMaterial color="#ff9ed2" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, -0.035, 0.024]} scale={[1.05, 0.62, 1.45]}>
+              <sphereGeometry args={[0.058, 10, 8]} />
+              <meshStandardMaterial color="#e05c9f" roughness={0.45} />
+            </mesh>
+          </group>
+          <group position={[0.08, 0.09, 0]}>
+            <mesh position={[0, 0.03, 0]}>
+              <cylinderGeometry args={[0.056, 0.054, 0.13, 10]} />
+              <meshStandardMaterial color="#f278b8" roughness={0.45} />
+            </mesh>
+            <mesh position={[0, 0.095, 0]}>
+              <torusGeometry args={[0.054, 0.008, 6, 12]} />
+              <meshStandardMaterial color="#ff9ed2" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, -0.035, 0.024]} scale={[1.05, 0.62, 1.45]}>
+              <sphereGeometry args={[0.058, 10, 8]} />
+              <meshStandardMaterial color="#e05c9f" roughness={0.45} />
+            </mesh>
+          </group>
+        </>
+      ) : (
+        <>
+          <mesh position={[-0.08, 0.05, 0.024]} scale={[1, 0.54, 1.42]}>
+            <sphereGeometry args={[0.056, 10, 8]} />
+            <meshStandardMaterial color={shoeColor} roughness={0.85} />
+          </mesh>
+          <mesh position={[0.08, 0.05, 0.024]} scale={[1, 0.54, 1.42]}>
+            <sphereGeometry args={[0.056, 10, 8]} />
+            <meshStandardMaterial color={shoeColor} roughness={0.85} />
+          </mesh>
+        </>
+      )}
+      {/* Rounded Pixar torso */}
+      <mesh position={[0, 0.56, 0]} scale={[1.42, 1.25, 0.96]}>
+        <sphereGeometry args={[0.22, 18, 14]} />
+        <meshStandardMaterial color={shirt} roughness={0.82} metalness={0} />
       </mesh>
-      <mesh position={[0.08, 0.05, 0.02]} scale={[1, 0.5, 1.4]}>
-        <sphereGeometry args={[0.055, 8, 6]} />
-        <meshStandardMaterial color="#3f3a36" roughness={1} />
+      {/* Cute crew-neck collar detail */}
+      <mesh position={[0, 0.81, 0.02]} rotation={[1.35, 0, 0]}>
+        <torusGeometry args={[0.068, 0.014, 6, 14]} />
+        <meshStandardMaterial color={shirt} roughness={0.85} />
       </mesh>
-      <mesh position={[0, 0.56, 0]} scale={[1.45, 1.25, 0.95]}>
-        <sphereGeometry args={[0.22, 16, 12]} />
-        <meshStandardMaterial color={shirt} roughness={0.92} metalness={0} />
-      </mesh>
+      {/* Neck */}
       <mesh position={[0, 0.86, 0]}>
-        <cylinderGeometry args={[0.045, 0.055, 0.1, 8]} />
-        <meshStandardMaterial color={skin} roughness={0.94} />
+        <cylinderGeometry args={[0.046, 0.055, 0.11, 10]} />
+        <meshStandardMaterial color={skin} roughness={0.7} />
       </mesh>
-      <Arm side={-1} skin={skin} />
-      <Arm side={1} skin={skin} />
+      <Arm side={-1} skin={skin} shirt={shirt} />
+      <Arm side={1} skin={skin} shirt={shirt} />
     </group>
   )
 }
 
-function Arm({ side, skin }: { side: -1 | 1; skin: string }) {
+function Arm({ side, skin, shirt }: { side: -1 | 1; skin: string; shirt: string }) {
   return (
-    <group position={[side * 0.32, 0.66, 0]} rotation={[0.15, 0, side * -0.12]}>
+    <group position={[side * 0.31, 0.67, 0]} rotation={[0.15, 0, side * -0.14]}>
+      {/* Short t-shirt sleeve cap */}
+      <mesh position={[0, -0.03, 0]} scale={[1.05, 0.85, 1.05]}>
+        <sphereGeometry args={[0.052, 10, 8]} />
+        <meshStandardMaterial color={shirt} roughness={0.82} />
+      </mesh>
       <mesh position={[0, -0.13, 0]}>
-        <cylinderGeometry args={[0.032, 0.038, 0.24, 7]} />
-        <meshStandardMaterial color={skin} roughness={0.94} />
+        <cylinderGeometry args={[0.033, 0.038, 0.23, 8]} />
+        <meshStandardMaterial color={skin} roughness={0.7} />
       </mesh>
       <mesh position={[0, -0.26, 0.02]}>
-        <sphereGeometry args={[0.042, 8, 6]} />
-        <meshStandardMaterial color={skin} roughness={0.94} />
+        <sphereGeometry args={[0.043, 10, 8]} />
+        <meshStandardMaterial color={skin} roughness={0.7} />
       </mesh>
     </group>
   )
 }
 
-function MiiEye({ x, z, iris, big }: { x: number; z: number; iris: string; big: boolean }) {
-  const r = big ? 0.03 : 0.024
+function MiiEars({ skin, hasStud }: { skin: string; hasStud: boolean }) {
+  return (
+    <group>
+      <mesh position={[-0.148, -0.008, 0.01]} scale={[0.45, 0.78, 0.55]}>
+        <sphereGeometry args={[0.048, 10, 8]} />
+        <meshStandardMaterial color={skin} roughness={0.72} />
+      </mesh>
+      <mesh position={[0.148, -0.008, 0.01]} scale={[0.45, 0.78, 0.55]}>
+        <sphereGeometry args={[0.048, 10, 8]} />
+        <meshStandardMaterial color={skin} roughness={0.72} />
+      </mesh>
+      {hasStud && (
+        <>
+          <mesh position={[-0.165, -0.026, 0.025]}>
+            <octahedronGeometry args={[0.012, 1]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.12} metalness={0.85} emissive="#ffffff" emissiveIntensity={0.22} />
+          </mesh>
+          <mesh position={[0.165, -0.026, 0.025]}>
+            <octahedronGeometry args={[0.011, 1]} />
+            <meshStandardMaterial color="#ffffff" roughness={0.12} metalness={0.85} emissive="#ffffff" emissiveIntensity={0.18} />
+          </mesh>
+        </>
+      )}
+    </group>
+  )
+}
+
+function CheekBlush({ blush }: { blush: string }) {
+  return (
+    <group>
+      <mesh position={[-0.078, -0.024, faceDepth(0.078, -0.024) + 0.003]} scale={[1.2, 0.75, 0.3]}>
+        <sphereGeometry args={[0.026, 8, 6]} />
+        <meshBasicMaterial color={blush} transparent opacity={0.32} />
+      </mesh>
+      <mesh position={[0.078, -0.024, faceDepth(0.078, -0.024) + 0.003]} scale={[1.2, 0.75, 0.3]}>
+        <sphereGeometry args={[0.026, 8, 6]} />
+        <meshBasicMaterial color={blush} transparent opacity={0.32} />
+      </mesh>
+    </group>
+  )
+}
+
+function MiiEye({ x, z, iris, skin, big, lashes }: { x: number; z: number; iris: string; skin: string; big: boolean; lashes: boolean }) {
+  const r = big ? 0.033 : 0.027
+  const side = x < 0 ? -1 : 1
   return (
     <group position={[x, 0, z]}>
-      <mesh scale={[0.85, 1.2, 0.4]}>
-        <sphereGeometry args={[r, 10, 8]} />
+      {/* Sclera */}
+      <mesh scale={[0.92, 1.16, 0.42]}>
+        <sphereGeometry args={[r, 12, 10]} />
         <meshBasicMaterial color="#fffdfb" />
       </mesh>
-      <mesh position={[0, 0, r * 0.22]} scale={[0.8, 1.05, 0.4]}>
-        <sphereGeometry args={[r * 0.62, 8, 6]} />
+      {/* Upper warm eyelid crease */}
+      <mesh position={[0, r * 0.85, r * 0.12]} rotation={[0.18, 0, side * -0.08]} scale={[1.04, 0.32, 0.5]}>
+        <sphereGeometry args={[r, 10, 6]} />
+        <meshStandardMaterial color={skin} roughness={0.7} />
+      </mesh>
+      {/* Subtle dark eyelash line for Alexa & Lilah */}
+      {lashes && (
+        <mesh position={[side * r * 0.15, r * 0.78, r * 0.2]} rotation={[0.2, 0, side * -0.22]} scale={[1.05, 0.18, 0.38]}>
+          <sphereGeometry args={[r, 8, 6]} />
+          <meshBasicMaterial color="#362018" />
+        </mesh>
+      )}
+      {/* Rich Pixar Iris */}
+      <mesh position={[0, -r * 0.03, r * 0.24]} scale={[0.82, 1.02, 0.4]}>
+        <sphereGeometry args={[r * 0.66, 10, 8]} />
         <meshBasicMaterial color={iris} />
       </mesh>
-      <mesh position={[0, 0, r * 0.4]}>
-        <sphereGeometry args={[r * 0.28, 6, 6]} />
-        <meshBasicMaterial color="#2c1c14" />
+      {/* Deep Pupil */}
+      <mesh position={[0, -r * 0.03, r * 0.41]} scale={[0.85, 1, 0.35]}>
+        <sphereGeometry args={[r * 0.34, 8, 6]} />
+        <meshBasicMaterial color="#1e120c" />
+      </mesh>
+      {/* Primary glossy catchlight */}
+      <mesh position={[r * 0.22, r * 0.24, r * 0.49]}>
+        <sphereGeometry args={[r * 0.15, 6, 6]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      {/* Secondary tiny catchlight */}
+      <mesh position={[-r * 0.18, -r * 0.2, r * 0.48]}>
+        <sphereGeometry args={[r * 0.075, 5, 5]} />
+        <meshBasicMaterial color="#ffffff" />
       </mesh>
     </group>
   )
 }
 
-function Brow({ x, y, color, tilt }: { x: number; y: number; color: string; tilt: number }) {
+function Brow({ x, y, color, tilt, thick }: { x: number; y: number; color: string; tilt: number; thick?: boolean }) {
   return (
-    <mesh position={[x, y, faceDepth(Math.abs(x), y) + 0.01]} rotation={[0.3, 0, tilt]}>
-      <boxGeometry args={[0.046, 0.008, 0.01]} />
-      <meshStandardMaterial color={color} roughness={1} />
+    <mesh position={[x, y, faceDepth(Math.abs(x), y) + 0.011]} rotation={[0.25, 0, tilt]} scale={[1, thick ? 1.35 : 1, 1]}>
+      <capsuleGeometry args={[0.0055, 0.038, 4, 8]} />
+      <meshStandardMaterial color={color} roughness={0.85} />
+    </mesh>
+  )
+}
+
+function PixarSmile({ avatar, kid }: { avatar: AvatarId; kid: boolean }) {
+  const isAlexa = avatar === 'alexa'
+  const y = kid ? -0.058 : isAlexa ? -0.052 : -0.048
+  const z = faceDepth(0, y) + 0.012
+  if (isAlexa || kid) {
+    return (
+      <group position={[0, y, z]}>
+        {/* Joyful open smile arc */}
+        <mesh rotation={[0.22, 0, Math.PI]} scale={kid ? [1.1, 0.85, 1] : [1.18, 0.9, 1]}>
+          <torusGeometry args={[0.038, 0.0065, 6, 12, Math.PI]} />
+          <meshBasicMaterial color={kid ? '#d45d68' : '#c95b62'} />
+        </mesh>
+        {/* Bright Pixar toothy grin */}
+        <mesh position={[0, -0.009, 0.001]} scale={kid ? [0.95, 0.35, 0.35] : [1.08, 0.38, 0.35]}>
+          <sphereGeometry args={[0.028, 10, 6]} />
+          <meshBasicMaterial color="#fffaf5" />
+        </mesh>
+      </group>
+    )
+  }
+  return (
+    <mesh position={[0, y, z]} rotation={[0.25, 0, Math.PI]} scale={[0.82, 0.6, 1]}>
+      <torusGeometry args={[0.04, 0.0055, 6, 10, Math.PI]} />
+      <meshBasicMaterial color="#a85a52" />
     </mesh>
   )
 }
 
 function faceDepth(x: number, y: number): number {
-  const rx = 0.145
-  const ry = 0.168
-  const rz = 0.133
+  const rx = 0.148
+  const ry = 0.171
+  const rz = 0.138
   const inside = 1 - (x * x) / (rx * rx) - (y * y) / (ry * ry)
   return Math.sqrt(Math.max(inside, 0.05)) * rz
 }
@@ -391,21 +581,38 @@ function faceDepth(x: number, y: number): number {
 function Beard() {
   return (
     <group>
-      <mesh position={[0, -0.12, 0.09]} scale={[1.15, 0.62, 0.7]}>
-        <sphereGeometry args={[0.1, 12, 10]} />
-        <meshStandardMaterial color="#8d4e38" roughness={1} />
+      {/* Full sculpted chestnut lower beard */}
+      <mesh position={[0, -0.095, 0.072]} scale={[1.12, 0.78, 0.82]}>
+        <sphereGeometry args={[0.108, 16, 12]} />
+        <meshStandardMaterial color="#7b3f2a" roughness={0.88} />
       </mesh>
-      <mesh position={[0, -0.02, 0.135]} scale={[1, 0.32, 0.45]}>
-        <sphereGeometry args={[0.05, 8, 6]} />
-        <meshStandardMaterial color="#8d4e38" roughness={1} />
+      {/* Chin beard taper */}
+      <mesh position={[0, -0.145, 0.088]} scale={[0.78, 0.58, 0.68]}>
+        <sphereGeometry args={[0.085, 12, 10]} />
+        <meshStandardMaterial color="#8d4e38" roughness={0.88} />
       </mesh>
-      <mesh position={[-0.162, -0.01, 0.05]}>
-        <sphereGeometry args={[0.012, 6, 6]} />
-        <meshStandardMaterial color="#f4f1ec" roughness={0.4} metalness={0.2} />
+      {/* Cheek/jawline beard connection */}
+      <mesh position={[-0.095, -0.048, 0.055]} rotation={[0, 0, 0.35]} scale={[0.45, 0.88, 0.65]}>
+        <sphereGeometry args={[0.075, 10, 8]} />
+        <meshStandardMaterial color="#7b3f2a" roughness={0.9} />
       </mesh>
-      <mesh position={[0.162, -0.01, 0.05]}>
-        <sphereGeometry args={[0.012, 6, 6]} />
-        <meshStandardMaterial color="#f4f1ec" roughness={0.4} metalness={0.2} />
+      <mesh position={[0.095, -0.048, 0.055]} rotation={[0, 0, -0.35]} scale={[0.45, 0.88, 0.65]}>
+        <sphereGeometry args={[0.075, 10, 8]} />
+        <meshStandardMaterial color="#7b3f2a" roughness={0.9} />
+      </mesh>
+      {/* Warm handlebar/full mustache */}
+      <mesh position={[-0.026, -0.036, 0.136]} rotation={[0, 0, 0.22]} scale={[1.05, 0.42, 0.55]}>
+        <sphereGeometry args={[0.034, 10, 8]} />
+        <meshStandardMaterial color="#8d4e38" roughness={0.86} />
+      </mesh>
+      <mesh position={[0.026, -0.036, 0.136]} rotation={[0, 0, -0.22]} scale={[1.05, 0.42, 0.55]}>
+        <sphereGeometry args={[0.034, 10, 8]} />
+        <meshStandardMaterial color="#8d4e38" roughness={0.86} />
+      </mesh>
+      {/* Soul patch */}
+      <mesh position={[0, -0.072, 0.132]} scale={[0.55, 0.65, 0.45]}>
+        <sphereGeometry args={[0.024, 8, 6]} />
+        <meshStandardMaterial color="#7b3f2a" roughness={0.88} />
       </mesh>
     </group>
   )
@@ -413,21 +620,30 @@ function Beard() {
 
 function NoseStud() {
   return (
-    <mesh position={[0.016, -0.03, faceDepth(0.016, -0.03) + 0.01]}>
-      <sphereGeometry args={[0.007, 6, 6]} />
-      <meshStandardMaterial color="#c2b39a" roughness={0.35} metalness={0.25} />
+    <mesh position={[0.017, -0.022, faceDepth(0.017, -0.022) + 0.012]} rotation={[0.2, 0.4, -0.3]}>
+      <torusGeometry args={[0.0065, 0.0018, 6, 10]} />
+      <meshStandardMaterial color="#e6dfd5" roughness={0.22} metalness={0.8} />
     </mesh>
   )
 }
 
 function Freckles() {
-  const dots: [number, number][] = [[-0.055, -0.005], [-0.042, -0.02], [-0.064, -0.022], [0.055, -0.005], [0.042, -0.02], [0.064, -0.022]]
+  const dots: [number, number][] = [
+    [-0.058, -0.006],
+    [-0.044, -0.018],
+    [-0.068, -0.02],
+    [-0.022, -0.008],
+    [0.022, -0.008],
+    [0.058, -0.006],
+    [0.044, -0.018],
+    [0.068, -0.02],
+  ]
   return (
     <group>
       {dots.map(([x, y]) => (
         <mesh key={`${x}${y}`} position={[x, y, faceDepth(Math.abs(x), y) + 0.006]}>
-          <sphereGeometry args={[0.005, 5, 4]} />
-          <meshBasicMaterial color="#d29778" />
+          <sphereGeometry args={[0.0042, 5, 4]} />
+          <meshBasicMaterial color="#cf8e6d" />
         </mesh>
       ))}
     </group>
@@ -437,13 +653,13 @@ function Freckles() {
 function MiiHair({ avatar, shirt, hair, hair2 }: { avatar: AvatarId; shirt: string; hair: string; hair2: string }) {
   return (
     <group>
-      <mesh position={[0, 0.07, -0.07]} scale={[1.08, 0.78, 0.78]}>
-        <sphereGeometry args={[0.185, 14, 12]} />
-        <meshStandardMaterial color={hair} roughness={1} />
+      <mesh position={[0, 0.075, -0.065]} scale={[1.08, 0.82, 0.82]}>
+        <sphereGeometry args={[0.185, 16, 12]} />
+        <meshStandardMaterial color={hair} roughness={0.78} />
       </mesh>
-      <mesh position={[0, 0.01, -0.1]} scale={[1.08, 1.05, 0.62]}>
-        <sphereGeometry args={[0.16, 12, 10]} />
-        <meshStandardMaterial color={hair} roughness={1} />
+      <mesh position={[0, 0.01, -0.095]} scale={[1.08, 1.05, 0.65]}>
+        <sphereGeometry args={[0.162, 14, 10]} />
+        <meshStandardMaterial color={hair} roughness={0.78} />
       </mesh>
       {avatar === 'gage' && <GageHair hair={hair} hair2={hair2} />}
       {avatar === 'alexa' && <AlexaHair hair={hair} hair2={hair2} />}
@@ -451,15 +667,15 @@ function MiiHair({ avatar, shirt, hair, hair2 }: { avatar: AvatarId; shirt: stri
       {avatar !== 'gage' && avatar !== 'alexa' && avatar !== 'lilah' && (
         <mesh position={[0, 0.07, 0.09]} scale={[1.15, 0.28, 0.4]}>
           <sphereGeometry args={[0.1, 10, 8]} />
-          <meshStandardMaterial color={hair} roughness={1} />
+          <meshStandardMaterial color={hair} roughness={0.85} />
         </mesh>
       )}
       {avatar === 'bear' && <BearEars />}
       {avatar === 'cat' && <CatEars />}
-      {avatar === 'star' && <mesh position={[0, 0.2, 0]}><octahedronGeometry args={[0.05, 0]} /><meshStandardMaterial color="#ffd56a" roughness={1} /></mesh>}
-      {avatar === 'flower' && <mesh position={[0, 0.19, 0.03]}><sphereGeometry args={[0.04, 8, 6]} /><meshStandardMaterial color="#f4a3c2" roughness={1} /></mesh>}
-      {avatar === 'sun' && <mesh position={[0, 0.02, -0.02]}><torusGeometry args={[0.22, 0.016, 6, 14]} /><meshStandardMaterial color="#ffd56a" roughness={1} /></mesh>}
-      {avatar === 'sprout' && <mesh position={[0, 0.2, 0]}><sphereGeometry args={[0.035, 8, 6]} /><meshStandardMaterial color="#7dae6e" roughness={1} /></mesh>}
+      {avatar === 'star' && <mesh position={[0, 0.2, 0]}><octahedronGeometry args={[0.05, 0]} /><meshStandardMaterial color="#ffd56a" roughness={0.6} /></mesh>}
+      {avatar === 'flower' && <mesh position={[0, 0.19, 0.03]}><sphereGeometry args={[0.04, 8, 6]} /><meshStandardMaterial color="#f4a3c2" roughness={0.7} /></mesh>}
+      {avatar === 'sun' && <mesh position={[0, 0.02, -0.02]}><torusGeometry args={[0.22, 0.016, 6, 14]} /><meshStandardMaterial color="#ffd56a" roughness={0.6} /></mesh>}
+      {avatar === 'sprout' && <mesh position={[0, 0.2, 0]}><sphereGeometry args={[0.035, 8, 6]} /><meshStandardMaterial color="#7dae6e" roughness={0.7} /></mesh>}
     </group>
   )
 }
@@ -467,21 +683,32 @@ function MiiHair({ avatar, shirt, hair, hair2 }: { avatar: AvatarId; shirt: stri
 function GageHair({ hair, hair2 }: { hair: string; hair2: string }) {
   return (
     <group>
-      <mesh position={[0, 0.145, -0.01]} scale={[0.95, 0.5, 0.8]}>
-        <sphereGeometry args={[0.12, 12, 8]} />
-        <meshStandardMaterial color={hair} roughness={1} />
+      {/* Textured wavy crown quiff */}
+      <mesh position={[0, 0.152, 0.015]} scale={[0.98, 0.52, 0.88]}>
+        <sphereGeometry args={[0.125, 14, 10]} />
+        <meshStandardMaterial color={hair} roughness={0.75} />
       </mesh>
-      <mesh position={[0, 0.07, 0.09]} scale={[1.25, 0.28, 0.36]}>
-        <sphereGeometry args={[0.09, 10, 8]} />
-        <meshStandardMaterial color={hair} roughness={1} />
+      <mesh position={[-0.035, 0.165, 0.048]} rotation={[0.15, 0, 0.22]} scale={[0.72, 0.36, 0.62]}>
+        <sphereGeometry args={[0.088, 10, 8]} />
+        <meshStandardMaterial color={hair} roughness={0.72} />
       </mesh>
-      <mesh position={[-0.145, 0.04, -0.01]} scale={[0.32, 0.38, 0.5]}>
-        <sphereGeometry args={[0.08, 8, 6]} />
-        <meshStandardMaterial color={hair2} roughness={1} />
+      <mesh position={[0.045, 0.158, 0.052]} rotation={[0.12, 0, -0.28]} scale={[0.68, 0.34, 0.58]}>
+        <sphereGeometry args={[0.082, 10, 8]} />
+        <meshStandardMaterial color={hair} roughness={0.72} />
       </mesh>
-      <mesh position={[0.145, 0.04, -0.01]} scale={[0.32, 0.38, 0.5]}>
-        <sphereGeometry args={[0.08, 8, 6]} />
-        <meshStandardMaterial color={hair2} roughness={1} />
+      {/* Front hairline wave */}
+      <mesh position={[0, 0.115, 0.092]} scale={[1.18, 0.28, 0.42]}>
+        <sphereGeometry args={[0.09, 12, 8]} />
+        <meshStandardMaterial color={hair} roughness={0.76} />
+      </mesh>
+      {/* Clean tapered temple fades */}
+      <mesh position={[-0.142, 0.048, 0.005]} scale={[0.28, 0.48, 0.56]}>
+        <sphereGeometry args={[0.082, 8, 6]} />
+        <meshStandardMaterial color={hair2} roughness={0.85} />
+      </mesh>
+      <mesh position={[0.142, 0.048, 0.005]} scale={[0.28, 0.48, 0.56]}>
+        <sphereGeometry args={[0.082, 8, 6]} />
+        <meshStandardMaterial color={hair2} roughness={0.85} />
       </mesh>
     </group>
   )
@@ -489,33 +716,46 @@ function GageHair({ hair, hair2 }: { hair: string; hair2: string }) {
 
 function AlexaHair({ hair, hair2 }: { hair: string; hair2: string }) {
   const curls: [number, number, number, number][] = [
-    [-0.18, 0.0, 0.08, 0.07],
-    [-0.22, -0.14, 0.1, 0.078],
-    [-0.2, -0.3, 0.1, 0.075],
-    [-0.16, -0.46, 0.09, 0.07],
-    [-0.13, -0.62, 0.08, 0.062],
-    [-0.1, -0.76, 0.06, 0.055],
+    [-0.15, 0.12, 0.04, 0.072],
+    [-0.19, 0.02, 0.065, 0.078],
+    [-0.22, -0.1, 0.085, 0.082],
+    [-0.21, -0.24, 0.095, 0.078],
+    [-0.18, -0.38, 0.09, 0.074],
+    [-0.15, -0.52, 0.08, 0.068],
+    [-0.12, -0.65, 0.065, 0.058],
+    [-0.14, -0.18, -0.04, 0.082],
+    [-0.13, -0.34, -0.04, 0.076],
   ]
   return (
     <group>
-      <mesh position={[0, 0.16, -0.06]}>
-        <sphereGeometry args={[0.06, 10, 8]} />
-        <meshStandardMaterial color={hair2} roughness={1} />
+      {/* Voluminous curly crown */}
+      <mesh position={[-0.04, 0.165, 0.01]} scale={[1.05, 0.68, 0.9]}>
+        <sphereGeometry args={[0.11, 12, 10]} />
+        <meshStandardMaterial color={hair} roughness={0.72} />
       </mesh>
-      <mesh position={[0, 0.07, 0.1]} scale={[1.25, 0.34, 0.4]}>
-        <sphereGeometry args={[0.095, 10, 8]} />
-        <meshStandardMaterial color={hair} roughness={1} />
+      <mesh position={[0.045, 0.172, 0.015]} scale={[1.08, 0.72, 0.92]}>
+        <sphereGeometry args={[0.115, 12, 10]} />
+        <meshStandardMaterial color={hair2} roughness={0.72} />
       </mesh>
-      {curls.map(([x, y, z, r]) => (
-        <mesh key={`l${y}`} position={[x, y, z]}>
-          <sphereGeometry args={[r, 8, 6]} />
-          <meshStandardMaterial color={y < -0.35 ? hair2 : hair} roughness={1} />
+      {/* Swept front curls framing forehead */}
+      <mesh position={[-0.075, 0.115, 0.092]} rotation={[0, 0, 0.35]} scale={[1.1, 0.48, 0.55]}>
+        <sphereGeometry args={[0.072, 10, 8]} />
+        <meshStandardMaterial color={hair} roughness={0.74} />
+      </mesh>
+      <mesh position={[0.075, 0.115, 0.092]} rotation={[0, 0, -0.35]} scale={[1.1, 0.48, 0.55]}>
+        <sphereGeometry args={[0.072, 10, 8]} />
+        <meshStandardMaterial color={hair2} roughness={0.74} />
+      </mesh>
+      {curls.map(([x, y, z, r], i) => (
+        <mesh key={`l${i}`} position={[x, y, z]}>
+          <sphereGeometry args={[r, 10, 8]} />
+          <meshStandardMaterial color={i % 2 === 0 ? hair : hair2} roughness={0.74} />
         </mesh>
       ))}
-      {curls.map(([x, y, z, r]) => (
-        <mesh key={`r${y}`} position={[-x, y, z]}>
-          <sphereGeometry args={[r, 8, 6]} />
-          <meshStandardMaterial color={y < -0.35 ? hair2 : hair} roughness={1} />
+      {curls.map(([x, y, z, r], i) => (
+        <mesh key={`r${i}`} position={[-x, y, z]}>
+          <sphereGeometry args={[r, 10, 8]} />
+          <meshStandardMaterial color={i % 2 === 1 ? hair : hair2} roughness={0.74} />
         </mesh>
       ))}
     </group>
@@ -525,30 +765,47 @@ function AlexaHair({ hair, hair2 }: { hair: string; hair2: string }) {
 function LilahHair({ hair, hair2, shirt }: { hair: string; hair2: string; shirt: string }) {
   return (
     <group>
-      <mesh position={[0.035, 0.08, 0.095]} scale={[1.1, 0.32, 0.36]} rotation={[0, 0, -0.25]}>
+      {/* Soft side-swept strawberry-blonde bangs */}
+      <mesh position={[0.032, 0.11, 0.088]} scale={[1.18, 0.42, 0.5]} rotation={[0, 0, -0.22]}>
+        <sphereGeometry args={[0.105, 12, 10]} />
+        <meshStandardMaterial color={hair} roughness={0.7} />
+      </mesh>
+      <mesh position={[-0.075, 0.105, 0.082]} scale={[0.85, 0.38, 0.45]} rotation={[0, 0, 0.32]}>
+        <sphereGeometry args={[0.085, 10, 8]} />
+        <meshStandardMaterial color={hair2} roughness={0.7} />
+      </mesh>
+      {/* Wavy shoulder-length locks on left and right */}
+      <mesh position={[-0.145, -0.08, 0.04]} scale={[0.52, 1.55, 0.58]} rotation={[0.08, 0, 0.1]}>
+        <sphereGeometry args={[0.11, 10, 8]} />
+        <meshStandardMaterial color={hair} roughness={0.72} />
+      </mesh>
+      <mesh position={[-0.135, -0.25, 0.065]} scale={[0.46, 1.35, 0.5]} rotation={[-0.08, 0, -0.08]}>
         <sphereGeometry args={[0.1, 10, 8]} />
-        <meshStandardMaterial color={hair} roughness={1} />
+        <meshStandardMaterial color={hair2} roughness={0.72} />
       </mesh>
-      <mesh position={[-0.08, -0.28, 0.05]} scale={[0.28, 3.4, 0.32]} rotation={[0.15, 0, 0.08]}>
-        <sphereGeometry args={[0.1, 8, 6]} />
-        <meshStandardMaterial color={hair} roughness={1} />
+      <mesh position={[0.145, -0.08, 0.04]} scale={[0.52, 1.55, 0.58]} rotation={[0.08, 0, -0.1]}>
+        <sphereGeometry args={[0.11, 10, 8]} />
+        <meshStandardMaterial color={hair} roughness={0.72} />
       </mesh>
-      <mesh position={[-0.05, -0.22, 0.08]} scale={[0.22, 2.8, 0.26]} rotation={[-0.1, 0, -0.12]}>
-        <sphereGeometry args={[0.09, 8, 6]} />
-        <meshStandardMaterial color={hair2} roughness={1} />
+      <mesh position={[0.135, -0.25, 0.065]} scale={[0.46, 1.35, 0.5]} rotation={[-0.08, 0, 0.08]}>
+        <sphereGeometry args={[0.1, 10, 8]} />
+        <meshStandardMaterial color={hair2} roughness={0.72} />
       </mesh>
-      <mesh position={[0.1, -0.3, 0.05]} scale={[0.32, 3.6, 0.34]} rotation={[0.1, 0, -0.06]}>
-        <sphereGeometry args={[0.1, 8, 6]} />
-        <meshStandardMaterial color={hair} roughness={1} />
-      </mesh>
-      <mesh position={[0.06, -0.18, 0.09]} scale={[0.24, 2.6, 0.28]} rotation={[0, 0, 0.1]}>
-        <sphereGeometry args={[0.085, 8, 6]} />
-        <meshStandardMaterial color={hair2} roughness={1} />
-      </mesh>
-      <mesh position={[-0.04, 0.145, 0.07]} rotation={[0, 0, 0.5]} scale={[1.3, 0.55, 0.3]}>
-        <sphereGeometry args={[0.02, 6, 6]} />
-        <meshStandardMaterial color={shirt} roughness={0.85} />
-      </mesh>
+      {/* Cute berry/purple bow hair clip on top-left */}
+      <group position={[-0.095, 0.135, 0.085]} rotation={[0.15, 0.25, 0.42]}>
+        <mesh position={[-0.018, 0, 0]} scale={[1.15, 0.72, 0.45]}>
+          <sphereGeometry args={[0.02, 8, 6]} />
+          <meshStandardMaterial color={shirt || '#9b4dca'} roughness={0.55} />
+        </mesh>
+        <mesh position={[0.018, 0, 0]} scale={[1.15, 0.72, 0.45]}>
+          <sphereGeometry args={[0.02, 8, 6]} />
+          <meshStandardMaterial color={shirt || '#9b4dca'} roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0, 0.004]}>
+          <sphereGeometry args={[0.009, 6, 6]} />
+          <meshStandardMaterial color="#fff8ef" roughness={0.5} />
+        </mesh>
+      </group>
     </group>
   )
 }
@@ -571,13 +828,13 @@ function CatEars() {
   )
 }
 
-function miiLook(avatar: AvatarId): { skin: string; iris: string; hair: string; hair2: string; brow: string; nose: string } {
-  if (avatar === 'gage') return { skin: '#e0c2a0', iris: '#6f5834', hair: '#3a2a22', hair2: '#5a4538', brow: '#3a2a22', nose: '#c4a07c' }
-  if (avatar === 'alexa') return { skin: '#f4d0bc', iris: '#5c3a28', hair: '#7a4030', hair2: '#623628', brow: '#5e3228', nose: '#e0b09a' }
-  if (avatar === 'lilah') return { skin: '#f7d5c4', iris: '#8d5a32', hair: '#e2a56c', hair2: '#c98450', brow: '#c98450', nose: '#e8b8a4' }
-  if (avatar === 'sprout') return { skin: '#f0c8b0', iris: '#5c4034', hair: '#3f6e52', hair2: '#3f6e52', brow: '#3f6e52', nose: '#d7b09a' }
-  if (avatar === 'sun' || avatar === 'star') return { skin: '#f0c8b0', iris: '#5c4034', hair: '#c9845a', hair2: '#c9845a', brow: '#8a5a3c', nose: '#d7b09a' }
-  return { skin: '#f0c8b0', iris: '#5c4034', hair: '#6b4a32', hair2: '#6b4a32', brow: '#5c4034', nose: '#d7b09a' }
+function miiLook(avatar: AvatarId): { skin: string; iris: string; hair: string; hair2: string; brow: string; nose: string; blush: string } {
+  if (avatar === 'gage') return { skin: '#dfb995', iris: '#6b532e', hair: '#2e2018', hair2: '#4d392e', brow: '#2e2018', nose: '#c99b76', blush: '#d9826c' }
+  if (avatar === 'alexa') return { skin: '#f6d2be', iris: '#4e2e1e', hair: '#8c4328', hair2: '#b5633c', brow: '#5e3022', nose: '#e5ab94', blush: '#f28b82' }
+  if (avatar === 'lilah') return { skin: '#f9d8c6', iris: '#7a4b26', hair: '#de9b5c', hair2: '#c57c42', brow: '#b8733c', nose: '#eca995', blush: '#f68e9c' }
+  if (avatar === 'sprout') return { skin: '#f0c8b0', iris: '#5c4034', hair: '#3f6e52', hair2: '#3f6e52', brow: '#3f6e52', nose: '#d7b09a', blush: '#eb8f82' }
+  if (avatar === 'sun' || avatar === 'star') return { skin: '#f0c8b0', iris: '#5c4034', hair: '#c9845a', hair2: '#c9845a', brow: '#8a5a3c', nose: '#d7b09a', blush: '#eb8f82' }
+  return { skin: '#f0c8b0', iris: '#5c4034', hair: '#6b4a32', hair2: '#6b4a32', brow: '#5c4034', nose: '#d7b09a', blush: '#eb8f82' }
 }
 
 function Charm({ name, status, index, count, reduced, onCycle }: { name: string; status: Status; index: number; count: number; reduced: boolean; onCycle: () => void }) {
