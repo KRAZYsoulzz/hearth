@@ -1,7 +1,7 @@
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { AdaptiveDpr, Billboard, Float } from '@react-three/drei'
-import { SRGBColorSpace, TextureLoader, type Group, type Mesh, type MeshStandardMaterial, type Texture } from 'three'
+import { CanvasTexture, SRGBColorSpace, TextureLoader, type Group, type Mesh, type MeshStandardMaterial, type Texture } from 'three'
 import type { AvatarId, Chore, ChoreInstance, Person, Status } from '../types.ts'
 
 type SceneProps = {
@@ -234,14 +234,46 @@ function Flags({ count }: { count: number }) {
   )
 }
 
-const PORTRAIT_SRC: Partial<Record<AvatarId, string>> = {
-  gage: '/avatars/gage.png',
-  alexa: '/avatars/alexa.png',
-  lilah: '/avatars/lilah.png',
+// Real heights in inches: Gage 5'11", Alexa 5'4", Lilah 4'0".
+const FULL_BODY: Partial<Record<AvatarId, { src: string; inches: number; aspect: number }>> = {
+  gage: { src: '/avatars/gage-full.png', inches: 71, aspect: 320 / 980 },
+  alexa: { src: '/avatars/alexa-full.png', inches: 64, aspect: 258 / 910 },
+  lilah: { src: '/avatars/lilah-full.png', inches: 48, aspect: 263 / 680 },
 }
+const GAGE_HEIGHT = 1.52
 const portraitCache = new Map<string, Texture>()
+let shadowTexture: Texture | null = null
 
-function Portrait({ src, height }: { src: string; height: number }) {
+function contactShadowMap() {
+  if (shadowTexture) return shadowTexture
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  const fade = ctx.createRadialGradient(64, 64, 6, 64, 64, 64)
+  fade.addColorStop(0, 'rgba(112, 68, 46, 0.5)')
+  fade.addColorStop(0.42, 'rgba(112, 68, 46, 0.18)')
+  fade.addColorStop(1, 'rgba(112, 68, 46, 0)')
+  ctx.fillStyle = fade
+  ctx.fillRect(0, 0, 128, 128)
+  shadowTexture = new CanvasTexture(canvas)
+  shadowTexture.colorSpace = SRGBColorSpace
+  return shadowTexture
+}
+
+function ContactShadow({ width }: { width: number }) {
+  const map = useMemo(() => contactShadowMap(), [])
+  if (!map) return null
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0.02]}>
+      <planeGeometry args={[width, width * 0.42]} />
+      <meshBasicMaterial map={map} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  )
+}
+
+function FullBody({ src, height, aspect }: { src: string; height: number; aspect: number }) {
   const invalidate = useThree((state) => state.invalidate)
   const map = useMemo(() => {
     const cached = portraitCache.get(src)
@@ -253,10 +285,10 @@ function Portrait({ src, height }: { src: string; height: number }) {
     return texture
   }, [src, invalidate])
   return (
-    <Billboard position={[0, height * 0.5 + 0.02, 0]}>
+    <Billboard position={[0, height / 2 + 0.046, 0]} lockX>
       <mesh>
-        <planeGeometry args={[height, height]} />
-        <meshBasicMaterial map={map} transparent alphaTest={0.08} toneMapped={false} />
+        <planeGeometry args={[height * aspect, height]} />
+        <meshBasicMaterial map={map} transparent alphaTest={0.04} toneMapped={false} />
       </mesh>
     </Billboard>
   )
@@ -294,16 +326,20 @@ function Character({ person, index, count, cheer, busy, reduced }: { person: Per
   })
   const eyeY = kid ? 0.012 : 0.01
   const eyeX = kid ? 0.052 : 0.05
-  const portrait = PORTRAIT_SRC[person.avatar]
+  const body = FULL_BODY[person.avatar]
+  const bodyHeight = body ? GAGE_HEIGHT * (body.inches / 71) : 0
   return (
-    <group ref={group} position={[x, 0, 0.22]}>
+    <group position={[x, 0, 0.22]}>
+      {body ? <ContactShadow width={bodyHeight * body.aspect * 0.92} /> : null}
+      <group ref={group}>
+      {body ? (
+        <FullBody src={body.src} height={bodyHeight} aspect={body.aspect} />
+      ) : (
+      <>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <circleGeometry args={[kid ? 0.17 : 0.23, 16]} />
         <meshBasicMaterial color="#e7c4a4" transparent opacity={0.45} />
       </mesh>
-      {portrait ? (
-        <Portrait src={portrait} height={kid ? 0.8 : 0.9} />
-      ) : (
       <group scale={kid ? 0.78 : 1}>
         <MiiBody avatar={person.avatar} shirt={person.color} skin={look.skin} />
         <group position={[0, 1.05, 0]}>
@@ -339,7 +375,9 @@ function Character({ person, index, count, cheer, busy, reduced }: { person: Per
           <PixarSmile avatar={person.avatar} kid={kid} />
         </group>
       </group>
+      </>
       )}
+      </group>
     </group>
   )
 }
