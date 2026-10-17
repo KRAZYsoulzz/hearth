@@ -95,8 +95,16 @@ export function removePerson(data: Data, id: string): Result {
     data: {
       ...data,
       people: data.people.filter((person) => person.id !== id),
-      instances: data.instances.map((item) => (item.assigneeId === id ? { ...item, assigneeId: null } : item)),
-      meals: data.meals.map((meal) => (meal.cookId === id ? { ...meal, cookId: null } : meal)),
+      instances: data.instances.map((item) => {
+        if (item.assigneeId !== id && !item.assigneeIds.includes(id)) return item
+        const assigneeIds = item.assigneeIds.filter((pid) => pid !== id)
+        return { ...item, assigneeId: assigneeIds[0] ?? null, assigneeIds }
+      }),
+      meals: data.meals.map((meal) => {
+        if (meal.cookId !== id && !meal.cookIds.includes(id)) return meal
+        const cookIds = meal.cookIds.filter((pid) => pid !== id)
+        return { ...meal, cookId: cookIds[0] ?? null, cookIds }
+      }),
       events: data.events.map((event) => (event.personId === id ? { ...event, personId: null } : event)),
       messages: data.messages.map((message) => (message.personId === id ? { ...message, personId: null } : message)),
       reminders: data.reminders.map((reminder) => (reminder.personId === id ? { ...reminder, personId: null } : reminder)),
@@ -150,23 +158,32 @@ export function addInstance(data: Data, choreId: string, date: string): Result {
   if (data.instances.some((item) => item.choreId === choreId && item.date === date)) {
     return fail(data, 'That chore is already on this day.')
   }
-  const instance: ChoreInstance = { id: uid(), choreId, date, assigneeId: null, status: 'todo' }
+  const instance: ChoreInstance = { id: uid(), choreId, date, assigneeId: null, assigneeIds: [], status: 'todo' }
   return {
     data: { ...data, instances: [...data.instances, instance] },
     changes: [{ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) }],
   }
 }
 
-export function setInstance(data: Data, id: string, patch: { assigneeId?: string | null; status?: Status }): Result {
+export function setInstance(data: Data, id: string, patch: { assigneeId?: string | null; assigneeIds?: string[]; status?: Status }): Result {
   const current = data.instances.find((item) => item.id === id)
   if (!current) return fail(data, 'That chore left the day.')
+  const nextIds = patch.assigneeIds !== undefined
+    ? [...new Set(patch.assigneeIds.filter((pid) => data.people.some((person) => person.id === pid)))]
+    : patch.assigneeId !== undefined
+      ? (patch.assigneeId ? [patch.assigneeId] : [])
+      : current.assigneeIds
   const next: ChoreInstance = {
     ...current,
-    assigneeId: patch.assigneeId === undefined ? current.assigneeId : patch.assigneeId,
+    assigneeId: nextIds[0] ?? null,
+    assigneeIds: nextIds,
     status: patch.status ?? current.status,
   }
   const rowPatch: Record<string, unknown> = {}
-  if (patch.assigneeId !== undefined) rowPatch.assignee_id = patch.assigneeId
+  if (patch.assigneeIds !== undefined || patch.assigneeId !== undefined) {
+    rowPatch.assignee_id = next.assigneeId
+    rowPatch.assignee_ids = next.assigneeIds
+  }
   if (patch.status !== undefined) rowPatch.status = patch.status
   return {
     data: { ...data, instances: data.instances.map((item) => (item.id === id ? next : item)) },
@@ -188,7 +205,7 @@ export function planWeek(data: Data, weekStart: string): Result {
   const changes: Change[] = []
   data.chores.forEach((chore, index) => {
     for (const slot of spreadDays(chore.timesPerWeek, index)) {
-      const instance: ChoreInstance = { id: uid(), choreId: chore.id, date: days[slot] ?? days[0], assigneeId: null, status: 'todo' }
+      const instance: ChoreInstance = { id: uid(), choreId: chore.id, date: days[slot] ?? days[0], assigneeId: null, assigneeIds: [], status: 'todo' }
       instances.push(instance)
       changes.push({ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) })
     }
@@ -196,30 +213,33 @@ export function planWeek(data: Data, weekStart: string): Result {
   return { data: { ...data, instances }, changes }
 }
 
-export type MealInput = { id?: string; date: string; title: string; notes: string; recipeUrl: string; cookId: string | null; dinnerTime: string | null; recipeId?: string | null }
+export type MealInput = { id?: string; date: string; title: string; notes: string; recipeUrl: string; cookId?: string | null; cookIds?: string[]; dinnerTime: string | null; recipeId?: string | null }
 
 export function saveMeal(data: Data, input: MealInput): Result {
   const title = input.title.trim()
   if (!title || title.length > 80) return fail(data, 'Name the dinner.')
   const recipe = safeHttpUrl(input.recipeUrl)
   if (recipe === null) return fail(data, 'Use a full http or https link.')
-  if (input.cookId && !data.people.some((person) => person.id === input.cookId)) return fail(data, 'That cook is not in the hearth.')
+  const rawCooks = input.cookIds !== undefined ? input.cookIds : input.cookId ? [input.cookId] : []
+  if (rawCooks.some((id) => !data.people.some((person) => person.id === id))) return fail(data, 'That cook is not in the hearth.')
+  const cookIds = [...new Set(rawCooks)]
+  const cookId = cookIds[0] ?? null
   const dinnerTime = emptyTime(input.dinnerTime)
   if (input.id) {
     const current = data.meals.find((meal) => meal.id === input.id)
     if (!current) return fail(data, 'That dinner is gone.')
-    const next: Meal = { ...current, date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId: input.cookId, dinnerTime, recipeId: input.recipeId === undefined ? current.recipeId : input.recipeId }
+    const next: Meal = { ...current, date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId, cookIds, dinnerTime, recipeId: input.recipeId === undefined ? current.recipeId : input.recipeId }
     return {
       data: { ...data, meals: data.meals.map((meal) => (meal.id === next.id ? next : meal)) },
       changes: [{
         type: 'update',
         table: 'meals',
         id: next.id,
-        patch: { meal_date: next.date, title: next.title, notes: next.notes, recipe_url: next.recipeUrl, cook_id: next.cookId, dinner_time: next.dinnerTime, recipe_id: next.recipeId },
+        patch: { meal_date: next.date, title: next.title, notes: next.notes, recipe_url: next.recipeUrl, cook_id: next.cookId, cook_ids: next.cookIds, dinner_time: next.dinnerTime, recipe_id: next.recipeId },
       }],
     }
   }
-  const meal: Meal = { id: uid(), date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId: input.cookId, dinnerTime, recipeId: input.recipeId ?? null }
+  const meal: Meal = { id: uid(), date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId, cookIds, dinnerTime, recipeId: input.recipeId ?? null }
   return {
     data: { ...data, meals: [...data.meals, meal] },
     changes: [{ type: 'insert', table: 'meals', row: mealToRow(meal, data.household.id) }],

@@ -66,7 +66,7 @@ function CottageBackdrop({ people, instances, cheer }: SceneProps) {
     const height = GAGE_HEIGHT * ((body?.inches ?? 64) / 71)
     const aspect = body?.aspect ?? 0.72
     const width = (height * aspect) / IMAGE_ASPECT
-    const busy = instances.some((item) => item.status === 'in_progress' && (item.assigneeId === person.id || item.assigneeId === null))
+    const busy = instances.some((item) => item.status === 'in_progress' && (item.assigneeIds.includes(person.id) || item.assigneeIds.length === 0))
     return { person, body, height, width, index, busy }
   })
   const gap = cast.length > 1 ? 0.014 : 0

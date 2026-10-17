@@ -11,7 +11,7 @@ const litterId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4'
 const laundryId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa5'
 
 function instance(id: string, choreId: string, date: string): ChoreInstance {
-  return { id, choreId, date, assigneeId: null, status: 'todo' }
+  return { id, choreId, date, assigneeId: null, assigneeIds: [], status: 'todo' }
 }
 
 export function createSeed(): Data {

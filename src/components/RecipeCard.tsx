@@ -149,7 +149,7 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
   })
 
   return (
-    <Sheet open title={recipe ? 'Recipe card' : 'Add a recipe'} onClose={onClose}>
+    <Sheet open title={recipe ? recipe.title : 'Add a recipe'} hideTitle={Boolean(recipe)} onClose={onClose}>
       <form className="stack" onSubmit={(event) => {
         event.preventDefault()
         if (busy) return

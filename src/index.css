@@ -104,7 +104,24 @@ a { color: #8a4b32; }
   padding: 14px;
   box-shadow: var(--shadow);
 }
+.card.is-done {
+  background: #f3faf4;
+  box-shadow: inset 0 0 0 1.5px rgba(110, 174, 120, 0.45), var(--shadow);
+}
 .card.is-done h3 { text-decoration: line-through; color: var(--soft); }
+.card-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.done-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--leaf);
+  color: #fffaf4;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
 .reminder { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
 .reminder.is-overdue { box-shadow: inset 4px 0 0 var(--apricot), var(--shadow); }
 .note-debrief { background: #fff6df; }
@@ -172,6 +189,7 @@ a { color: #8a4b32; }
 .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: #f6ebe1; padding: 4px; border-radius: 16px; }
 .seg button { min-height: 44px; border-radius: 12px; font-weight: 800; }
 .seg button[aria-pressed="true"] { background: white; box-shadow: 0 2px 8px rgba(80, 40, 20, 0.08); }
+.seg button.seg-done[aria-pressed="true"] { background: var(--leaf); color: #fffaf4; box-shadow: 0 2px 8px rgba(62, 114, 70, 0.25); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { min-height: 40px; padding: 0 12px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: 800; }
 .chip[aria-pressed="true"] { background: var(--ink); color: #fffaf4; }
@@ -276,7 +294,8 @@ textarea { min-height: 72px; resize: vertical; }
 .gate-art span { position: absolute; left: 50%; bottom: 18px; width: 92px; height: 70px; transform: translateX(-50%); background: #e07a4c; clip-path: polygon(50% 0, 100% 38%, 100% 100%, 0 100%, 0 38%); }
 .sheet-back { position: fixed; inset: 0; z-index: 30; background: rgba(60, 42, 34, 0.35); display: flex; align-items: flex-end; padding: 0 0 calc(84px + env(safe-area-inset-bottom)); }
 .sheet { width: min(640px, 100%); margin: 0 auto; max-height: min(78dvh, 720px); overflow: auto; background: #fff8ef; border-radius: 24px 24px 0 0; padding: 12px 14px 16px; }
-.sheet-head { position: sticky; top: 0; z-index: 1; background: #fff8ef; padding-bottom: 8px; }
+.sheet-head { background: #fff8ef; padding-bottom: 8px; }
+.sheet-head-minimal { justify-content: flex-end; }
 .sheet .row-actions { position: sticky; bottom: 0; background: #fff8ef; padding-top: 8px; }
 .sheet .row-actions .btn { flex: 1; }
 .form-error { color: #a85a52; font-weight: 800; }
