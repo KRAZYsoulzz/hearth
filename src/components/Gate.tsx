@@ -47,6 +47,18 @@ export function Gate() {
   )
 }
 
+export function HouseholdWait({ notice }: { notice: string | null }) {
+  const api = useHousehold()
+  return (
+    <main className="gate">
+      <div className="gate-art" aria-hidden="true"><span /></div>
+      <h1>The week didn’t load</h1>
+      <p>{notice ?? 'This phone is signed in, so it will not fill the house with a sample week.'}</p>
+      <button className="btn" type="button" onClick={() => api.retrySync()}>Check again</button>
+    </main>
+  )
+}
+
 export function Loading() {
   return (
     <main className="gate">

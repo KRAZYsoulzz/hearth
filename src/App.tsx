@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CottageScene } from './scene/CottageScene.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
 import { FamilyView } from './components/FamilyView.tsx'
-import { Gate, Loading } from './components/Gate.tsx'
+import { Gate, HouseholdWait, Loading } from './components/Gate.tsx'
 import { InstallButton } from './components/InstallButton.tsx'
 import { InboxView } from './components/InboxView.tsx'
 import { MealsView } from './components/MealsView.tsx'
@@ -95,7 +95,8 @@ function Shell() {
   }, [data, selected, tab, today, weekStart])
 
   if (!api.ready) return <Loading />
-  if (api.needsGate || !data || !scene) return <Gate />
+  if (api.needsGate) return <Gate />
+  if (!data || !scene) return <HouseholdWait notice={api.notice} />
 
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   const badge = data.messages.filter((message) => message.status === 'new').length + scene.reminderCount

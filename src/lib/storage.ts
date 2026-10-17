@@ -28,6 +28,10 @@ export function saveLocal(data: Data) {
   localStorage.setItem(KEY, JSON.stringify({ version: 1, ...data }))
 }
 
+export function clearStoredHousehold() {
+  localStorage.removeItem(KEY)
+}
+
 export function resetLocal(): Data {
   return persist(createSeed())
 }
