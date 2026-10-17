@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { frequencyLabel } from '../dates.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
 
@@ -17,16 +18,17 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
     }
   }, [open, onClose])
   if (!open) return null
-  return (
-    <div className="sheet-back" onMouseDown={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(event) => event.stopPropagation()}>
+  return createPortal(
+    <div className="sheet-back" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <header className="sheet-head">
           <h2>{title}</h2>
           <button className="icon-btn" type="button" onClick={onClose} aria-label="Close">×</button>
         </header>
         <div className="sheet-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

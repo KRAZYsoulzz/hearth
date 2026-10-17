@@ -115,28 +115,33 @@ function fromReminder(reminder: Reminder): ReminderDraft {
 function ReminderForm({ draft, setDraft, onClose }: { draft: ReminderDraft; setDraft: (draft: ReminderDraft | null) => void; onClose: () => void }) {
   const api = useHousehold()
   const people = api.data?.people ?? []
+  const [error, setError] = useState('')
+  function save(event: { preventDefault: () => void }) {
+    event.preventDefault()
+    if (!draft.body.trim() || !draft.date || !draft.time) {
+      setError('Add the reminder, a date, and a time.')
+      return
+    }
+    api.saveReminder({
+      id: draft.id,
+      body: draft.body,
+      dueAt: combineLocal(draft.date, draft.time),
+      personId: draft.personId,
+      repeat: draft.repeat,
+    })
+    onClose()
+  }
   return (
-    <form className="stack" onSubmit={(event) => {
-      event.preventDefault()
-      if (!draft.body.trim() || !draft.date || !draft.time) return
-      api.saveReminder({
-        id: draft.id,
-        body: draft.body,
-        dueAt: combineLocal(draft.date, draft.time || '09:00'),
-        personId: draft.personId,
-        repeat: draft.repeat,
-      })
-      onClose()
-    }}>
+    <form className="stack" onSubmit={save}>
       <label>Reminder
         <input value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} placeholder="Pack the gym bag" />
       </label>
       <div className="split-fields">
         <label>Date
-          <input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} required />
+          <input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} />
         </label>
         <label>Time
-          <input type="time" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} required />
+          <input type="time" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} />
         </label>
       </div>
       <p className="kicker">Who, if anyone</p>
@@ -148,6 +153,7 @@ function ReminderForm({ draft, setDraft, onClose }: { draft: ReminderDraft; setD
           <option value="weekly">Weekly</option>
         </select>
       </label>
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="row-actions">
         <button className="btn" type="submit">Save reminder</button>
         {draft.id && <button className="btn danger" type="button" onClick={() => { api.removeReminder(draft.id!); onClose() }}>Remove</button>}
