@@ -171,10 +171,13 @@ const MIGRATION_CARD = 'Apply supabase/migrations/004_recipe_card_style.sql in t
 const MIGRATION_BOOK = 'Apply supabase/migrations/005_recipe_book.sql in the SQL editor, then use Check again.'
 const PERSON_BASE = 'id, name, color, avatar, sort_order'
 const PERSON_EXTRA = `${PERSON_BASE}, notify_reminders, notify_notes, notify_inbox, notify_chores`
+const INSTANCE_BASE = 'id, chore_id, scheduled_date, assignee_id, status'
+const INSTANCE_MULTI = `${INSTANCE_BASE}, assignee_ids`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
 const EVENT_EXTRA = `${EVENT_BASE}, all_day, end_date, exception_dates`
 const MEAL_BASE = 'id, meal_date, title, notes, recipe_url, cook_id'
 const MEAL_EXTRA = `${MEAL_BASE}, dinner_time, recipe_id`
+const MEAL_MULTI = `${MEAL_EXTRA}, cook_ids`
 const RECIPE_BASE = 'id, title, ingredients, steps, prep_minutes, cook_minutes, servings, source_url, photo_path'
 const RECIPE_EXTRA = `${RECIPE_BASE}, emoji, subtitle, servings_label, protein_note, timing_label, footer`
 const RECIPE_BOOK = `${RECIPE_EXTRA}, kind, favorite`
@@ -205,7 +208,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     supabase.from('households').select('id, name').eq('id', householdId).single(),
     loadPeople(householdId),
     supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
-    supabase.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, status').eq('household_id', householdId),
+    loadInstances(householdId),
     supabase.from('grocery_items').select('id, name, done, sort_order').eq('household_id', householdId).order('sort_order'),
     supabase.from('messages').select('id, author_kind, person_id, author_label, body, status, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(300),
     supabase.from('assistant_notes').select('id, note_type, title, body, note_date, dismissed, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(100),
@@ -215,7 +218,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadRecipes(householdId),
     loadSignals(householdId),
   ])
-  const error = [household, chores, instances, groceries, messages, notes, reminders].find((result) => result.error)?.error
+  const error = [household, chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
   if (!household.data) throw new Error('The household row came back empty.')
   noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok, signals: signals.ok })
@@ -223,7 +226,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     household: { id: household.data.id as string, name: household.data.name as string },
     people: people.rows.map((row) => mapPerson(row as never)),
     chores: (chores.data ?? []).map((row) => mapChore(row as never)),
-    instances: (instances.data ?? []).map((row) => mapInstance(row as never)),
+    instances: instances.rows.map((row) => mapInstance(row as never)),
     meals: meals.rows.map((row) => mapMeal(row as never)),
     groceries: (groceries.data ?? []).map((row) => mapGrocery(row as never)),
     events: events.rows.map((row) => mapEvent(row as never)),
@@ -241,6 +244,15 @@ async function loadPeople(householdId: string): Promise<{ rows: unknown[] }> {
   if (!extra.error) return { rows: extra.data ?? [] }
   if (!isMissingColumn(extra.error)) throw extra.error
   const base = await supabase.from('people').select(PERSON_BASE).eq('household_id', householdId).order('sort_order')
+  if (base.error) throw base.error
+  return { rows: base.data ?? [] }
+}
+
+async function loadInstances(householdId: string): Promise<{ rows: unknown[] }> {
+  const multi = await supabase.from('chore_instances').select(INSTANCE_MULTI).eq('household_id', householdId)
+  if (!multi.error) return { rows: multi.data ?? [] }
+  if (!isMissingColumn(multi.error)) throw multi.error
+  const base = await supabase.from('chore_instances').select(INSTANCE_BASE).eq('household_id', householdId)
   if (base.error) throw base.error
   return { rows: base.data ?? [] }
 }
@@ -270,6 +282,9 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
 }
 
 async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
+  const multi = await supabase.from('meals').select(MEAL_MULTI).eq('household_id', householdId)
+  if (!multi.error) return { rows: multi.data ?? [], extras: true }
+  if (!isMissingColumn(multi.error)) throw multi.error
   const extra = await supabase.from('meals').select(MEAL_EXTRA).eq('household_id', householdId)
   if (!extra.error) return { rows: extra.data ?? [], extras: true }
   if (!isMissingColumn(extra.error)) throw extra.error
@@ -385,7 +400,21 @@ function missingColumn(error: QueryError): string | null {
   return qualified?.[1]?.toLowerCase() ?? null
 }
 
+const MULTI_KEYS: Record<string, string> = {
+  chore_instances: 'assignee_ids',
+  meals: 'cook_ids',
+}
+
 function relaxRow(table: string, row: Record<string, unknown>, error: QueryError): Record<string, unknown> {
+  const multiKey = MULTI_KEYS[table]
+  if (multiKey && multiKey in row) {
+    const column = missingColumn(error)
+    if (column === multiKey || column == null) {
+      const next = { ...row }
+      delete next[multiKey]
+      return next
+    }
+  }
   if (table === 'recipes' && BOOK_KEYS.some((key) => key in row)) {
     const column = missingColumn(error)
     const bookColumn = column === 'kind' || column === 'favorite'

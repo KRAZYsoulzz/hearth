@@ -3,8 +3,7 @@ import { addDays, formatClock, formatDayHeading } from '../dates.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal } from '../types.ts'
-import { Empty, PersonChips } from './bits.tsx'
-import { PersonMark } from './Face.tsx'
+import { CooksLine, Empty, PersonMultiChips } from './bits.tsx'
 import { RecipeCard, RecipeSheet } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
@@ -36,7 +35,6 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
           <h2>{formatDayHeading(selected)}</h2>
           {meals.length === 0 && !adding && <Empty title="No dinner yet" body="Add whatever is cooking, who is at the stove, and a recipe link if you have one." />}
           {meals.map((meal) => {
-            const cook = data.people.find((person) => person.id === meal.cookId)
             const link = safeHttpUrl(meal.recipeUrl)
             const recipe = data.recipes.find((item) => item.id === meal.recipeId)
             const when = formatClock(meal.dinnerTime)
@@ -47,7 +45,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               <article key={meal.id} className="card meal-card">
                 <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
                 <h3>{meal.title}</h3>
-                <p className="meta face-line">{cook ? <><PersonMark person={cook} size={22} />{cook.name} is cooking</> : 'Cook not set'}</p>
+                <CooksLine people={data.people} cookIds={meal.cookIds} />
                 {meal.notes && <p>{meal.notes}</p>}
                 {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
                 {recipe ? <RecipeCard recipe={recipe} onEdit={() => setRecipeMeal(meal)} /> : (
@@ -100,13 +98,13 @@ function MealForm({ date, initial, onDone }: { date: string; initial?: Meal; onD
   const [title, setTitle] = useState(initial?.title ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [recipeUrl, setRecipeUrl] = useState(initial?.recipeUrl ?? '')
-  const [cookId, setCookId] = useState<string | null>(initial?.cookId ?? null)
+  const [cookIds, setCookIds] = useState<string[]>(initial?.cookIds ?? [])
   const [dinnerTime, setDinnerTime] = useState(initial?.dinnerTime ?? (initial ? '' : '18:00'))
   return (
     <form className="card stack" onSubmit={(event) => {
       event.preventDefault()
       if (!title.trim()) return
-      api.saveMeal({ id: initial?.id, date, title, notes, recipeUrl, cookId, dinnerTime: dinnerTime || null })
+      api.saveMeal({ id: initial?.id, date, title, notes, recipeUrl, cookId: cookIds[0] ?? null, cookIds, dinnerTime: dinnerTime || null })
       if (title.trim() && safeHttpUrl(recipeUrl) !== null) onDone()
     }}>
       <label>Dinner
@@ -116,7 +114,7 @@ function MealForm({ date, initial, onDone }: { date: string; initial?: Meal; onD
         <input type="time" value={dinnerTime} onChange={(event) => setDinnerTime(event.target.value)} />
       </label>
       <p className="kicker">Who's cooking?</p>
-      <PersonChips people={people} value={cookId} onChange={setCookId} allowClear emptyLabel="Anyone" />
+      <PersonMultiChips people={people} value={cookIds} onChange={setCookIds} emptyLabel="Anyone" />
       <label>Notes
         <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} placeholder="Lilah likes them mild" />
       </label>

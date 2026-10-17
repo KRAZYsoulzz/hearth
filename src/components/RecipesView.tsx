@@ -59,7 +59,7 @@ export function RecipesView() {
           />
         ))}
       </div>
-      <Sheet open={open?.mode === 'read' && Boolean(reading)} title={reading?.title ?? 'Recipe'} onClose={() => setOpen(null)}>
+      <Sheet open={open?.mode === 'read' && Boolean(reading)} title={reading?.title ?? 'Recipe'} hideTitle onClose={() => setOpen(null)}>
         {reading && (
           <RecipeReader
             recipe={reading}

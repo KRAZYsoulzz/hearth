@@ -56,18 +56,31 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       },
     })),
     chores: stored.chores,
-    instances: stored.instances.map((item) => ({
-      ...item,
-      status: validStatus(item.status),
-    })),
-    meals: (stored.meals ?? []).map((meal) => ({
-      ...meal,
-      notes: meal.notes ?? '',
-      recipeUrl: meal.recipeUrl ?? '',
-      cookId: meal.cookId ?? null,
-      dinnerTime: meal.dinnerTime ?? null,
-      recipeId: meal.recipeId ?? null,
-    })),
+    instances: stored.instances.map((item) => {
+      const assigneeIds = Array.isArray(item.assigneeIds)
+        ? item.assigneeIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+        : item.assigneeId ? [item.assigneeId] : []
+      return {
+        ...item,
+        assigneeId: assigneeIds[0] ?? null,
+        assigneeIds,
+        status: validStatus(item.status),
+      }
+    }),
+    meals: (stored.meals ?? []).map((meal) => {
+      const cookIds = Array.isArray(meal.cookIds)
+        ? meal.cookIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+        : meal.cookId ? [meal.cookId] : []
+      return {
+        ...meal,
+        notes: meal.notes ?? '',
+        recipeUrl: meal.recipeUrl ?? '',
+        cookId: cookIds[0] ?? null,
+        cookIds,
+        dinnerTime: meal.dinnerTime ?? null,
+        recipeId: meal.recipeId ?? null,
+      }
+    }),
     groceries: stored.groceries ?? [],
     events: (stored.events ?? []).map((event) => ({
       ...event,

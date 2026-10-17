@@ -4,7 +4,7 @@ import { frequencyLabel } from '../dates.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
 import { Face, PersonMark } from './Face.tsx'
 
-export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ open, title, hideTitle = false, onClose, children }: { open: boolean; title: string; hideTitle?: boolean; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
@@ -22,8 +22,8 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
   return createPortal(
     <div className="sheet-back" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
-        <header className="sheet-head">
-          <h2>{title}</h2>
+        <header className={`sheet-head ${hideTitle ? 'sheet-head-minimal' : ''}`}>
+          {!hideTitle && <h2>{title}</h2>}
           <button className="icon-btn" type="button" onClick={onClose} aria-label="Close">×</button>
         </header>
         <div className="sheet-body">{children}</div>
@@ -58,20 +58,78 @@ export function PersonChips({ people, value, onChange, allowClear = false, empty
   )
 }
 
-const STATUS_LABEL: Record<Status, string> = { todo: 'To do', in_progress: 'Doing', done: 'Done' }
-
-export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemove }: { chore: Chore; instance: ChoreInstance; people: Person[]; onAssign: (id: string | null) => void; onStatus: (status: Status) => void; onRemove?: () => void }) {
+export function PersonMultiChips({ people, value, onChange, emptyLabel }: { people: Person[]; value: string[]; onChange: (ids: string[]) => void; emptyLabel?: string }) {
+  const toggle = (id: string) => {
+    if (value.includes(id)) {
+      onChange(value.filter((item) => item !== id))
+    } else {
+      onChange([...value, id])
+    }
+  }
   return (
-    <article className={`card ${instance.status === 'done' ? 'is-done' : ''}`}>
+    <div className="chips" role="group">
+      {emptyLabel && (
+        <button type="button" className="chip" aria-pressed={value.length === 0} onClick={() => onChange([])}>
+          <Face avatar="hearth" color="#e7c3a4" size={26} />
+          {emptyLabel}
+        </button>
+      )}
+      {people.map((person) => (
+        <button
+          key={person.id}
+          type="button"
+          className="chip"
+          aria-pressed={value.includes(person.id)}
+          onClick={() => toggle(person.id)}
+        >
+          <PersonMark person={person} size={26} />
+          {person.name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function CooksLine({ people, cookIds }: { people: Person[]; cookIds: string[] }) {
+  const cooks = cookIds.map((id) => people.find((person) => person.id === id)).filter((person): person is Person => Boolean(person))
+  if (cooks.length === 0) return <p className="meta face-line">Cook not set</p>
+  const names = cooks.length === 1
+    ? `${cooks[0].name} is cooking`
+    : cooks.length === 2
+      ? `${cooks[0].name} & ${cooks[1].name} are cooking`
+      : `${cooks.slice(0, -1).map((person) => person.name).join(', ')} & ${cooks[cooks.length - 1].name} are cooking`
+  return (
+    <p className="meta face-line">
+      {cooks.map((cook) => <PersonMark key={cook.id} person={cook} size={22} />)}
+      {names}
+    </p>
+  )
+}
+
+const STATUS_LABEL: Record<Status, string> = { todo: 'To do', in_progress: 'Doing', done: '✓ Done' }
+
+export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemove }: { chore: Chore; instance: ChoreInstance; people: Person[]; onAssign: (ids: string[]) => void; onStatus: (status: Status) => void; onRemove?: () => void }) {
+  const isDone = instance.status === 'done'
+  return (
+    <article className={`card ${isDone ? 'is-done' : ''}`}>
       <header className="card-head">
-        <h3>{chore.name}</h3>
+        <div className="card-title-row">
+          <h3>{chore.name}</h3>
+          {isDone && <span className="done-badge">✓ Done</span>}
+        </div>
         <p>{chore.durationMinutes} min · {frequencyLabel(chore.timesPerWeek)}</p>
       </header>
       <p className="kicker">Who's on it?</p>
-      <PersonChips people={people} value={instance.assigneeId} onChange={onAssign} allowClear />
+      <PersonMultiChips people={people} value={instance.assigneeIds} onChange={onAssign} />
       <div className="seg" role="group" aria-label={`Status for ${chore.name}`}>
         {(['todo', 'in_progress', 'done'] as const).map((status) => (
-          <button key={status} type="button" aria-pressed={instance.status === status} onClick={() => onStatus(status)}>
+          <button
+            key={status}
+            type="button"
+            className={status === 'done' ? 'seg-done' : undefined}
+            aria-pressed={instance.status === status}
+            onClick={() => onStatus(status)}
+          >
             {STATUS_LABEL[status]}
           </button>
         ))}

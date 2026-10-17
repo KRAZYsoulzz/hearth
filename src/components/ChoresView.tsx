@@ -41,7 +41,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
             chore={chore}
             instance={instance}
             people={data.people}
-            onAssign={(assigneeId) => api.setInstance(instance.id, { assigneeId })}
+            onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
             onStatus={(status) => {
               api.setInstance(instance.id, { status })
               if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)

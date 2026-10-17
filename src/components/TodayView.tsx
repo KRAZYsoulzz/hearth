@@ -3,7 +3,7 @@ import { formatClock, formatDue, formatLong } from '../dates.ts'
 import { canSkipDate, describeDays, dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Tab } from '../types.ts'
-import { ChoreCard, Empty } from './bits.tsx'
+import { ChoreCard, CooksLine, Empty } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
 
@@ -69,7 +69,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
               chore={chore}
               instance={instance}
               people={data.people}
-              onAssign={(assigneeId) => api.setInstance(instance.id, { assigneeId })}
+              onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
               onStatus={(status) => {
                 api.setInstance(instance.id, { status })
                 if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
@@ -85,7 +85,6 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
         </div>
         {meals.length === 0 && <Empty title="Dinner isn't planned" body="Add it on the meals tab when you know what's cooking." />}
         {meals.map((meal) => {
-          const cook = data.people.find((person) => person.id === meal.cookId)
           const link = safeHttpUrl(meal.recipeUrl)
           const recipe = data.recipes.find((item) => item.id === meal.recipeId)
           const when = formatClock(meal.dinnerTime)
@@ -94,7 +93,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
             <article key={meal.id} className="card">
               <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
               <h3>{meal.title}</h3>
-              <p className="meta face-line">{cook ? <><PersonMark person={cook} size={22} />{cook.name} is cooking</> : 'Cook not set'}</p>
+              <CooksLine people={data.people} cookIds={meal.cookIds} />
               {meal.notes && <p>{meal.notes}</p>}
               {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
               {recipe && (

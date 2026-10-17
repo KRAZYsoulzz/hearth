@@ -54,6 +54,7 @@ export type ChoreInstance = {
   choreId: string
   date: string
   assigneeId: string | null
+  assigneeIds: string[]
   status: Status
 }
 
@@ -64,6 +65,7 @@ export type Meal = {
   notes: string
   recipeUrl: string
   cookId: string | null
+  cookIds: string[]
   dinnerTime: string | null
   recipeId: string | null
 }

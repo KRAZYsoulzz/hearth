@@ -78,19 +78,24 @@ export function mapChore(row: { id: string; name: string; times_per_week: number
   }
 }
 
-export function mapInstance(row: { id: string; chore_id: string; scheduled_date: string; assignee_id: string | null; status: string }): ChoreInstance {
+export function mapInstance(row: { id: string; chore_id: string; scheduled_date: string; assignee_id: string | null; assignee_ids?: unknown; status: string }): ChoreInstance {
   const status: Status = row.status === 'in_progress' || row.status === 'done' ? row.status : 'todo'
-  return { id: row.id, choreId: row.chore_id, date: row.scheduled_date, assigneeId: row.assignee_id, status }
+  const list = asTextList(row.assignee_ids)
+  const assigneeIds = list.length > 0 ? list : row.assignee_id ? [row.assignee_id] : []
+  return { id: row.id, choreId: row.chore_id, date: row.scheduled_date, assigneeId: assigneeIds[0] ?? null, assigneeIds, status }
 }
 
-export function mapMeal(row: { id: string; meal_date: string; title: string; notes: string | null; recipe_url: string | null; cook_id: string | null; dinner_time?: string | null; recipe_id?: string | null }): Meal {
+export function mapMeal(row: { id: string; meal_date: string; title: string; notes: string | null; recipe_url: string | null; cook_id: string | null; cook_ids?: unknown; dinner_time?: string | null; recipe_id?: string | null }): Meal {
+  const list = asTextList(row.cook_ids)
+  const cookIds = list.length > 0 ? list : row.cook_id ? [row.cook_id] : []
   return {
     id: row.id,
     date: row.meal_date,
     title: row.title,
     notes: row.notes ?? '',
     recipeUrl: row.recipe_url ?? '',
-    cookId: row.cook_id,
+    cookId: cookIds[0] ?? null,
+    cookIds,
     dinnerTime: clock(row.dinner_time),
     recipeId: row.recipe_id ?? null,
   }
@@ -269,6 +274,7 @@ export function instanceToRow(instance: ChoreInstance, householdId: string) {
     chore_id: instance.choreId,
     scheduled_date: instance.date,
     assignee_id: instance.assigneeId,
+    assignee_ids: instance.assigneeIds,
     status: instance.status,
   }
 }
@@ -282,6 +288,7 @@ export function mealToRow(meal: Meal, householdId: string) {
     notes: meal.notes,
     recipe_url: meal.recipeUrl,
     cook_id: meal.cookId,
+    cook_ids: meal.cookIds,
     dinner_time: meal.dinnerTime,
     recipe_id: meal.recipeId,
   }
