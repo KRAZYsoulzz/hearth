@@ -3,12 +3,14 @@ import { CottageScene } from './scene/CottageScene.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
 import { FamilyView } from './components/FamilyView.tsx'
 import { Gate, Loading } from './components/Gate.tsx'
+import { InstallButton } from './components/InstallButton.tsx'
 import { InboxView } from './components/InboxView.tsx'
 import { MealsView } from './components/MealsView.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
 import { WeekView } from './components/WeekView.tsx'
 import { addDays, greeting, saturdayOnOrBefore, todayISO, weekDates } from './dates.ts'
+import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { cycleStatus, isTab, type Tab } from './types.ts'
@@ -110,9 +112,17 @@ function Shell() {
             <h1>{tab === 'today' ? greeting() : TITLES[tab]}</h1>
             <p className="sub">{data.household.name}</p>
           </div>
-          <span className="pill">{api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
+          <div className="top-actions">
+            <span className="pill">{api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
+            <InstallButton />
+          </div>
         </header>
-        {api.notice && <p className="banner">{api.notice}</p>}
+        {api.notice && (
+          <div className="banner">
+            <span>{api.notice}</span>
+            {shouldRetryNotice(api.notice) && <button className="text-btn" type="button" onClick={() => api.retrySync()}>Check again</button>}
+          </div>
+        )}
         {api.error && (
           <p className="banner alert" role="alert">
             {api.error}

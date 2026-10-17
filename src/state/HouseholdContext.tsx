@@ -33,7 +33,7 @@ import {
   type Result,
 } from '../lib/mutate.ts'
 import { resetLocal, saveLocal } from '../lib/storage.ts'
-import { applyChange, fetchAll, friendly, loadBoot, subscribe, supabase, type Boot } from '../lib/supabase.ts'
+import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, shouldRetryNotice, subscribe, supabase, type Boot } from '../lib/supabase.ts'
 import type { AvatarId, Data, MessageStatus, Status } from '../types.ts'
 
 type State = {
@@ -110,15 +110,36 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     setState({ ready: true, mode: 'supabase', needsGate: false, notice: null, data: result.data, error: null })
   }, [])
 
-  useEffect(() => {
-    let cancel = false
-    void loadBoot().then((result) => {
-      if (!cancel) applyBoot(result)
+  const refresh = useCallback((force: boolean) => {
+    const boot = beginBoot(force)
+    void boot.promise.then((result) => {
+      if (isCurrentBoot(boot.ticket)) applyBoot(result)
     })
-    return () => {
-      cancel = true
-    }
   }, [applyBoot])
+
+  useEffect(() => {
+    refresh(false)
+  }, [refresh])
+
+  useEffect(() => {
+    if (!state.ready || state.mode !== 'local' || !state.notice || !shouldRetryNotice(state.notice)) return
+    let stopped = false
+    const kick = () => {
+      if (!stopped) refresh(true)
+    }
+    const soon = window.setTimeout(kick, 4000)
+    const later = window.setInterval(kick, 20000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') kick()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      stopped = true
+      window.clearTimeout(soon)
+      window.clearInterval(later)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [refresh, state.mode, state.notice, state.ready])
 
   const reload = useCallback(async (householdId: string) => {
     const fresh = await fetchAll(householdId)
@@ -176,7 +197,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     clearError: () => setState((prev) => ({ ...prev, error: null })),
     retrySync: () => {
       setState((prev) => ({ ...prev, ready: false, error: null }))
-      void loadBoot(true).then(applyBoot)
+      refresh(true)
     },
     createHousehold: async (name, passcode) => {
       const { data, error } = await supabase.rpc('create_household', { p_name: name.trim(), p_passcode: passcode })
@@ -238,7 +259,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     completeReminder: (id) => commit((data) => completeReminder(data, id)),
     reopenReminder: (id) => commit((data) => reopenReminder(data, id)),
     removeReminder: (id) => commit((data) => removeReminder(data, id)),
-  }), [applyBoot, commit, state, status])
+  }), [commit, refresh, state, status])
 
   return <HouseholdContext.Provider value={api}>{children}</HouseholdContext.Provider>
 }

@@ -17,7 +17,9 @@ Open [http://127.0.0.1:4731](http://127.0.0.1:4731). The dev server listens on p
 
 The public Supabase URL and publishable key are the defaults, also listed in `.env.example`. Copy that file to `.env` only if you want to point at a different project. Set `VITE_HEARTH_LOCAL=1` to skip the network and use this phone only.
 
-If the schema is not applied yet, or anonymous sign-in is off, Hearth says so and keeps the starter week in `localStorage` (`hearth.v1`). The inbox, reminders, meals, and calendar all work in that mode. House Pip does not reply until Supabase is connected. Use **Us → Check family sync** after the database is ready.
+If the schema is not applied yet, or anonymous sign-in is off, Hearth says so and keeps the starter week in `localStorage` (`hearth.v1`). The “turned off” banner is shown only when Supabase auth settings report `anonymous_users: false`, or when sign-in fails with `anonymous_provider_disabled` and that setting is not on. Any other failure stays a connection message. Hearth rechecks that setting on its own, and **Check again** on the banner runs the check immediately. The inbox, reminders, meals, and calendar all work in that mode. House Pip does not reply until Supabase is connected.
+
+Android Chrome can install Hearth. The production build includes a web manifest, a service worker that caches the app shell, and an **Install app** button when the browser offers the prompt.
 
 ## Supabase
 
