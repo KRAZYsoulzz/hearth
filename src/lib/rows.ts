@@ -139,6 +139,12 @@ export function mapRecipe(row: {
   servings?: number | null
   source_url?: string | null
   photo_path?: string | null
+  subtitle?: string | null
+  emoji?: string | null
+  servings_label?: string | null
+  protein_note?: string | null
+  timing_label?: string | null
+  footer?: string | null
 }): Recipe {
   return {
     id: row.id,
@@ -150,6 +156,12 @@ export function mapRecipe(row: {
     servings: row.servings ?? null,
     sourceUrl: row.source_url ?? '',
     photoPath: row.photo_path ?? '',
+    subtitle: row.subtitle ?? '',
+    emoji: row.emoji ?? '',
+    servingsLabel: row.servings_label ?? '',
+    proteinNote: row.protein_note ?? '',
+    timingLabel: row.timing_label ?? '',
+    footer: row.footer ?? '',
   }
 }
 
@@ -304,6 +316,12 @@ export function recipeToRow(recipe: Recipe, householdId: string) {
     servings: recipe.servings,
     source_url: recipe.sourceUrl,
     photo_path: recipe.photoPath.startsWith('data:') ? '' : recipe.photoPath,
+    emoji: recipe.emoji,
+    subtitle: recipe.subtitle,
+    servings_label: recipe.servingsLabel,
+    protein_note: recipe.proteinNote,
+    timing_label: recipe.timingLabel,
+    footer: recipe.footer,
   }
 }
 

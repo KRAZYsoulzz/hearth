@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { recipePhotoUrl } from '../lib/supabase.ts'
-import { recipeTiming, safeHttpUrl } from '../schedule.ts'
+import { PIP_FOOTER, cookChip, parseCardSteps, prepChip, proteinChip, richParts, servingsChip, type RichPart } from '../recipeStyle.ts'
+import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Recipe } from '../types.ts'
 import { Sheet } from './bits.tsx'
@@ -19,51 +20,102 @@ export function RecipeImage({ path, alt }: { path: string; alt: string }) {
     }
   }, [direct, path])
   const src = direct ?? signed
-  if (!src) return <div className="recipe-photo placeholder" aria-hidden="true">♡</div>
-  return <img className="recipe-photo" src={src} alt={alt} />
+  if (!src) return null
+  return <img className="pip-original-img" src={src} alt={alt} />
 }
 
 export function RecipeCard({ recipe, onEdit }: { recipe: Recipe; onEdit: () => void }) {
   const api = useHousehold()
   const source = safeHttpUrl(recipe.sourceUrl)
-  const timing = recipeTiming(recipe)
-  const steps = recipe.steps.split('\n').map((line) => line.trim()).filter(Boolean)
   return (
-    <article className="recipe-card">
-      <RecipeImage path={recipe.photoPath} alt="" />
-      <div>
-        <p className="kicker">Recipe</p>
-        <h3>{recipe.title}</h3>
-        {timing && <p className="recipe-meta">{timing}</p>}
-      </div>
-      {recipe.ingredients.length > 0 && (
-        <ul className="recipe-list">
-          {recipe.ingredients.map((item) => <li key={item}>{item}</li>)}
-        </ul>
-      )}
-      {steps.length > 0 && (
-        <ol className="recipe-list">
-          {steps.map((step) => <li key={step}>{step}</li>)}
-        </ol>
-      )}
+    <div className="pip-wrap">
+      <PipCard recipe={recipe} />
+      <RecipeImage path={recipe.photoPath} alt={`${recipe.title} original card`} />
+      {recipe.photoPath && <p className="pip-original-label">Original card</p>}
       {source && <a href={source} target="_blank" rel="noreferrer">Source</a>}
       <div className="row-actions">
         <button className="text-btn" type="button" onClick={onEdit}>Edit recipe</button>
         <button className="text-btn" type="button" onClick={() => api.addIngredientsToGroceries(recipe.id)}>Add ingredients</button>
       </div>
+    </div>
+  )
+}
+
+export function PipCard({ recipe }: { recipe: Recipe }) {
+  const prep = prepChip(recipe.prepMinutes)
+  const cook = cookChip(recipe.cookMinutes, recipe.timingLabel)
+  const portions = servingsChip(recipe.servings, recipe.servingsLabel)
+  const protein = proteinChip(recipe.proteinNote)
+  const steps = parseCardSteps(recipe.steps)
+  const footer = recipe.footer.trim() || PIP_FOOTER
+  return (
+    <article className="pip-card">
+      {recipe.emoji && <div className="pip-emoji" aria-hidden="true">{recipe.emoji}</div>}
+      <h3 className="pip-title">{recipe.title}</h3>
+      {recipe.subtitle && <p className="pip-sub">{recipe.subtitle}</p>}
+      {(prep || cook || portions || protein) && (
+        <div className="pip-chips">
+          {prep && <span className="pip-chip">{prep}</span>}
+          {cook && <span className="pip-chip">{cook}</span>}
+          {portions && <span className="pip-chip">{portions.startsWith('🍽') ? portions : `🍽 ${portions}`}</span>}
+          {protein && <span className="pip-chip protein">💪 {protein}</span>}
+        </div>
+      )}
+      {recipe.ingredients.length > 0 && (
+        <section className="pip-panel">
+          <h4>🛒 Ingredients</h4>
+          <ul className="pip-ings">
+            {recipe.ingredients.map((item) => <li key={item}><Rich text={item} /></li>)}
+          </ul>
+        </section>
+      )}
+      {steps.length > 0 && (
+        <section className="pip-panel">
+          <h4>👩‍🍳 Steps</h4>
+          <ol className="pip-steps">
+            {steps.map((step, index) => (
+              <li key={`${step.kind}-${step.body}`} className={step.kind === 'step' ? undefined : 'pip-pull'}>
+                <span className="pip-n">{step.kind === 'tip' ? '✨' : index + 1}</span>
+                <div>
+                  {step.kind === 'pull' && <><b>✋ Pull Dad's portion here!</b><br /></>}
+                  {step.kind === 'tip' && <><b>Fun tip!</b><br /></>}
+                  <Rich text={step.body} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      <p className="pip-foot">{footer}</p>
     </article>
   )
+}
+
+function Rich({ text }: { text: string }) {
+  const parts = richParts(text)
+  return parts.map((part, index) => <RichBit key={index} part={part} />)
+}
+
+function RichBit({ part }: { part: RichPart }) {
+  if (part.italic) return <i>{part.text}</i>
+  return <span>{part.text}</span>
 }
 
 export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Recipe | null; onClose: () => void }) {
   const api = useHousehold()
   const [recipeId] = useState(recipe?.id ?? crypto.randomUUID())
   const [title, setTitle] = useState(recipe?.title ?? meal.title)
+  const [subtitle, setSubtitle] = useState(recipe?.subtitle ?? '')
+  const [emoji, setEmoji] = useState(recipe?.emoji ?? '')
   const [ingredients, setIngredients] = useState(recipe?.ingredients.join('\n') ?? '')
   const [steps, setSteps] = useState(recipe?.steps ?? '')
   const [prep, setPrep] = useState(recipe?.prepMinutes?.toString() ?? '')
   const [cook, setCook] = useState(recipe?.cookMinutes?.toString() ?? '')
   const [servings, setServings] = useState(recipe?.servings?.toString() ?? '')
+  const [servingsLabel, setServingsLabel] = useState(recipe?.servingsLabel ?? '')
+  const [proteinNote, setProteinNote] = useState(recipe?.proteinNote ?? '')
+  const [timingLabel, setTimingLabel] = useState(recipe?.timingLabel ?? '')
+  const [footer, setFooter] = useState(recipe?.footer ?? '')
   const [sourceUrl, setSourceUrl] = useState(recipe?.sourceUrl ?? '')
   const photoPath = recipe?.photoPath ?? ''
   const [preview, setPreview] = useState<string | null>(null)
@@ -74,6 +126,24 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview)
   }, [preview])
+
+  const draft = draftRecipe({
+    id: recipeId,
+    title,
+    subtitle,
+    emoji,
+    ingredients,
+    steps,
+    prep,
+    cook,
+    servings,
+    servingsLabel,
+    proteinNote,
+    timingLabel,
+    footer,
+    sourceUrl,
+    photoPath: preview || photoPath,
+  })
 
   return (
     <Sheet open title={recipe ? 'Recipe card' : 'Add a recipe'} onClose={onClose}>
@@ -90,11 +160,17 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
               id: recipeId,
               mealId: meal.id,
               title,
+              subtitle,
+              emoji,
               ingredients: ingredients.split('\n'),
               steps,
               prepMinutes: numOrNull(prep),
               cookMinutes: numOrNull(cook),
               servings: numOrNull(servings),
+              servingsLabel,
+              proteinNote,
+              timingLabel,
+              footer,
               sourceUrl,
               photoPath: nextPhoto,
             })
@@ -108,14 +184,15 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
           }
         })()
       }}>
+        <PipCard recipe={draft} />
+        <label>Emoji
+          <input value={emoji} onChange={(event) => setEmoji(event.target.value)} maxLength={16} placeholder="🍗" />
+        </label>
         <label>Title
           <input value={title} onChange={(event) => setTitle(event.target.value)} />
         </label>
-        <label>Ingredients, one per line
-          <textarea rows={5} value={ingredients} onChange={(event) => setIngredients(event.target.value)} placeholder={'1 can tomato soup\nbutter'} />
-        </label>
-        <label>Steps
-          <textarea rows={5} value={steps} onChange={(event) => setSteps(event.target.value)} placeholder="One step per line" />
+        <label>Subtitle
+          <input value={subtitle} onChange={(event) => setSubtitle(event.target.value)} maxLength={80} placeholder="with protein pasta" />
         </label>
         <div className="split-fields">
           <label>Prep minutes
@@ -125,13 +202,32 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
             <input inputMode="numeric" value={cook} onChange={(event) => setCook(event.target.value)} />
           </label>
         </div>
-        <label>Servings
+        <label>Cook chip, if it is not “Cook N min”
+          <input value={timingLabel} onChange={(event) => setTimingLabel(event.target.value)} maxLength={40} placeholder="Freeze 6 hr" />
+        </label>
+        <label>Portions chip
+          <input value={servingsLabel} onChange={(event) => setServingsLabel(event.target.value)} maxLength={80} placeholder="6 adult portions (dinner + leftovers)" />
+        </label>
+        <label>Servings number
           <input inputMode="numeric" value={servings} onChange={(event) => setServings(event.target.value)} />
+        </label>
+        <label>Protein chip
+          <input value={proteinNote} onChange={(event) => setProteinNote(event.target.value)} maxLength={80} placeholder="~50 g protein/adult serving (estimate)" />
+        </label>
+        <label>Ingredients, one per line
+          <textarea rows={5} value={ingredients} onChange={(event) => setIngredients(event.target.value)} placeholder={'2 boxes protein pasta *or regular fettuccine*\n12 oz frozen broccoli *(girls only)*'} />
+        </label>
+        <label>Steps, one per line
+          <textarea rows={6} value={steps} onChange={(event) => setSteps(event.target.value)} placeholder={'Boil a big pot of salted water.\nPULL|Scoop Dad\'s bowl out now.\nTIP|Swirl in a spoon of yogurt.'} />
+        </label>
+        <p className="hint">Wrap a note in *asterisks* for italics. Start a step with PULL| for Dad’s portion, or TIP| for a fun tip.</p>
+        <label>Footer
+          <input value={footer} onChange={(event) => setFooter(event.target.value)} maxLength={120} placeholder={PIP_FOOTER} />
         </label>
         <label>Source link
           <input value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} placeholder="https://" inputMode="url" />
         </label>
-        <label>Photo
+        <label>Original card image
           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => {
             const next = event.target.files?.[0] ?? null
             setFile(next)
@@ -141,7 +237,7 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
             })
           }} />
         </label>
-        {preview ? <img className="recipe-photo" src={preview} alt="" /> : <RecipeImage path={photoPath} alt="" />}
+        {preview ? <img className="pip-original-img" src={preview} alt="" /> : <RecipeImage path={photoPath} alt="" />}
         {note && <p className="recipe-meta">{note}</p>}
         {api.error && <p className="form-error">{api.error}</p>}
         <div className="row-actions">
@@ -161,9 +257,45 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
   )
 }
 
+function draftRecipe(input: {
+  id: string
+  title: string
+  subtitle: string
+  emoji: string
+  ingredients: string
+  steps: string
+  prep: string
+  cook: string
+  servings: string
+  servingsLabel: string
+  proteinNote: string
+  timingLabel: string
+  footer: string
+  sourceUrl: string
+  photoPath: string
+}): Recipe {
+  return {
+    id: input.id,
+    title: input.title.trim() || 'Recipe',
+    subtitle: input.subtitle,
+    emoji: input.emoji,
+    ingredients: input.ingredients.split('\n').map((item) => item.trim()).filter(Boolean),
+    steps: input.steps,
+    prepMinutes: numOrNull(input.prep),
+    cookMinutes: numOrNull(input.cook),
+    servings: numOrNull(input.servings),
+    servingsLabel: input.servingsLabel,
+    proteinNote: input.proteinNote,
+    timingLabel: input.timingLabel,
+    footer: input.footer,
+    sourceUrl: input.sourceUrl,
+    photoPath: input.photoPath,
+  }
+}
+
 function directPhoto(path: string): string | null {
   if (!path) return null
-  if (path.startsWith('data:') || path.startsWith('http://') || path.startsWith('https://')) return path
+  if (path.startsWith('data:') || path.startsWith('blob:') || path.startsWith('http://') || path.startsWith('https://')) return path
   return null
 }
 

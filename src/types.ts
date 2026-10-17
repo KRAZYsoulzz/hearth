@@ -70,11 +70,17 @@ export type Meal = {
 export type Recipe = {
   id: string
   title: string
+  subtitle: string
+  emoji: string
   ingredients: string[]
   steps: string
   prepMinutes: number | null
   cookMinutes: number | null
   servings: number | null
+  servingsLabel: string
+  proteinNote: string
+  timingLabel: string
+  footer: string
   sourceUrl: string
   photoPath: string
 }

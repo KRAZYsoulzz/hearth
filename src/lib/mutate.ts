@@ -13,6 +13,7 @@ import {
   reminderToRow,
   type TableName,
 } from './rows.ts'
+import { plainIngredient } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { DEFAULT_NOTIFY } from '../types.ts'
 import type {
@@ -357,11 +358,17 @@ export type RecipeInput = {
   id?: string
   mealId?: string | null
   title: string
+  subtitle: string
+  emoji: string
   ingredients: string[]
   steps: string
   prepMinutes: number | null
   cookMinutes: number | null
   servings: number | null
+  servingsLabel: string
+  proteinNote: string
+  timingLabel: string
+  footer: string
   sourceUrl: string
   photoPath: string
 }
@@ -379,16 +386,28 @@ export function saveRecipe(data: Data, input: RecipeInput): Result {
   const cookMinutes = optionalMinutes(input.cookMinutes)
   const servings = input.servings == null || Number.isNaN(input.servings) ? null : Math.min(99, Math.max(1, Math.round(input.servings)))
   const photoPath = input.photoPath.trim()
+  const subtitle = clip(input.subtitle, 80)
+  const emoji = [...input.emoji.trim()].slice(0, 8).join('')
+  const servingsLabel = clip(input.servingsLabel, 80)
+  const proteinNote = clip(input.proteinNote, 80)
+  const timingLabel = clip(input.timingLabel, 40)
+  const footer = clip(input.footer, 120)
   const existing = input.id ? data.recipes.find((recipe) => recipe.id === input.id) : undefined
   if (input.id && !existing) return fail(data, 'That recipe is gone.')
   const recipe: Recipe = {
     id: input.id ?? uid(),
     title,
+    subtitle,
+    emoji,
     ingredients,
     steps,
     prepMinutes,
     cookMinutes,
     servings,
+    servingsLabel,
+    proteinNote,
+    timingLabel,
+    footer,
     sourceUrl: source,
     photoPath,
   }
@@ -430,7 +449,7 @@ export function addIngredientsToGroceries(data: Data, recipeId: string): Result 
   const groceries = [...data.groceries]
   const changes: Change[] = []
   for (const name of recipe.ingredients) {
-    const clean = name.trim().slice(0, 80)
+    const clean = plainIngredient(name).slice(0, 80)
     if (!clean || existing.has(clean.toLowerCase())) continue
     existing.add(clean.toLowerCase())
     const item = { id: uid(), name: clean, done: false, sortOrder: nextOrder(groceries) }
@@ -451,7 +470,17 @@ function recipePatch(recipe: Recipe): Record<string, unknown> {
     servings: recipe.servings,
     source_url: recipe.sourceUrl,
     photo_path: recipe.photoPath.startsWith('data:') ? '' : recipe.photoPath,
+    emoji: recipe.emoji,
+    subtitle: recipe.subtitle,
+    servings_label: recipe.servingsLabel,
+    protein_note: recipe.proteinNote,
+    timing_label: recipe.timingLabel,
+    footer: recipe.footer,
   }
+}
+
+function clip(value: string, max: number): string {
+  return value.trim().slice(0, max)
 }
 
 function optionalMinutes(value: number | null): number | null {
