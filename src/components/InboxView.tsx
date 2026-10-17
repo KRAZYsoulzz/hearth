@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { combineLocal, formatDue, formatStamp, splitLocal, todayISO } from '../dates.ts'
 import { repeatLabel } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
@@ -70,7 +70,7 @@ export function InboxView({ active }: { active: boolean }) {
         </div>
       </form>
       <Sheet open={Boolean(draft)} title={draft?.id ? 'Edit reminder' : 'New reminder'} onClose={() => setDraft(null)}>
-        {draft && <ReminderForm draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
+        {draft && <ReminderForm key={draft.id ?? 'new'} draft={draft} setDraft={setDraft} onClose={() => setDraft(null)} />}
       </Sheet>
     </div>
   )
@@ -116,38 +116,44 @@ function ReminderForm({ draft, setDraft, onClose }: { draft: ReminderDraft; setD
   const api = useHousehold()
   const people = api.data?.people ?? []
   const [error, setError] = useState('')
-  function save(event: { preventDefault: () => void }) {
+  function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!draft.body.trim() || !draft.date || !draft.time) {
+    const form = event.currentTarget
+    const body = form.reminder.value
+    const date = form.dueDate.value
+    const time = form.dueTime.value
+    const repeatValue = form.repeat.value
+    const repeat: Repeat = repeatValue === 'daily' || repeatValue === 'weekly' ? repeatValue : 'none'
+    if (!body.trim() || !date || !time) {
       setError('Add the reminder, a date, and a time.')
       return
     }
     api.saveReminder({
       id: draft.id,
-      body: draft.body,
-      dueAt: combineLocal(draft.date, draft.time),
+      body,
+      dueAt: combineLocal(date, time),
       personId: draft.personId,
-      repeat: draft.repeat,
+      repeat,
     })
     onClose()
   }
   return (
     <form className="stack" onSubmit={save}>
       <label>Reminder
-        <input value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} placeholder="Pack the gym bag" />
+        <input name="reminder" defaultValue={draft.body} placeholder="Pack the gym bag" />
       </label>
       <div className="split-fields">
         <label>Date
-          <input type="date" value={draft.date} onChange={(event) => setDraft({ ...draft, date: event.target.value })} />
+          <input name="dueDate" type="date" defaultValue={draft.date} />
         </label>
         <label>Time
-          <input type="time" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} />
+          <input name="dueTime" type="time" defaultValue={draft.time} />
         </label>
       </div>
       <p className="kicker">Who, if anyone</p>
       <PersonChips people={people} value={draft.personId} onChange={(personId) => setDraft({ ...draft, personId })} allowClear emptyLabel="Anyone" />
       <label>Repeat
-        <select value={draft.repeat} onChange={(event) => setDraft({ ...draft, repeat: event.target.value as Repeat })}>
+        <select name="repeat" defaultValue={draft.repeat}>
           <option value="none">Does not repeat</option>
           <option value="daily">Daily</option>
           <option value="weekly">Weekly</option>
