@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { AVATAR_LABELS, AVATARS, COLORS, type AvatarId } from '../types.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 
-export function FamilyView() {
+export function FamilyView({ onOpenCarry }: { onOpenCarry: () => void }) {
   const api = useHousehold()
   const data = api.data
   const [name, setName] = useState('')
@@ -13,6 +13,7 @@ export function FamilyView() {
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   return (
     <div className="stack">
+      <button className="btn secondary" type="button" onClick={onOpenCarry}>Notifications and calendar</button>
       <h2>Our people</h2>
       <p className="hint">Gage, Alexa, and Lilah share one list. Chores, dinners, the week, reminders, and the inbox all use these names.</p>
       <label>Household name

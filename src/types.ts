@@ -22,12 +22,22 @@ export type NoteType = 'debrief' | 'conflict' | 'info'
 export type Repeat = 'none' | 'daily' | 'weekly'
 export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'inbox' | 'family'
 
+export type NotifyPrefs = {
+  reminders: boolean
+  notes: boolean
+  inbox: boolean
+  chores: boolean
+}
+
+export const DEFAULT_NOTIFY: NotifyPrefs = { reminders: true, notes: true, inbox: true, chores: true }
+
 export type Person = {
   id: string
   name: string
   color: string
   avatar: AvatarId
   sortOrder: number
+  notify: NotifyPrefs
 }
 
 export type Chore = {
@@ -122,6 +132,22 @@ export type Reminder = {
   createdAt: string
 }
 
+export type PushDevice = {
+  id: string
+  personId: string | null
+  endpoint: string
+}
+
+export type CalendarFeed = {
+  id: string
+  personId: string | null
+  token: string
+  includeEvents: boolean
+  includeChores: boolean
+  includeMeals: boolean
+  revokedAt: string | null
+}
+
 export type Household = { id: string; name: string }
 
 export type Data = {
@@ -136,6 +162,8 @@ export type Data = {
   notes: AssistantNote[]
   reminders: Reminder[]
   recipes: Recipe[]
+  pushDevices: PushDevice[]
+  calendarFeeds: CalendarFeed[]
 }
 
 export function isAvatar(value: string): value is AvatarId {

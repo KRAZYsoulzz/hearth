@@ -1,5 +1,5 @@
 import { createSeed } from '../seed.ts'
-import { isAvatar } from '../types.ts'
+import { DEFAULT_NOTIFY, isAvatar } from '../types.ts'
 import type { Data, Status } from '../types.ts'
 
 const KEY = 'hearth.v1'
@@ -47,6 +47,12 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
     people: stored.people.map((person) => ({
       ...person,
       avatar: isAvatar(person.avatar) ? person.avatar : 'sprout',
+      notify: {
+        reminders: person.notify?.reminders ?? DEFAULT_NOTIFY.reminders,
+        notes: person.notify?.notes ?? DEFAULT_NOTIFY.notes,
+        inbox: person.notify?.inbox ?? DEFAULT_NOTIFY.inbox,
+        chores: person.notify?.chores ?? DEFAULT_NOTIFY.chores,
+      },
     })),
     chores: stored.chores,
     instances: stored.instances.map((item) => ({
@@ -83,6 +89,15 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       servings: recipe.servings ?? null,
       sourceUrl: recipe.sourceUrl ?? '',
       photoPath: recipe.photoPath ?? '',
+    })),
+    pushDevices: stored.pushDevices ?? [],
+    calendarFeeds: (stored.calendarFeeds ?? []).map((feed) => ({
+      ...feed,
+      personId: feed.personId ?? null,
+      includeEvents: feed.includeEvents ?? true,
+      includeChores: feed.includeChores ?? true,
+      includeMeals: feed.includeMeals ?? true,
+      revokedAt: feed.revokedAt ?? null,
     })),
   }
 }

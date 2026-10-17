@@ -1,4 +1,4 @@
-import type { CalendarEvent, Chore, ChoreInstance, Data, Person } from './types.ts'
+import { DEFAULT_NOTIFY, type CalendarEvent, type Chore, type ChoreInstance, type Data, type Person } from './types.ts'
 
 const householdId = '00000000-0000-4000-8000-000000000001'
 const gageId = '11111111-1111-4111-8111-111111111111'
@@ -16,9 +16,9 @@ function instance(id: string, choreId: string, date: string): ChoreInstance {
 
 export function createSeed(): Data {
   const people: Person[] = [
-    { id: gageId, name: 'Gage', color: '#2f6f62', avatar: 'gage', sortOrder: 0 },
-    { id: alexaId, name: 'Alexa', color: '#e07a4c', avatar: 'alexa', sortOrder: 1 },
-    { id: lilahId, name: 'Lilah', color: '#f4a3c2', avatar: 'lilah', sortOrder: 2 },
+    { id: gageId, name: 'Gage', color: '#2f6f62', avatar: 'gage', sortOrder: 0, notify: { ...DEFAULT_NOTIFY } },
+    { id: alexaId, name: 'Alexa', color: '#e07a4c', avatar: 'alexa', sortOrder: 1, notify: { ...DEFAULT_NOTIFY } },
+    { id: lilahId, name: 'Lilah', color: '#f4a3c2', avatar: 'lilah', sortOrder: 2, notify: { ...DEFAULT_NOTIFY } },
   ]
   const chores: Chore[] = [
     { id: bedroomsId, name: 'Clean Bedrooms', timesPerWeek: 1, durationMinutes: 45, sortOrder: 0 },
@@ -95,6 +95,8 @@ export function createSeed(): Data {
     notes: [],
     reminders: [],
     recipes: [],
+    pushDevices: [],
+    calendarFeeds: [],
   }
 }
 

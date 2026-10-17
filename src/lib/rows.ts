@@ -1,4 +1,4 @@
-import { isAvatar } from '../types.ts'
+import { DEFAULT_NOTIFY, isAvatar } from '../types.ts'
 import type {
   AssistantNote,
   AvatarId,
@@ -8,7 +8,9 @@ import type {
   GroceryItem,
   Meal,
   Message,
+  CalendarFeed,
   Person,
+  PushDevice,
   Recipe,
   Reminder,
   Status,
@@ -25,6 +27,8 @@ export type TableName =
   | 'assistant_notes'
   | 'reminders'
   | 'recipes'
+  | 'push_subscriptions'
+  | 'calendar_feeds'
 
 function asDays(value: unknown): number[] {
   if (!Array.isArray(value)) return []
@@ -46,9 +50,21 @@ function asTextList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
 }
 
-export function mapPerson(row: { id: string; name: string; color: string; avatar: string; sort_order: number }): Person {
+export function mapPerson(row: { id: string; name: string; color: string; avatar: string; sort_order: number; notify_reminders?: boolean | null; notify_notes?: boolean | null; notify_inbox?: boolean | null; notify_chores?: boolean | null }): Person {
   const avatar: AvatarId = isAvatar(row.avatar) ? row.avatar : 'sprout'
-  return { id: row.id, name: row.name, color: row.color, avatar, sortOrder: row.sort_order }
+  return {
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    avatar,
+    sortOrder: row.sort_order,
+    notify: {
+      reminders: row.notify_reminders ?? DEFAULT_NOTIFY.reminders,
+      notes: row.notify_notes ?? DEFAULT_NOTIFY.notes,
+      inbox: row.notify_inbox ?? DEFAULT_NOTIFY.inbox,
+      chores: row.notify_chores ?? DEFAULT_NOTIFY.chores,
+    },
+  }
 }
 
 export function mapChore(row: { id: string; name: string; times_per_week: number; duration_minutes: number; sort_order: number }): Chore {
@@ -315,5 +331,45 @@ export function reminderToRow(reminder: Reminder, householdId: string) {
     done: reminder.done,
     completed_at: reminder.completedAt,
     created_at: reminder.createdAt,
+  }
+}
+
+export function mapPushDevice(row: { id: string; person_id: string | null; endpoint: string }): PushDevice {
+  return { id: row.id, personId: row.person_id, endpoint: row.endpoint }
+}
+
+export function pushDeviceToRow(device: PushDevice & { p256dh: string; authKey: string }, householdId: string) {
+  return {
+    id: device.id,
+    household_id: householdId,
+    person_id: device.personId,
+    endpoint: device.endpoint,
+    p256dh: device.p256dh,
+    auth_key: device.authKey,
+  }
+}
+
+export function mapCalendarFeed(row: { id: string; person_id: string | null; token: string; include_events?: boolean | null; include_chores?: boolean | null; include_meals?: boolean | null; revoked_at?: string | null }): CalendarFeed {
+  return {
+    id: row.id,
+    personId: row.person_id,
+    token: row.token,
+    includeEvents: row.include_events ?? true,
+    includeChores: row.include_chores ?? true,
+    includeMeals: row.include_meals ?? true,
+    revokedAt: row.revoked_at ?? null,
+  }
+}
+
+export function calendarFeedToRow(feed: CalendarFeed, householdId: string) {
+  return {
+    id: feed.id,
+    household_id: householdId,
+    person_id: feed.personId,
+    token: feed.token,
+    include_events: feed.includeEvents,
+    include_chores: feed.includeChores,
+    include_meals: feed.includeMeals,
+    revoked_at: feed.revokedAt,
   }
 }

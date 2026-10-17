@@ -15,6 +15,14 @@ export function InboxView({ active }: { active: boolean }) {
   useEffect(() => {
     if (active) api.markPipSeen()
   }, [active, api])
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('compose') !== 'reminder') return
+    setDraft(blankReminder())
+    params.delete('compose')
+    const query = params.toString()
+    window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}#inbox`)
+  }, [])
   if (!data) return null
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   const chosen = speaker && people.some((person) => person.id === speaker) ? speaker : people[0]?.id ?? null

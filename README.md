@@ -19,7 +19,7 @@ The public Supabase URL and publishable key are the defaults, also listed in `.e
 
 If the schema is not applied yet, or anonymous sign-in is off, and this phone has not signed in, Hearth says so and keeps a starter week in `localStorage` (`hearth.v1`). That starter is chores and a few weekly plans. It does not include sample dinners, a cabin trip, or an unscheduled work banner. Joining or creating a household deletes `hearth.v1`. After that, the screens show only Supabase rows. If those rows fail to load, Hearth waits and offers **Check again** instead of filling in the starter. Optional columns added in migration 002 are read when they exist. A Postgres `42703` (column does not exist) falls back to the original event and meal columns, so the week still loads before that file is applied. The “turned off” banner is shown only when Supabase auth settings report `anonymous_users: false`, or when sign-in fails with `anonymous_provider_disabled` and that setting is not on. Any other failure stays a connection message. Hearth rechecks that setting on its own, and **Check again** on the banner runs the check immediately. The inbox, reminders, meals, and calendar all work in the on-phone mode. House Pip does not reply until Supabase is connected.
 
-Android Chrome can install Hearth. The production build includes a web manifest, a service worker that caches the app shell, and an **Install app** button when the browser offers the prompt.
+Android Chrome can install Hearth. The production build includes a web manifest, a service worker that caches the app shell, and an **Install app** button when the browser offers the prompt. The manifest also has shortcuts for Today, Add reminder, and Inbox.
 
 ## Supabase
 
@@ -27,9 +27,10 @@ Do this in the project at `https://esptevwgjgfvwdxwesgs.supabase.co`. The app do
 
 1. Open the SQL editor and run the whole file [`supabase/schema.sql`](supabase/schema.sql). It is idempotent: tables, policies, seed function, and realtime publication. Running it again replaces functions and policies without duplicating a household.
 2. Run [`supabase/migrations/002_events_meals_recipes.sql`](supabase/migrations/002_events_meals_recipes.sql) in the same editor. It only adds columns, a reusable `recipes` table, and a private `recipe-photos` storage bucket. Existing rows stay. Hearth still opens the week if this file has not been applied yet. Dinner times, skipped dates, all-day ranges, and recipe cards save once it has been applied.
-3. In **Authentication → Sign In / Providers**, turn on **Anonymous sign-ins**. Each phone gets an anonymous user. Membership, not a shared password stored in the database in plain text, decides what they can read.
-4. Open Hearth, choose **Create**, name the household, and pick a passcode of at least 8 characters (a phrase, not a short pin). Creating a household inserts Gage, Alexa, Lilah, the starter chores for Sat Oct 17–Sat Oct 24 2026, and the weekly plans.
-5. On the other phones, choose **Join** and enter the same passcode.
+3. Run [`supabase/migrations/003_push_and_calendar.sql`](supabase/migrations/003_push_and_calendar.sql) when you want notifications and the calendar feed. It adds preference columns, push subscriptions, private calendar tokens, and a delivery log. Existing rows stay. The week still loads if this file has not been applied yet.
+4. In **Authentication → Sign In / Providers**, turn on **Anonymous sign-ins**. Each phone gets an anonymous user. Membership, not a shared password stored in the database in plain text, decides what they can read.
+5. Open Hearth, choose **Create**, name the household, and pick a passcode of at least 8 characters (a phrase, not a short pin). Creating a household inserts Gage, Alexa, Lilah, the starter chores for Sat Oct 17–Sat Oct 24 2026, and the weekly plans.
+6. On the other phones, choose **Join** and enter the same passcode.
 
 The passcode is bcrypt-hashed. The browser only has the publishable key (`VITE_SUPABASE_ANON_KEY`). Authenticated family members can change their own household. They cannot insert House Pip messages or morning notes. They can dismiss notes, post as themselves, and create or complete reminders.
 
@@ -58,13 +59,46 @@ Family weeks run Saturday through the next Saturday so the catch-up Saturday sta
 - **Today** — morning notes, reminders that are due or overdue, today’s chores, dinner (with its time and recipe card), and plans. Skip one occurrence of a repeating or multi-day plan from the day it lands on.
 - **Chores** — the Saturday-to-Saturday week. Each visit can be to do, doing, or done, and can be assigned. Marking done pops the cottage. Repeating chores are editable. An empty week can be laid out from those repeats; the trailing Saturday stays open for catch-up.
 - **Meals** — a dinner for the day, with a time, notes, who’s cooking, an optional link, and a recipe card. The grocery list can take a recipe’s ingredients. Recipe cards live in their own table so a recipe book can come later; this screen does not list the book.
-- **Week** — school, gymnastics, bedtime, disc golf, and Putt Night. Alexa’s work is about 6:00am–8:00pm on alternating 2-day and 3-day weeks, with no days chosen yet. Pick days to repeat weekly, or “Just this date” for one day or an all-day date range. A repeating plan can end on a date, and Skip this day leaves the other days alone. Dinner time shows on the selected day.
+- **Week** — school, gymnastics, bedtime, disc golf, and Putt Night. A fresh household leaves Alexa’s work at about 6:00am–8:00pm with the days unset, and the week says so. A single-date Work plan for the same person takes that banner down. Pick days to repeat weekly, or “Just this date” for one day or an all-day date range. A repeating plan can end on a date, and Skip this day leaves the other days alone. Dinner time shows on the selected day. **Add to my calendar** opens the private calendar link.
 - **Inbox** — messages and reminders. A message has an author, text, time, and status `new`, `seen`, or `handled`. House Pip replies show up as their own bubbles. A reminder has text, a due date and time, an optional person, and an optional daily or weekly repeat.
-- **Us** — rename people, colors, and avatars. The same people are used everywhere.
+- **Us** — rename people, colors, and avatars. The same people are used everywhere. **Notifications and calendar** opens the screen for this phone’s alerts and a private calendar link.
 
 Starter chores: Clean Bedrooms (weekly, 45 min), Clean Bathrooms (weekly, 45 min), Clean Kitchen & Living Room (weekly, 60 min), Cat Litter (3× a week, 10 min), Laundry (4× a week, 30 min). Litter and laundry durations are estimates and can be edited. Assignees start unset.
 
 Saturday Oct 17: laundry and litter. Sunday: bathrooms. Monday: laundry, litter, bedrooms. Tuesday: kitchen and living room. Wednesday: laundry. Thursday: litter. Friday: laundry. Saturday Oct 24: open.
+
+## Notifications and the calendar feed
+
+Both features wait on [`supabase/migrations/003_push_and_calendar.sql`](supabase/migrations/003_push_and_calendar.sql). Until that file is applied, the rest of Hearth keeps working and saving those settings shows the migration path.
+
+### Web push
+
+Each phone opts in from **Notifications and calendar**, picks who the phone belongs to, and can turn off reminders, morning notes, House Pip replies, or newly assigned chores for that person. Subscriptions live in `push_subscriptions`. A Netlify scheduled function, `netlify/functions/notify.mjs`, runs every 10 minutes, finds what became due in the last 36 hours, and sends one notification per person per item. Repeating reminders are keyed by their due time, so the next occurrence can ping again. Chores only ping when `assignee_set_at` changes, so chores that were already assigned are left alone.
+
+Generate a key pair on your own machine. Do not commit the private key.
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+Set these in Netlify (**Site configuration → Environment variables**). The first one is public and is baked into the browser build, so change it and redeploy. The others stay on the server. Never create a `VITE_` variable for the private key or the service role.
+
+| Name | Where |
+| --- | --- |
+| `VITE_VAPID_PUBLIC_KEY` | Public. Same value as the next row. |
+| `VAPID_PUBLIC_KEY` | Server. The public key. |
+| `VAPID_PRIVATE_KEY` | Server. Secret. |
+| `VAPID_SUBJECT` | Server. A `mailto:` address for the push service. |
+| `SUPABASE_URL` | Server. `https://esptevwgjgfvwdxwesgs.supabase.co` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server. Secret. Used only by the functions. |
+
+The dev server does not register the service worker, so turn notifications on from the installed app or a production deploy. If the keys are missing, the schedule still returns a short explanation instead of sending.
+
+### Calendar feed
+
+**Add to my calendar** creates an unguessable token in `calendar_feeds`. Copy the link into Google Calendar (**Other calendars → From URL**) or Samsung Calendar (**Settings → Add calendar → Subscribe to calendar**). The address is `https://your-site/.netlify/functions/calendar?token=...` and it is served by `netlify/functions/calendar.mjs` with the service role. A household link includes every plan. A person’s link includes their events, events for everyone, chores assigned to them, and dinners they cook. Plans, chores, and dinners can each be left off. Revoke replaces the trust in that link; make a new one afterward.
+
+Weekly plans become `RRULE` entries. Skipped days are `EXDATE`s, or, for a multi-day all-day plan, the skipped day is left out. Times are floating local times, which matches a family in one timezone. The feed is one-way.
 
 ## House Pip
 
