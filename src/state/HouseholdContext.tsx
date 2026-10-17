@@ -4,6 +4,7 @@ import {
   addGrocery,
   addInstance,
   addPerson,
+  createCalendarFeed,
   clearDoneGroceries,
   completeReminder,
   dismissNote,
@@ -16,12 +17,16 @@ import {
   removeInstance,
   removeMeal,
   removePerson,
+  removePushDevice,
   removeRecipe,
   removeReminder,
   renameHousehold,
   reopenReminder,
   restoreEventDate,
+  revokeCalendarFeed,
   saveEvent,
+  saveNotifyPrefs,
+  savePushDevice,
   saveMeal,
   saveRecipe,
   saveReminder,
@@ -30,6 +35,7 @@ import {
   setInstance,
   setMessageStatus,
   toggleGrocery,
+  updateCalendarFeed,
   updateChore,
   updatePerson,
   type EventInput,
@@ -38,9 +44,10 @@ import {
   type ReminderInput,
   type Result,
 } from '../lib/mutate.ts'
+import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
 import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
-import type { AvatarId, Data, MessageStatus, Status } from '../types.ts'
+import type { AvatarId, CalendarFeed, Data, MessageStatus, NotifyPrefs, Status } from '../types.ts'
 
 type State = {
   ready: boolean
@@ -92,6 +99,12 @@ type Api = State & {
   completeReminder: (id: string) => void
   reopenReminder: (id: string) => void
   removeReminder: (id: string) => void
+  saveNotifyPrefs: (personId: string, notify: NotifyPrefs) => void
+  enablePush: (personId: string) => Promise<string | undefined>
+  disablePush: () => Promise<void>
+  createCalendarFeed: (personId: string | null) => void
+  updateCalendarFeed: (id: string, flags: Pick<CalendarFeed, 'includeEvents' | 'includeChores' | 'includeMeals'>) => void
+  revokeCalendarFeed: (id: string) => void
 }
 
 const HouseholdContext = createContext<Api | null>(null)
@@ -317,6 +330,24 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     completeReminder: (id) => commit((data) => completeReminder(data, id)),
     reopenReminder: (id) => commit((data) => reopenReminder(data, id)),
     removeReminder: (id) => commit((data) => removeReminder(data, id)),
+    saveNotifyPrefs: (personId, notify) => commit((data) => saveNotifyPrefs(data, personId, notify)),
+    enablePush: async (personId) => {
+      const result = await subscribeThisPhone()
+      if ('error' in result) {
+        setState((prev) => ({ ...prev, error: result.error }))
+        return result.error
+      }
+      commit((data) => savePushDevice(data, { personId, endpoint: result.endpoint, p256dh: result.p256dh, authKey: result.authKey }))
+      return undefined
+    },
+    disablePush: async () => {
+      const endpoint = await thisPhoneEndpoint()
+      await unsubscribeThisPhone()
+      if (endpoint) commit((data) => removePushDevice(data, endpoint))
+    },
+    createCalendarFeed: (personId) => commit((data) => createCalendarFeed(data, personId)),
+    updateCalendarFeed: (id, flags) => commit((data) => updateCalendarFeed(data, id, flags)),
+    revokeCalendarFeed: (id) => commit((data) => revokeCalendarFeed(data, id)),
   }), [adoptHousehold, commit, refresh, state, status])
 
   return <HouseholdContext.Provider value={api}>{children}</HouseholdContext.Provider>

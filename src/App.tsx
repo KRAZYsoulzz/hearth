@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CottageScene } from './scene/CottageScene.tsx'
+import { CarryView } from './components/CarryView.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
 import { FamilyView } from './components/FamilyView.tsx'
 import { Gate, HouseholdWait, Loading } from './components/Gate.tsx'
@@ -39,6 +40,7 @@ function Shell() {
     const hash = window.location.hash.replace('#', '')
     return isTab(hash) ? hash : 'today'
   })
+  const [carry, setCarry] = useState(() => window.location.hash === '#carry')
   const [weekStart, setWeekStart] = useState(() => saturdayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
   const [cheer, setCheer] = useState(0)
@@ -48,6 +50,11 @@ function Shell() {
     document.title = `Hearth · ${TITLES[tab]}`
     const onHash = () => {
       const hash = window.location.hash.replace('#', '')
+      if (hash === 'carry') {
+        setCarry(true)
+        return
+      }
+      setCarry(false)
       if (isTab(hash)) setTab(hash)
     }
     window.addEventListener('hashchange', onHash)
@@ -55,8 +62,15 @@ function Shell() {
   }, [tab])
 
   function selectTab(next: Tab) {
+    setCarry(false)
     setTab(next)
     const url = `${window.location.pathname}${window.location.search}#${next}`
+    window.history.replaceState(null, '', url)
+  }
+
+  function openCarry() {
+    setCarry(true)
+    const url = `${window.location.pathname}${window.location.search}#carry`
     window.history.replaceState(null, '', url)
   }
 
@@ -163,12 +177,16 @@ function Shell() {
             </ul>
           </div>
           <div className="panel">
-            {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
-            {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
-            {tab === 'meals' && <MealsView {...weekProps} />}
-            {tab === 'week' && <WeekView {...weekProps} />}
-            {tab === 'inbox' && <InboxView active />}
-            {tab === 'family' && <FamilyView />}
+            {carry ? <CarryView onBack={() => selectTab(tab)} /> : (
+              <>
+                {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
+                {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
+                {tab === 'meals' && <MealsView {...weekProps} />}
+                {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
+                {tab === 'inbox' && <InboxView active />}
+                {tab === 'family' && <FamilyView onOpenCarry={openCarry} />}
+              </>
+            )}
           </div>
         </div>
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>

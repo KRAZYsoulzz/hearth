@@ -2,7 +2,9 @@ import { addDays, advanceDue, spreadDays } from '../dates.ts'
 import {
   choreToRow,
   eventToRow,
+  calendarFeedToRow,
   groceryToRow,
+  pushDeviceToRow,
   recipeToRow,
   instanceToRow,
   mealToRow,
@@ -12,14 +14,18 @@ import {
   type TableName,
 } from './rows.ts'
 import { safeHttpUrl } from '../schedule.ts'
+import { DEFAULT_NOTIFY } from '../types.ts'
 import type {
   AvatarId,
+  CalendarFeed,
   CalendarEvent,
   ChoreInstance,
   Data,
   Meal,
   MessageStatus,
+  NotifyPrefs,
   Person,
+  PushDevice,
   Recipe,
   Reminder,
   Repeat,
@@ -59,7 +65,7 @@ export function renameHousehold(data: Data, name: string): Result {
 export function addPerson(data: Data, input: { name: string; color: string; avatar: AvatarId }): Result {
   const name = input.name.trim()
   if (!name || name.length > 40) return fail(data, 'Add a name first.')
-  const person: Person = { id: uid(), name, color: input.color, avatar: input.avatar, sortOrder: nextOrder(data.people) }
+  const person: Person = { id: uid(), name, color: input.color, avatar: input.avatar, sortOrder: nextOrder(data.people), notify: { ...DEFAULT_NOTIFY } }
   return {
     data: { ...data, people: [...data.people, person] },
     changes: [{ type: 'insert', table: 'people', row: personToRow(person, data.household.id) }],
@@ -451,6 +457,103 @@ function recipePatch(recipe: Recipe): Record<string, unknown> {
 function optionalMinutes(value: number | null): number | null {
   if (value == null || Number.isNaN(value)) return null
   return Math.min(1440, Math.max(0, Math.round(value)))
+}
+
+export function saveNotifyPrefs(data: Data, personId: string, notify: NotifyPrefs): Result {
+  const current = data.people.find((person) => person.id === personId)
+  if (!current) return fail(data, 'That person is gone.')
+  const next: Person = { ...current, notify }
+  return {
+    data: { ...data, people: data.people.map((person) => (person.id === personId ? next : person)) },
+    changes: [{
+      type: 'update',
+      table: 'people',
+      id: personId,
+      patch: {
+        notify_reminders: notify.reminders,
+        notify_notes: notify.notes,
+        notify_inbox: notify.inbox,
+        notify_chores: notify.chores,
+      },
+    }],
+  }
+}
+
+export function savePushDevice(data: Data, input: { personId: string; endpoint: string; p256dh: string; authKey: string }): Result {
+  if (!data.people.some((person) => person.id === input.personId)) return fail(data, 'That person is not in the hearth.')
+  const existing = data.pushDevices.find((device) => device.endpoint === input.endpoint)
+  const device: PushDevice = { id: existing?.id ?? uid(), personId: input.personId, endpoint: input.endpoint }
+  const row = pushDeviceToRow({ ...device, p256dh: input.p256dh, authKey: input.authKey }, data.household.id)
+  const pushDevices = existing
+    ? data.pushDevices.map((item) => (item.endpoint === input.endpoint ? device : item))
+    : [...data.pushDevices, device]
+  return {
+    data: { ...data, pushDevices },
+    changes: [existing
+      ? { type: 'update', table: 'push_subscriptions', id: device.id, patch: { person_id: device.personId, p256dh: input.p256dh, auth_key: input.authKey } }
+      : { type: 'insert', table: 'push_subscriptions', row }],
+  }
+}
+
+export function removePushDevice(data: Data, endpoint: string): Result {
+  const current = data.pushDevices.find((device) => device.endpoint === endpoint)
+  if (!current) return { data, changes: [] }
+  return {
+    data: { ...data, pushDevices: data.pushDevices.filter((device) => device.id !== current.id) },
+    changes: [{ type: 'delete', table: 'push_subscriptions', id: current.id }],
+  }
+}
+
+export function createCalendarFeed(data: Data, personId: string | null): Result {
+  if (personId && !data.people.some((person) => person.id === personId)) return fail(data, 'That person is not in the hearth.')
+  const active = data.calendarFeeds.find((feed) => feed.personId === personId && !feed.revokedAt)
+  if (active) return { data, changes: [] }
+  const feed: CalendarFeed = {
+    id: uid(),
+    personId,
+    token: feedToken(),
+    includeEvents: true,
+    includeChores: true,
+    includeMeals: true,
+    revokedAt: null,
+  }
+  return {
+    data: { ...data, calendarFeeds: [...data.calendarFeeds, feed] },
+    changes: [{ type: 'insert', table: 'calendar_feeds', row: calendarFeedToRow(feed, data.household.id) }],
+  }
+}
+
+export function updateCalendarFeed(data: Data, id: string, flags: Pick<CalendarFeed, 'includeEvents' | 'includeChores' | 'includeMeals'>): Result {
+  const current = data.calendarFeeds.find((feed) => feed.id === id)
+  if (!current || current.revokedAt) return fail(data, 'That calendar link is gone.')
+  const next = { ...current, ...flags }
+  return {
+    data: { ...data, calendarFeeds: data.calendarFeeds.map((feed) => (feed.id === id ? next : feed)) },
+    changes: [{
+      type: 'update',
+      table: 'calendar_feeds',
+      id,
+      patch: { include_events: next.includeEvents, include_chores: next.includeChores, include_meals: next.includeMeals },
+    }],
+  }
+}
+
+export function revokeCalendarFeed(data: Data, id: string): Result {
+  const current = data.calendarFeeds.find((feed) => feed.id === id)
+  if (!current || current.revokedAt) return { data, changes: [] }
+  const revokedAt = new Date().toISOString()
+  return {
+    data: { ...data, calendarFeeds: data.calendarFeeds.map((feed) => (feed.id === id ? { ...feed, revokedAt } : feed)) },
+    changes: [{ type: 'update', table: 'calendar_feeds', id, patch: { revoked_at: revokedAt } }],
+  }
+}
+
+function feedToken(): string {
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }
 
 export function removeEvent(data: Data, id: string): Result {

@@ -6,7 +6,7 @@ import type { CalendarEvent } from '../types.ts'
 import { Empty, PersonChips, Sheet } from './bits.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
-export function WeekView({ weekStart, selected, today, onSelect, onShift, onToday }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
+export function WeekView({ weekStart, selected, today, onSelect, onShift, onToday, onOpenCarry }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onOpenCarry: () => void }) {
   const api = useHousehold()
   const data = api.data
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -61,6 +61,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
         })}
       </ul>
       <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates, and Skip this day leaves the rest in place.</p>
+      <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
       <Sheet open={Boolean(draft)} title={draft?.id ? 'Edit plan' : 'Add a plan'} onClose={() => setDraft(null)}>
         {draft && <EventForm draft={draft} setDraft={setDraft} selected={selected} onClose={() => setDraft(null)} />}
       </Sheet>

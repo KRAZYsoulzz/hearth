@@ -9,7 +9,9 @@ import {
   mapMeal,
   mapMessage,
   mapNote,
+  mapCalendarFeed,
   mapPerson,
+  mapPushDevice,
   mapRecipe,
   mapReminder,
   type TableName,
@@ -164,19 +166,22 @@ async function readAnonymousEnabled(): Promise<boolean | null> {
 }
 
 const MIGRATION = 'Apply supabase/migrations/002_events_meals_recipes.sql in the SQL editor, then use Check again.'
+const MIGRATION_SIGNALS = 'Apply supabase/migrations/003_push_and_calendar.sql in the SQL editor, then use Check again.'
+const PERSON_BASE = 'id, name, color, avatar, sort_order'
+const PERSON_EXTRA = `${PERSON_BASE}, notify_reminders, notify_notes, notify_inbox, notify_chores`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
 const EVENT_EXTRA = `${EVENT_BASE}, all_day, end_date, exception_dates`
 const MEAL_BASE = 'id, meal_date, title, notes, recipe_url, cook_id'
 const MEAL_EXTRA = `${MEAL_BASE}, dinner_time, recipe_id`
 const RECIPE_COLS = 'id, title, ingredients, steps, prep_minutes, cook_minutes, servings, source_url, photo_path'
 
-type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean }
-let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true }
+type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean; signals: boolean }
+let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true, signals: false }
 let generation = 0
 const schemaListeners = new Set<() => void>()
 
 function noteCaps(next: Caps) {
-  if (next.eventExtras === caps.eventExtras && next.mealExtras === caps.mealExtras && next.recipes === caps.recipes) return
+  if (next.eventExtras === caps.eventExtras && next.mealExtras === caps.mealExtras && next.recipes === caps.recipes && next.signals === caps.signals) return
   caps = next
   generation += 1
   for (const listener of schemaListeners) listener()
@@ -192,9 +197,9 @@ export function onSchemaChange(listener: () => void): () => void {
 }
 
 export async function fetchAll(householdId: string): Promise<Data> {
-  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes] = await Promise.all([
+  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals] = await Promise.all([
     supabase.from('households').select('id, name').eq('id', householdId).single(),
-    supabase.from('people').select('id, name, color, avatar, sort_order').eq('household_id', householdId).order('sort_order'),
+    loadPeople(householdId),
     supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
     supabase.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, status').eq('household_id', householdId),
     supabase.from('grocery_items').select('id, name, done, sort_order').eq('household_id', householdId).order('sort_order'),
@@ -204,14 +209,15 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadMeals(householdId),
     loadEvents(householdId),
     loadRecipes(householdId),
+    loadSignals(householdId),
   ])
-  const error = [household, people, chores, instances, groceries, messages, notes, reminders].find((result) => result.error)?.error
+  const error = [household, chores, instances, groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
   if (!household.data) throw new Error('The household row came back empty.')
-  noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok })
+  noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok, signals: signals.ok })
   return {
     household: { id: household.data.id as string, name: household.data.name as string },
-    people: (people.data ?? []).map((row) => mapPerson(row as never)),
+    people: people.rows.map((row) => mapPerson(row as never)),
     chores: (chores.data ?? []).map((row) => mapChore(row as never)),
     instances: (instances.data ?? []).map((row) => mapInstance(row as never)),
     meals: meals.rows.map((row) => mapMeal(row as never)),
@@ -221,7 +227,33 @@ export async function fetchAll(householdId: string): Promise<Data> {
     notes: (notes.data ?? []).map((row) => mapNote(row as never)),
     reminders: (reminders.data ?? []).map((row) => mapReminder(row as never)),
     recipes: recipes.rows.map((row) => mapRecipe(row as never)),
+    pushDevices: signals.devices.map((row) => mapPushDevice(row as never)),
+    calendarFeeds: signals.feeds.map((row) => mapCalendarFeed(row as never)),
   }
+}
+
+async function loadPeople(householdId: string): Promise<{ rows: unknown[] }> {
+  const extra = await supabase.from('people').select(PERSON_EXTRA).eq('household_id', householdId).order('sort_order')
+  if (!extra.error) return { rows: extra.data ?? [] }
+  if (!isMissingColumn(extra.error)) throw extra.error
+  const base = await supabase.from('people').select(PERSON_BASE).eq('household_id', householdId).order('sort_order')
+  if (base.error) throw base.error
+  return { rows: base.data ?? [] }
+}
+
+async function loadSignals(householdId: string): Promise<{ devices: unknown[]; feeds: unknown[]; ok: boolean }> {
+  const [devices, feeds] = await Promise.all([
+    loadOptional('push_subscriptions', 'id, person_id, endpoint', householdId),
+    loadOptional('calendar_feeds', 'id, person_id, token, include_events, include_chores, include_meals, revoked_at', householdId),
+  ])
+  return { devices: devices.rows, feeds: feeds.rows, ok: devices.ok && feeds.ok }
+}
+
+async function loadOptional(table: 'push_subscriptions' | 'calendar_feeds', columns: string, householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
+  const result = await supabase.from(table).select(columns).eq('household_id', householdId)
+  if (!result.error) return { rows: result.data ?? [], ok: true }
+  if (isMissingTable(result.error) || isMissingColumn(result.error)) return { rows: [], ok: false }
+  throw result.error
 }
 
 async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
@@ -261,7 +293,9 @@ export async function applyChange(change: Change, householdId: string) {
   if (change.type === 'delete') {
     const { error } = await supabase.from(change.table).delete().eq('id', change.id)
     if (error) {
-      if (change.table === 'recipes' && (isMissingTable(error) || isMissingColumn(error))) throw new Error(MIGRATION)
+      if ((change.table === 'recipes' || change.table === 'push_subscriptions' || change.table === 'calendar_feeds') && (isMissingTable(error) || isMissingColumn(error))) {
+      throw new Error(migrationMessage(change.table))
+    }
       throw error
     }
     return
@@ -283,10 +317,17 @@ export async function applyChange(change: Change, householdId: string) {
 const EXTRA_KEYS: Record<string, string[]> = {
   events: ['all_day', 'end_date', 'exception_dates'],
   meals: ['dinner_time', 'recipe_id'],
+  people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
+}
+
+function migrationMessage(table: string): string {
+  if (table === 'people' || table === 'push_subscriptions' || table === 'calendar_feeds') return MIGRATION_SIGNALS
+  return MIGRATION
 }
 
 function extrasMatter(table: string, row: Record<string, unknown>): boolean {
-  if (table === 'recipes') return true
+  if (table === 'recipes' || table === 'push_subscriptions' || table === 'calendar_feeds') return true
+  if (table === 'people') return EXTRA_KEYS.people.some((key) => key in row)
   if (table === 'events') {
     if (row.all_day === true) return true
     if (typeof row.end_date === 'string' && row.end_date) return true
@@ -308,7 +349,9 @@ function withoutExtras(table: string, row: Record<string, unknown>): Record<stri
 }
 
 function needsMigration(error: QueryError, table: string): boolean {
-  if (table === 'recipes') return isMissingTable(error) || isMissingColumn(error)
+  if (table === 'recipes' || table === 'push_subscriptions' || table === 'calendar_feeds' || table === 'people') {
+    return isMissingTable(error) || isMissingColumn(error)
+  }
   return isMissingColumn(error)
 }
 
@@ -316,7 +359,7 @@ async function insertRow(table: TableName, row: Record<string, unknown>) {
   const { error } = await supabase.from(table).insert(row)
   if (!error) return
   if (!needsMigration(error, table)) throw error
-  if (extrasMatter(table, row)) throw new Error(MIGRATION)
+  if (extrasMatter(table, row)) throw new Error(migrationMessage(table))
   const again = await supabase.from(table).insert(withoutExtras(table, row))
   if (again.error) throw again.error
 }
@@ -325,7 +368,7 @@ async function updateRow(table: TableName, id: string, patch: Record<string, unk
   const { error } = await supabase.from(table).update(patch).eq('id', id)
   if (!error) return
   if (!needsMigration(error, table)) throw error
-  if (extrasMatter(table, patch)) throw new Error(MIGRATION)
+  if (extrasMatter(table, patch)) throw new Error(migrationMessage(table))
   const stripped = withoutExtras(table, patch)
   if (Object.keys(stripped).length === 0) return
   const again = await supabase.from(table).update(stripped).eq('id', id)
@@ -375,10 +418,17 @@ export function subscribe(householdId: string, onChange: () => void): () => void
   const recipes = caps.recipes
     ? supabase.channel(`hearth-recipes-${householdId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'recipes', filter: `household_id=eq.${householdId}` }, schedule).subscribe()
     : null
+  const signals = caps.signals
+    ? supabase.channel(`hearth-signals-${householdId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'push_subscriptions', filter: `household_id=eq.${householdId}` }, schedule)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_feeds', filter: `household_id=eq.${householdId}` }, schedule)
+      .subscribe()
+    : null
   return () => {
     window.clearTimeout(timer)
     void supabase.removeChannel(channel)
     if (recipes) void supabase.removeChannel(recipes)
+    if (signals) void supabase.removeChannel(signals)
   }
 }
 
