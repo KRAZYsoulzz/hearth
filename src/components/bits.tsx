@@ -7,15 +7,26 @@ import { Face, PersonMark } from './Face.tsx'
 export function Sheet({ open, title, hideTitle = false, onClose, children }: { open: boolean; title: string; hideTitle?: boolean; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     if (!open) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+    window.history.pushState({ sheetOpen: true }, '')
+    const onPop = () => {
+      onClose()
     }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        window.history.back()
+      }
+    }
+    window.addEventListener('popstate', onPop)
     window.addEventListener('keydown', onKey)
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
+      window.removeEventListener('popstate', onPop)
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = previous
+      if (window.history.state?.sheetOpen) {
+        window.history.back()
+      }
     }
   }, [open, onClose])
   if (!open) return null
