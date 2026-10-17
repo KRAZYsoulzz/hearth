@@ -23,11 +23,11 @@ export function CottageScene(props: SceneProps) {
     <SceneBoundary>
       <Canvas
         dpr={[1, 1.25]}
-        camera={{ position: [0.15, 1.85, 4.85], fov: 33 }}
+        camera={{ position: [0.08, 1.42, 4.05], fov: 32 }}
         frameloop={reducedMotion() ? 'demand' : 'always'}
         gl={{ antialias: true, alpha: true, stencil: false, failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true }}
         onCreated={({ camera, gl }) => {
-          camera.lookAt(0, 0.62, 0)
+          camera.lookAt(0, 0.74, 0)
           gl.setClearColor(0x000000, 0)
         }}
       >
@@ -236,55 +236,86 @@ function Flags({ count }: { count: number }) {
 
 function Character({ person, index, count, cheer, busy, reduced }: { person: Person; index: number; count: number; cheer: number; busy: boolean; reduced: boolean }) {
   const group = useRef<Group>(null)
+  const eyes = useRef<Group>(null)
   const prev = useRef(cheer)
   const hopUntil = useRef(0)
-  const gap = count <= 3 ? 0.86 : 0.68
+  const kid = person.avatar === 'lilah'
+  const gap = count <= 3 ? 0.98 : 0.74
   const x = -((count - 1) * gap) / 2 + index * gap
-  const scale = person.avatar === 'lilah' ? 0.78 : 1
+  const headR = kid ? 0.4 : 0.33
   useFrame(({ clock }) => {
-    if (!group.current || reduced) return
+    if (!group.current) return
+    if (reduced) {
+      if (eyes.current) eyes.current.scale.y = 1
+      return
+    }
     if (cheer !== prev.current) {
       prev.current = cheer
       hopUntil.current = clock.elapsedTime + 0.85
     }
-    const speed = busy ? 2.6 : 1.5
-    const idle = Math.sin(clock.elapsedTime * speed + index) * 0.03
+    const speed = busy ? 2.6 : 1.4
+    const idle = Math.sin(clock.elapsedTime * speed + index) * 0.045
     const hopping = clock.elapsedTime < hopUntil.current
     const hop = hopping ? Math.abs(Math.sin((hopUntil.current - clock.elapsedTime) * 10)) * 0.18 : 0
     group.current.position.y = idle + hop
+    if (eyes.current) {
+      const cycle = (clock.elapsedTime + index * 0.73) % 4.2
+      const closing = cycle > 3.82
+      eyes.current.scale.y = closing && cycle < 3.98 ? 0.12 : closing ? 0.5 : 1
+    }
   })
+  const eyeR = kid ? 0.09 : 0.072
+  const eyeX = kid ? 0.13 : 0.105
+  const eyeY = kid ? 0.035 : 0.02
+  const eyeZ = faceZ(headR, eyeX, eyeY) + eyeR * 0.35
+  const smileY = -headR * 0.34
+  const cheekX = headR * 0.5
+  const cheekY = -headR * 0.12
   return (
     <group ref={group} position={[x, 0, 0.22]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <circleGeometry args={[0.26 * scale, 16]} />
-        <meshBasicMaterial color="#e7c4a4" transparent opacity={0.55} />
+        <circleGeometry args={[kid ? 0.2 : 0.24, 14]} />
+        <meshBasicMaterial color="#e7c4a4" transparent opacity={0.45} />
       </mesh>
-      <group scale={scale}>
-        <mesh position={[0, 0.42, 0]} scale={[0.48, 0.42, 0.4]}>
-          <sphereGeometry args={[0.5, 16, 14]} />
-          <meshStandardMaterial color={person.color} roughness={0.62} />
+      <group scale={kid ? 0.9 : 1}>
+        <mesh position={[0, kid ? 0.3 : 0.34, 0]} scale={kid ? [0.32, 0.26, 0.28] : [0.4, 0.34, 0.34]}>
+          <sphereGeometry args={[0.5, 12, 10]} />
+          <meshStandardMaterial color={person.color} roughness={0.58} />
         </mesh>
-        <group position={[0, 0.86, 0]}>
+        <mesh position={[-0.2, 0.32, 0.02]}>
+          <sphereGeometry args={[0.055, 8, 8]} />
+          <meshStandardMaterial color="#ffe7d4" roughness={0.55} />
+        </mesh>
+        <mesh position={[0.2, 0.32, 0.02]}>
+          <sphereGeometry args={[0.055, 8, 8]} />
+          <meshStandardMaterial color="#ffe7d4" roughness={0.55} />
+        </mesh>
+        <group position={[0, kid ? 0.86 : 0.8, 0]}>
           <mesh>
-            <sphereGeometry args={[0.28, 16, 14]} />
-            <meshStandardMaterial color="#ffe7d4" roughness={0.55} />
+            <sphereGeometry args={[headR, 14, 12]} />
+            <meshStandardMaterial color="#ffe7d4" roughness={0.48} />
           </mesh>
-          <Hair avatar={person.avatar} color={shade(person.color, -50)} />
-          <mesh position={[-0.09, 0.03, 0.24]}>
-            <sphereGeometry args={[0.045, 10, 10]} />
-            <meshStandardMaterial color="#3a2a24" />
+          <Hair avatar={person.avatar} color={hairColor(person.avatar)} accent={person.color} headR={headR} />
+          <group ref={eyes} position={[0, eyeY, eyeZ]}>
+            <Eye x={-eyeX} r={eyeR} />
+            <Eye x={eyeX} r={eyeR} />
+          </group>
+          {person.avatar === 'gage' && <Glasses span={eyeX} r={eyeR + 0.018} y={eyeY} z={eyeZ + eyeR * 0.55} />}
+          <mesh position={[0, -headR * 0.06, faceZ(headR, 0, -headR * 0.06) + 0.012]}>
+            <sphereGeometry args={[0.018, 6, 6]} />
+            <meshStandardMaterial color="#f0c2ae" />
           </mesh>
-          <mesh position={[0.09, 0.03, 0.24]}>
-            <sphereGeometry args={[0.045, 10, 10]} />
-            <meshStandardMaterial color="#3a2a24" />
+          <mesh position={[0, smileY, faceZ(headR, 0, smileY) + 0.02]} rotation={[0, 0, Math.PI]} scale={[1, 0.55, 1]}>
+            <torusGeometry args={[kid ? 0.09 : 0.072, 0.015, 6, 14, Math.PI]} />
+            <meshBasicMaterial color="#e08980" />
           </mesh>
-          <mesh position={[-0.16, -0.04, 0.2]}>
-            <sphereGeometry args={[0.04, 8, 8]} />
-            <meshStandardMaterial color="#f3a7b5" transparent opacity={0.85} />
+          <mesh position={[-cheekX, cheekY, faceZ(headR, cheekX, cheekY) + 0.01]}>
+            <sphereGeometry args={[kid ? 0.058 : 0.046, 8, 8]} />
+            <meshBasicMaterial color="#f6a8b5" transparent opacity={0.9} />
           </mesh>
-          <mesh position={[0.16, -0.04, 0.2]}>
-            <sphereGeometry args={[0.04, 8, 8]} />
-            <meshStandardMaterial color="#f3a7b5" transparent opacity={0.85} />
+          <mesh position={[cheekX, cheekY, faceZ(headR, cheekX, cheekY) + 0.01]}>
+            <sphereGeometry args={[kid ? 0.058 : 0.046, 8, 8]} />
+            <meshBasicMaterial color="#f6a8b5" transparent opacity={0.9} />
           </mesh>
         </group>
       </group>
@@ -292,73 +323,122 @@ function Character({ person, index, count, cheer, busy, reduced }: { person: Per
   )
 }
 
-function Hair({ avatar, color }: { avatar: AvatarId; color: string }) {
+function Eye({ x, r }: { x: number; r: number }) {
+  return (
+    <group position={[x, 0, 0]}>
+      <mesh>
+        <sphereGeometry args={[r, 10, 8]} />
+        <meshBasicMaterial color="#fffaf6" />
+      </mesh>
+      <mesh position={[r * 0.12, -r * 0.02, r * 0.62]}>
+        <sphereGeometry args={[r * 0.48, 8, 8]} />
+        <meshBasicMaterial color="#3a2a24" />
+      </mesh>
+      <mesh position={[r * 0.36, r * 0.28, r * 0.78]}>
+        <sphereGeometry args={[r * 0.2, 6, 6]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+    </group>
+  )
+}
+
+function faceZ(headR: number, x: number, y: number): number {
+  return Math.sqrt(Math.max(headR * headR - x * x - y * y, 0.0004))
+}
+
+function Glasses({ span, r, y, z }: { span: number; r: number; y: number; z: number }) {
+  return (
+    <group position={[0, y, z]}>
+      <mesh position={[-span, 0, 0]} rotation={[0.2, 0, 0]}>
+        <torusGeometry args={[r, 0.01, 6, 12]} />
+        <meshStandardMaterial color="#4a342c" />
+      </mesh>
+      <mesh position={[span, 0, 0]} rotation={[0.2, 0, 0]}>
+        <torusGeometry args={[r, 0.01, 6, 12]} />
+        <meshStandardMaterial color="#4a342c" />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[span * 0.45, 0.012, 0.012]} />
+        <meshStandardMaterial color="#4a342c" />
+      </mesh>
+    </group>
+  )
+}
+
+function Hair({ avatar, color, accent, headR }: { avatar: AvatarId; color: string; accent: string; headR: number }) {
   return (
     <group>
-      <mesh position={[0, 0.08, -0.02]} scale={[1.05, 0.62, 1]}>
-        <sphereGeometry args={[0.29, 14, 12]} />
-        <meshStandardMaterial color={color} />
+      <mesh position={[0, headR * 0.62, -headR * 0.28]} scale={[1.05, 0.42, 0.82]}>
+        <sphereGeometry args={[headR * 0.92, 12, 10]} />
+        <meshStandardMaterial color={color} roughness={0.72} />
       </mesh>
-      {avatar === 'gage' && (
-        <>
-          <mesh position={[-0.09, 0.02, 0.25]} rotation={[0.15, 0, 0]}>
-            <torusGeometry args={[0.07, 0.012, 6, 12]} />
-            <meshStandardMaterial color="#3a2a24" />
-          </mesh>
-          <mesh position={[0.09, 0.02, 0.25]} rotation={[0.15, 0, 0]}>
-            <torusGeometry args={[0.07, 0.012, 6, 12]} />
-            <meshStandardMaterial color="#3a2a24" />
-          </mesh>
-        </>
-      )}
+      <mesh position={[0, headR * 0.48, headR * 0.42]} scale={[0.85, 0.28, 0.4]}>
+        <sphereGeometry args={[headR * 0.62, 8, 8]} />
+        <meshStandardMaterial color={color} roughness={0.72} />
+      </mesh>
       {avatar === 'alexa' && (
-        <mesh position={[0, 0.32, -0.02]}>
-          <sphereGeometry args={[0.12, 12, 12]} />
-          <meshStandardMaterial color={color} />
+        <mesh position={[0, headR * 1.05, -headR * 0.05]}>
+          <sphereGeometry args={[headR * 0.38, 10, 10]} />
+          <meshStandardMaterial color={color} roughness={0.7} />
         </mesh>
       )}
       {avatar === 'lilah' && (
         <>
-          <mesh position={[-0.24, -0.02, 0.02]}>
-            <sphereGeometry args={[0.1, 10, 10]} />
+          <mesh position={[-headR * 0.95, -headR * 0.05, 0.02]}>
+            <sphereGeometry args={[headR * 0.36, 8, 8]} />
             <meshStandardMaterial color={color} />
           </mesh>
-          <mesh position={[0.24, -0.02, 0.02]}>
-            <sphereGeometry args={[0.1, 10, 10]} />
+          <mesh position={[headR * 0.95, -headR * 0.05, 0.02]}>
+            <sphereGeometry args={[headR * 0.36, 8, 8]} />
             <meshStandardMaterial color={color} />
           </mesh>
-          <mesh position={[0.18, 0.18, 0.08]}>
-            <sphereGeometry args={[0.06, 8, 8]} />
-            <meshStandardMaterial color="#f4a3c2" />
+          <mesh position={[headR * 0.72, headR * 0.55, headR * 0.15]} scale={[1.5, 0.7, 0.45]}>
+            <sphereGeometry args={[headR * 0.16, 8, 8]} />
+            <meshStandardMaterial color={accent} />
+          </mesh>
+          <mesh position={[headR * 1.05, headR * 0.55, headR * 0.15]} scale={[1.5, 0.7, 0.45]}>
+            <sphereGeometry args={[headR * 0.16, 8, 8]} />
+            <meshStandardMaterial color={accent} />
           </mesh>
         </>
       )}
       {avatar === 'bear' && (
         <>
-          <mesh position={[-0.18, 0.2, 0]}><sphereGeometry args={[0.08, 8, 8]} /><meshStandardMaterial color={color} /></mesh>
-          <mesh position={[0.18, 0.2, 0]}><sphereGeometry args={[0.08, 8, 8]} /><meshStandardMaterial color={color} /></mesh>
+          <mesh position={[-headR * 0.62, headR * 0.78, 0]}><sphereGeometry args={[headR * 0.28, 8, 8]} /><meshStandardMaterial color={accent} /></mesh>
+          <mesh position={[headR * 0.62, headR * 0.78, 0]}><sphereGeometry args={[headR * 0.28, 8, 8]} /><meshStandardMaterial color={accent} /></mesh>
+          <mesh position={[-headR * 0.62, headR * 0.78, headR * 0.1]}><sphereGeometry args={[headR * 0.14, 8, 8]} /><meshStandardMaterial color="#f4b8c4" /></mesh>
+          <mesh position={[headR * 0.62, headR * 0.78, headR * 0.1]}><sphereGeometry args={[headR * 0.14, 8, 8]} /><meshStandardMaterial color="#f4b8c4" /></mesh>
         </>
       )}
       {avatar === 'cat' && (
         <>
-          <mesh position={[-0.14, 0.24, 0]} rotation={[0, 0, 0.4]}><coneGeometry args={[0.07, 0.12, 8]} /><meshStandardMaterial color={color} /></mesh>
-          <mesh position={[0.14, 0.24, 0]} rotation={[0, 0, -0.4]}><coneGeometry args={[0.07, 0.12, 8]} /><meshStandardMaterial color={color} /></mesh>
+          <mesh position={[-headR * 0.48, headR * 0.85, 0]} rotation={[0, 0, 0.4]}><coneGeometry args={[headR * 0.22, headR * 0.36, 8]} /><meshStandardMaterial color={accent} /></mesh>
+          <mesh position={[headR * 0.48, headR * 0.85, 0]} rotation={[0, 0, -0.4]}><coneGeometry args={[headR * 0.22, headR * 0.36, 8]} /><meshStandardMaterial color={accent} /></mesh>
         </>
       )}
       {avatar === 'star' && (
-        <mesh position={[0, 0.34, 0]}><octahedronGeometry args={[0.1, 0]} /><meshStandardMaterial color="#ffd56a" /></mesh>
+        <mesh position={[0, headR * 1.15, 0]}><octahedronGeometry args={[headR * 0.28, 0]} /><meshStandardMaterial color="#ffd56a" /></mesh>
       )}
       {avatar === 'flower' && (
-        <mesh position={[0, 0.32, 0]}><sphereGeometry args={[0.08, 8, 8]} /><meshStandardMaterial color="#f4a3c2" /></mesh>
+        <mesh position={[0, headR * 1.12, 0]}><sphereGeometry args={[headR * 0.22, 8, 8]} /><meshStandardMaterial color="#f4a3c2" /></mesh>
       )}
       {avatar === 'sun' && (
-        <mesh position={[0, 0.05, -0.02]}><torusGeometry args={[0.36, 0.03, 6, 16]} /><meshStandardMaterial color="#ffd56a" /></mesh>
+        <mesh position={[0, headR * 0.15, -headR * 0.05]}><torusGeometry args={[headR * 1.25, headR * 0.08, 6, 14]} /><meshStandardMaterial color="#ffd56a" /></mesh>
       )}
       {avatar === 'sprout' && (
-        <mesh position={[0, 0.34, 0]}><sphereGeometry args={[0.08, 8, 8]} /><meshStandardMaterial color="#7dae6e" /></mesh>
+        <mesh position={[0, headR * 1.15, 0]}><sphereGeometry args={[headR * 0.22, 8, 8]} /><meshStandardMaterial color="#7dae6e" /></mesh>
       )}
     </group>
   )
+}
+
+function hairColor(avatar: AvatarId): string {
+  if (avatar === 'gage') return '#4a342c'
+  if (avatar === 'alexa') return '#6b3828'
+  if (avatar === 'lilah') return '#e0a56a'
+  if (avatar === 'sprout') return '#3f6e52'
+  if (avatar === 'sun' || avatar === 'star') return '#c9845a'
+  return '#8a5a3c'
 }
 
 function Charm({ name, status, index, count, reduced, onCycle }: { name: string; status: Status; index: number; count: number; reduced: boolean; onCycle: () => void }) {
@@ -486,13 +566,6 @@ function charmKind(name: string): string {
   if (value.includes('litter') || value.includes('cat')) return 'litter'
   if (value.includes('laundry')) return 'laundry'
   return 'star'
-}
-
-function shade(hex: string, amount: number): string {
-  const raw = hex.replace('#', '')
-  const num = Number.parseInt(raw, 16)
-  const channel = (shift: number) => Math.max(0, Math.min(255, ((num >> shift) & 255) + amount))
-  return `#${[channel(16), channel(8), channel(0)].map((part) => part.toString(16).padStart(2, '0')).join('')}`
 }
 
 function reducedMotion(): boolean {

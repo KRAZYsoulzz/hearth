@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AVATAR_LABELS, AVATARS, COLORS, type AvatarId } from '../types.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
+import { Face } from './Face.tsx'
 
 export function FamilyView({ onOpenCarry }: { onOpenCarry: () => void }) {
   const api = useHousehold()
@@ -26,7 +27,7 @@ export function FamilyView({ onOpenCarry }: { onOpenCarry: () => void }) {
         <label>Name
           <input value={name} onChange={(event) => setName(event.target.value)} />
         </label>
-        <AvatarPicker avatar={avatar} onChange={setAvatar} />
+        <AvatarPicker avatar={avatar} color={color} onChange={setAvatar} />
         <ColorPicker color={color} onChange={setColor} />
         <button className="btn" type="submit">Add</button>
       </form>
@@ -56,7 +57,7 @@ function PersonEditor({ id }: { id: string }) {
       <label>Name
         <input value={name} onChange={(event) => setName(event.target.value)} onBlur={() => { if (name.trim() && name.trim() !== person.name) api.updatePerson(id, { name }) }} />
       </label>
-      <AvatarPicker avatar={person.avatar} onChange={(avatar) => api.updatePerson(id, { avatar })} />
+      <AvatarPicker avatar={person.avatar} color={person.color} onChange={(avatar) => api.updatePerson(id, { avatar })} />
       <ColorPicker color={person.color} onChange={(color) => api.updatePerson(id, { color })} />
       {confirm ? (
         <div className="row-actions">
@@ -68,11 +69,14 @@ function PersonEditor({ id }: { id: string }) {
   )
 }
 
-function AvatarPicker({ avatar, onChange }: { avatar: AvatarId; onChange: (avatar: AvatarId) => void }) {
+function AvatarPicker({ avatar, color, onChange }: { avatar: AvatarId; color: string; onChange: (avatar: AvatarId) => void }) {
   return (
     <div className="chips" role="group" aria-label="Avatar">
       {AVATARS.map((item) => (
-        <button key={item} type="button" className="chip" aria-pressed={avatar === item} onClick={() => onChange(item)}>{AVATAR_LABELS[item]}</button>
+        <button key={item} type="button" className="chip" aria-pressed={avatar === item} onClick={() => onChange(item)}>
+          <Face avatar={item} color={color} size={32} />
+          {AVATAR_LABELS[item]}
+        </button>
       ))}
     </div>
   )
