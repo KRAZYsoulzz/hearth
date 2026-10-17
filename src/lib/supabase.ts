@@ -26,40 +26,55 @@ export type Boot =
   | { mode: 'supabase'; needsGate: true }
   | { mode: 'supabase'; needsGate: false; data: Data }
 
-let inflight: Promise<Boot> | null = null
+export const NOTICES = {
+  local: 'This phone is keeping the week.',
+  schema: 'Family sync is not set up yet, so this phone is keeping the week.',
+  offline: 'The cottage could not reach Supabase, so this phone is keeping the week.',
+  anonymousOff: 'Anonymous sign-in is turned off, so this phone is keeping the week.',
+  catchingUp: 'Family sync is catching up, so this phone is keeping the week.',
+} as const
 
-export function loadBoot(force = false): Promise<Boot> {
-  if (!inflight || force) inflight = runBoot()
-  return inflight
+export function shouldRetryNotice(notice: string): boolean {
+  return notice === NOTICES.schema || notice === NOTICES.offline || notice === NOTICES.anonymousOff || notice === NOTICES.catchingUp
+}
+
+let ticket = 0
+let inflight: { ticket: number; promise: Promise<Boot> } | null = null
+
+export function beginBoot(force = false): { ticket: number; promise: Promise<Boot> } {
+  if (inflight && !force) return inflight
+  const current = ++ticket
+  const promise = runBoot()
+  const run = { ticket: current, promise }
+  inflight = run
+  void promise.finally(() => {
+    if (inflight?.ticket === current) inflight = null
+  })
+  return run
+}
+
+export function isCurrentBoot(id: number): boolean {
+  return id === ticket
 }
 
 async function runBoot(): Promise<Boot> {
   if (forceLocal) {
-    return { mode: 'local', notice: 'This phone is keeping the week.', data: loadLocal() }
+    return { mode: 'local', notice: NOTICES.local, data: loadLocal() }
   }
   try {
     const probe = await withTimeout(Promise.resolve(supabase.from('households').select('id').limit(1)), 8000)
     if (probe.error) {
       if (isSchemaMissing(probe.error)) {
-        return { mode: 'local', notice: 'Family sync is not set up yet, so this phone is keeping the week.', data: loadLocal() }
+        return { mode: 'local', notice: NOTICES.schema, data: loadLocal() }
       }
       if (!isPermission(probe.error)) {
-        return { mode: 'local', notice: 'The cottage could not reach Supabase, so this phone is keeping the week.', data: loadLocal() }
+        return { mode: 'local', notice: NOTICES.offline, data: loadLocal() }
       }
     }
-    const session = await supabase.auth.getSession()
-    if (!session.data.session) {
-      const auth = await withTimeout(supabase.auth.signInAnonymously(), 8000)
-      if (auth.error) {
-        const anonymous = /anonymous/i.test(auth.error.message)
-        return {
-          mode: 'local',
-          notice: anonymous
-            ? 'Anonymous sign-in is turned off, so this phone is keeping the week.'
-            : 'The cottage could not reach Supabase, so this phone is keeping the week.',
-          data: loadLocal(),
-        }
-      }
+    const signedIn = await ensureSession()
+    if (signedIn !== 'ok') {
+      const notice = signedIn === 'anonymous-off' ? NOTICES.anonymousOff : signedIn === 'catching-up' ? NOTICES.catchingUp : NOTICES.offline
+      return { mode: 'local', notice, data: loadLocal() }
     }
     const members = await supabase
       .from('household_members')
@@ -68,16 +83,63 @@ async function runBoot(): Promise<Boot> {
       .limit(1)
     if (members.error) {
       if (isSchemaMissing(members.error)) {
-        return { mode: 'local', notice: 'Family sync is not set up yet, so this phone is keeping the week.', data: loadLocal() }
+        return { mode: 'local', notice: NOTICES.schema, data: loadLocal() }
       }
-      return { mode: 'local', notice: 'The cottage could not reach Supabase, so this phone is keeping the week.', data: loadLocal() }
+      return { mode: 'local', notice: NOTICES.offline, data: loadLocal() }
     }
     const householdId = members.data?.[0]?.household_id as string | undefined
     if (!householdId) return { mode: 'supabase', needsGate: true }
     const data = await fetchAll(householdId)
     return { mode: 'supabase', needsGate: false, data }
   } catch {
-    return { mode: 'local', notice: 'The cottage could not reach Supabase, so this phone is keeping the week.', data: loadLocal() }
+    return { mode: 'local', notice: NOTICES.offline, data: loadLocal() }
+  }
+}
+
+type AuthFailure = { message?: string; code?: string }
+
+async function ensureSession(): Promise<'ok' | 'anonymous-off' | 'catching-up' | 'unreachable'> {
+  const session = await supabase.auth.getSession()
+  if (session.data.session) return 'ok'
+  const enabled = await readAnonymousEnabled()
+  if (enabled === false) return 'anonymous-off'
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const auth = await withTimeout(supabase.auth.signInAnonymously(), 8000)
+    if (!auth.error) return 'ok'
+    if (!isAnonymousProviderDisabled(auth.error)) return 'unreachable'
+    const again = await readAnonymousEnabled()
+    if (again === true) {
+      if (attempt === 0) continue
+      return 'catching-up'
+    }
+    if (again === false) return 'anonymous-off'
+    return 'anonymous-off'
+  }
+  return 'unreachable'
+}
+
+function isAnonymousProviderDisabled(error: AuthFailure): boolean {
+  if (error.code === 'anonymous_provider_disabled') return true
+  const message = (error.message ?? '').toLowerCase()
+  return message.includes('anonymous sign-ins are disabled') || message.includes('anonymous_provider_disabled')
+}
+
+async function readAnonymousEnabled(): Promise<boolean | null> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8000)
+  try {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+    if (!response.ok) return null
+    const body = await response.json() as { external?: { anonymous_users?: boolean } }
+    return typeof body.external?.anonymous_users === 'boolean' ? body.external.anonymous_users : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -168,7 +230,10 @@ export function friendly(error: unknown): string {
       ? String((error as { message: unknown }).message)
       : 'Something went sideways.'
   if (message.includes('23505') || /duplicate/i.test(message)) return 'That is already on this day.'
-  if (/anonymous/i.test(message)) return 'Turn on anonymous sign-in in Supabase, then try again.'
+  const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : ''
+  if (code === 'anonymous_provider_disabled' || /anonymous sign-ins are disabled/i.test(message)) {
+    return 'Turn on anonymous sign-in in Supabase, then try again.'
+  }
   return message
 }
 
