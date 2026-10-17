@@ -28,6 +28,7 @@ import type {
   Person,
   PushDevice,
   Recipe,
+  RecipeKind,
   Reminder,
   Repeat,
   Status,
@@ -371,6 +372,8 @@ export type RecipeInput = {
   footer: string
   sourceUrl: string
   photoPath: string
+  kind?: RecipeKind
+  favorite?: boolean
 }
 
 export function saveRecipe(data: Data, input: RecipeInput): Result {
@@ -393,7 +396,8 @@ export function saveRecipe(data: Data, input: RecipeInput): Result {
   const timingLabel = clip(input.timingLabel, 40)
   const footer = clip(input.footer, 120)
   const existing = input.id ? data.recipes.find((recipe) => recipe.id === input.id) : undefined
-  if (input.id && !existing) return fail(data, 'That recipe is gone.')
+  const kind: RecipeKind = input.kind ?? existing?.kind ?? 'dinner'
+  const favorite = input.favorite ?? existing?.favorite ?? false
   const recipe: Recipe = {
     id: input.id ?? uid(),
     title,
@@ -410,6 +414,8 @@ export function saveRecipe(data: Data, input: RecipeInput): Result {
     footer,
     sourceUrl: source,
     photoPath,
+    kind,
+    favorite,
   }
   const recipes = existing
     ? data.recipes.map((item) => (item.id === recipe.id ? recipe : item))
@@ -476,7 +482,25 @@ function recipePatch(recipe: Recipe): Record<string, unknown> {
     protein_note: recipe.proteinNote,
     timing_label: recipe.timingLabel,
     footer: recipe.footer,
+    kind: recipe.kind,
+    favorite: recipe.favorite,
   }
+}
+
+export function planRecipe(data: Data, recipeId: string, date: string): Result {
+  const recipe = data.recipes.find((item) => item.id === recipeId)
+  if (!recipe) return fail(data, 'That recipe is gone.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail(data, 'Pick a night.')
+  if (data.meals.some((meal) => meal.date === date && meal.recipeId === recipeId)) return fail(data, 'That recipe is already planned that night.')
+  return saveMeal(data, {
+    date,
+    title: recipe.title.slice(0, 80),
+    notes: '',
+    recipeUrl: recipe.sourceUrl,
+    cookId: null,
+    dinnerTime: null,
+    recipeId: recipe.id,
+  })
 }
 
 function clip(value: string, max: number): string {

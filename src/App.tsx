@@ -7,6 +7,7 @@ import { Gate, HouseholdWait, Loading } from './components/Gate.tsx'
 import { InstallButton } from './components/InstallButton.tsx'
 import { InboxView } from './components/InboxView.tsx'
 import { MealsView } from './components/MealsView.tsx'
+import { RecipesView } from './components/RecipesView.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
 import { WeekView } from './components/WeekView.tsx'
@@ -21,6 +22,7 @@ const TITLES: Record<Tab, string> = {
   today: 'Today',
   chores: 'Chores',
   meals: 'Meals',
+  recipes: 'Recipes',
   week: 'Week',
   inbox: 'Inbox',
   family: 'Us',
@@ -115,7 +117,7 @@ function Shell() {
 
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   const badge = data.messages.filter((message) => message.status === 'new').length + scene.reminderCount
-  const compact = tab === 'meals' || tab === 'week' || tab === 'inbox' || tab === 'family'
+  const compact = tab === 'meals' || tab === 'recipes' || tab === 'week' || tab === 'inbox' || tab === 'family'
   const weekProps = { weekStart, selected, today, onSelect: setSelected, onShift: shiftWeek, onToday: jumpToday }
 
   return (
@@ -183,6 +185,7 @@ function Shell() {
                 {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
                 {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
                 {tab === 'meals' && <MealsView {...weekProps} />}
+                {tab === 'recipes' && <RecipesView />}
                 {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
                 {tab === 'inbox' && <InboxView active />}
                 {tab === 'family' && <FamilyView onOpenCarry={openCarry} />}

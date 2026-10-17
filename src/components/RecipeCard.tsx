@@ -3,7 +3,7 @@ import { recipePhotoUrl } from '../lib/supabase.ts'
 import { PIP_FOOTER, cookChip, parseCardSteps, prepChip, proteinChip, richParts, servingsChip, type RichPart } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Meal, Recipe } from '../types.ts'
+import type { Meal, Recipe, RecipeKind } from '../types.ts'
 import { Sheet } from './bits.tsx'
 
 export function RecipeImage({ path, alt }: { path: string; alt: string }) {
@@ -101,10 +101,11 @@ function RichBit({ part }: { part: RichPart }) {
   return <span>{part.text}</span>
 }
 
-export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Recipe | null; onClose: () => void }) {
+export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; recipe: Recipe | null; onClose: () => void }) {
   const api = useHousehold()
   const [recipeId] = useState(recipe?.id ?? crypto.randomUUID())
-  const [title, setTitle] = useState(recipe?.title ?? meal.title)
+  const [title, setTitle] = useState(recipe?.title ?? meal?.title ?? '')
+  const [kind, setKind] = useState<RecipeKind>(recipe?.kind ?? 'dinner')
   const [subtitle, setSubtitle] = useState(recipe?.subtitle ?? '')
   const [emoji, setEmoji] = useState(recipe?.emoji ?? '')
   const [ingredients, setIngredients] = useState(recipe?.ingredients.join('\n') ?? '')
@@ -143,6 +144,8 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
     footer,
     sourceUrl,
     photoPath: preview || photoPath,
+    kind,
+    favorite: recipe?.favorite ?? false,
   })
 
   return (
@@ -158,7 +161,7 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
             if (file) nextPhoto = await api.uploadRecipePhoto(recipeId, file)
             const error = api.saveRecipe({
               id: recipeId,
-              mealId: meal.id,
+              mealId: meal?.id,
               title,
               subtitle,
               emoji,
@@ -173,6 +176,8 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
               footer,
               sourceUrl,
               photoPath: nextPhoto,
+              kind,
+              favorite: recipe?.favorite ?? false,
             })
             if (error) {
               setBusy(false)
@@ -185,6 +190,10 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal: Meal; recipe: Rec
         })()
       }}>
         <PipCard recipe={draft} />
+        <div className="chips" role="group" aria-label="Kind of recipe">
+          <button type="button" className="chip" aria-pressed={kind === 'dinner'} onClick={() => setKind('dinner')}>Dinner</button>
+          <button type="button" className="chip" aria-pressed={kind === 'treat'} onClick={() => setKind('treat')}>Treat</button>
+        </div>
         <label>Emoji
           <input value={emoji} onChange={(event) => setEmoji(event.target.value)} maxLength={16} placeholder="🍗" />
         </label>
@@ -273,6 +282,8 @@ function draftRecipe(input: {
   footer: string
   sourceUrl: string
   photoPath: string
+  kind: RecipeKind
+  favorite: boolean
 }): Recipe {
   return {
     id: input.id,
@@ -290,6 +301,8 @@ function draftRecipe(input: {
     footer: input.footer,
     sourceUrl: input.sourceUrl,
     photoPath: input.photoPath,
+    kind: input.kind,
+    favorite: input.favorite,
   }
 }
 

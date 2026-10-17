@@ -53,6 +53,18 @@ export function servingsChip(servings: number | null, label: string): string | n
   return `${servings} servings`
 }
 
+export function looksLikeTreat(input: { title: string; subtitle: string; timingLabel: string; proteinNote: string }): boolean {
+  const text = `${input.title} ${input.subtitle}`
+  if (/\b(pops?|treats?|desserts?|snacks?|bonus|cookies?|brownies?|ice cream|popsicles?)\b/i.test(text)) return true
+  return /freeze/i.test(input.timingLabel) && !input.proteinNote.trim()
+}
+
+export function proteinLabel(note: string): string | null {
+  const text = note.trim().replace(/^💪\s*/, '').split('(')[0]?.trim() ?? ''
+  if (!text) return null
+  return text.length > 32 ? `${text.slice(0, 32).trim()}…` : text
+}
+
 export function proteinChip(note: string): string | null {
   const text = note.trim().replace(/^💪\s*/, '')
   return text || null
