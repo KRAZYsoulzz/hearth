@@ -168,6 +168,7 @@ async function readAnonymousEnabled(): Promise<boolean | null> {
 const MIGRATION = 'Apply supabase/migrations/002_events_meals_recipes.sql in the SQL editor, then use Check again.'
 const MIGRATION_SIGNALS = 'Apply supabase/migrations/003_push_and_calendar.sql in the SQL editor, then use Check again.'
 const MIGRATION_CARD = 'Apply supabase/migrations/004_recipe_card_style.sql in the SQL editor, then use Check again.'
+const MIGRATION_BOOK = 'Apply supabase/migrations/005_recipe_book.sql in the SQL editor, then use Check again.'
 const PERSON_BASE = 'id, name, color, avatar, sort_order'
 const PERSON_EXTRA = `${PERSON_BASE}, notify_reminders, notify_notes, notify_inbox, notify_chores`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
@@ -176,6 +177,7 @@ const MEAL_BASE = 'id, meal_date, title, notes, recipe_url, cook_id'
 const MEAL_EXTRA = `${MEAL_BASE}, dinner_time, recipe_id`
 const RECIPE_BASE = 'id, title, ingredients, steps, prep_minutes, cook_minutes, servings, source_url, photo_path'
 const RECIPE_EXTRA = `${RECIPE_BASE}, emoji, subtitle, servings_label, protein_note, timing_label, footer`
+const RECIPE_BOOK = `${RECIPE_EXTRA}, kind, favorite`
 
 type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean; signals: boolean }
 let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true, signals: false }
@@ -277,14 +279,13 @@ async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras
 }
 
 async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
-  const extra = await supabase.from('recipes').select(RECIPE_EXTRA).eq('household_id', householdId)
-  if (!extra.error) return { rows: extra.data ?? [], ok: true }
-  if (isMissingRelation(extra.error)) return { rows: [], ok: false }
-  if (!isMissingColumn(extra.error)) throw extra.error
-  const base = await supabase.from('recipes').select(RECIPE_BASE).eq('household_id', householdId)
-  if (!base.error) return { rows: base.data ?? [], ok: true }
-  if (isMissingRelation(base.error) || isMissingColumn(base.error)) return { rows: [], ok: false }
-  throw base.error
+  for (const columns of [RECIPE_BOOK, RECIPE_EXTRA, RECIPE_BASE]) {
+    const result = await supabase.from('recipes').select(columns).eq('household_id', householdId)
+    if (!result.error) return { rows: result.data ?? [], ok: true }
+    if (isMissingRelation(result.error)) return { rows: [], ok: false }
+    if (!isMissingColumn(result.error)) throw result.error
+  }
+  return { rows: [], ok: false }
 }
 
 export async function applyChange(change: Change, householdId: string) {
@@ -364,26 +365,63 @@ function needsMigration(error: QueryError, table: string): boolean {
   return isMissingColumn(error)
 }
 
-async function insertRow(table: TableName, row: Record<string, unknown>) {
-  const { error } = await supabase.from(table).insert(row)
-  if (!error) return
-  if (!needsMigration(error, table)) throw error
-  if (isMissingRelation(error)) throw new Error(table === 'recipes' ? MIGRATION : migrationMessage(table))
+const BOOK_KEYS = ['kind', 'favorite']
+
+function bookMatters(row: Record<string, unknown>): boolean {
+  return row.kind === 'treat' || row.favorite === true
+}
+
+function withoutBook(row: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...row }
+  for (const key of BOOK_KEYS) delete next[key]
+  return next
+}
+
+function missingColumn(error: QueryError): string | null {
+  const message = error.message ?? ''
+  const quoted = message.match(/'([a-z0-9_]+)' column/i)
+  if (quoted?.[1]) return quoted[1].toLowerCase()
+  const qualified = message.match(/column [\w."]+\.(\w+)/i)
+  return qualified?.[1]?.toLowerCase() ?? null
+}
+
+function relaxRow(table: string, row: Record<string, unknown>, error: QueryError): Record<string, unknown> {
+  if (table === 'recipes' && BOOK_KEYS.some((key) => key in row)) {
+    const column = missingColumn(error)
+    const bookColumn = column === 'kind' || column === 'favorite'
+    if (bookColumn || (column == null && !extrasMatter(table, row))) return withoutBook(row)
+  }
   if (extrasMatter(table, row)) throw new Error(migrationMessage(table))
-  const again = await supabase.from(table).insert(withoutExtras(table, row))
-  if (again.error) throw again.error
+  return table === 'recipes' ? withoutBook(withoutExtras(table, row)) : withoutExtras(table, row)
+}
+
+async function writeRow(table: TableName, row: Record<string, unknown>, id?: string) {
+  let payload = row
+  let droppedBook = false
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const result = id
+      ? await supabase.from(table).update(payload).eq('id', id)
+      : await supabase.from(table).insert(payload)
+    if (!result.error) {
+      if (droppedBook && bookMatters(row)) throw new Error(MIGRATION_BOOK)
+      return
+    }
+    if (!needsMigration(result.error, table)) throw result.error
+    if (isMissingRelation(result.error)) throw new Error(table === 'recipes' ? MIGRATION : migrationMessage(table))
+    const next = relaxRow(table, payload, result.error)
+    if (BOOK_KEYS.some((key) => key in payload && !(key in next))) droppedBook = true
+    if (Object.keys(next).length === Object.keys(payload).length) throw result.error
+    payload = next
+  }
+  throw new Error(migrationMessage(table))
+}
+
+async function insertRow(table: TableName, row: Record<string, unknown>) {
+  await writeRow(table, row)
 }
 
 async function updateRow(table: TableName, id: string, patch: Record<string, unknown>) {
-  const { error } = await supabase.from(table).update(patch).eq('id', id)
-  if (!error) return
-  if (!needsMigration(error, table)) throw error
-  if (isMissingRelation(error)) throw new Error(table === 'recipes' ? MIGRATION : migrationMessage(table))
-  if (extrasMatter(table, patch)) throw new Error(migrationMessage(table))
-  const stripped = withoutExtras(table, patch)
-  if (Object.keys(stripped).length === 0) return
-  const again = await supabase.from(table).update(stripped).eq('id', id)
-  if (again.error) throw again.error
+  await writeRow(table, patch, id)
 }
 
 export async function uploadRecipePhoto(householdId: string, recipeId: string, file: File): Promise<string> {

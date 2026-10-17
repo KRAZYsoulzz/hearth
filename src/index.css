@@ -236,7 +236,7 @@ textarea { min-height: 72px; resize: vertical; }
   left: 0; right: 0; bottom: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   background: #fffaf4;
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -248,12 +248,14 @@ textarea { min-height: 72px; resize: vertical; }
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   color: #a08b7e;
+  padding: 0 1px;
+  line-height: 1.1;
 }
 .tabs button[aria-current="page"] { color: var(--ink); }
-.tabs svg { width: 22px; height: 22px; }
+.tabs svg { width: 20px; height: 20px; }
 .tab-icon { position: relative; display: grid; place-items: center; }
 .tab-icon em {
   position: absolute;
@@ -407,6 +409,54 @@ textarea { min-height: 72px; resize: vertical; }
 .pip-peek span { display: flex; flex-direction: column; gap: 2px; }
 .pip-peek strong { font-family: Fredoka, Nunito, sans-serif; color: #c8553d; font-size: 1.05rem; }
 .pip-peek em { color: #e88a3c; font-style: normal; font-weight: 700; }
+.filters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.filters .chip { flex: none; }
+.recipe-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.recipe-tile {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  align-items: start;
+  background: var(--card);
+  border-radius: 22px;
+  padding: 8px 8px 8px 4px;
+  box-shadow: var(--shadow);
+}
+.recipe-open {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  min-width: 0;
+  padding: 4px 4px 4px 8px;
+  border: 0;
+  background: transparent;
+}
+.recipe-emoji { font-size: 2rem; line-height: 1; flex: none; }
+.recipe-open strong { font-family: Fredoka, Nunito, sans-serif; color: #c8553d; font-size: 1.15rem; display: block; }
+.recipe-open em { color: #e88a3c; font-style: normal; font-weight: 700; }
+.recipe-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.recipe-pills span {
+  background: #ffe1c2;
+  color: #4a2c1d;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.recipe-heart {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  border-radius: 14px;
+  font-size: 1.3rem;
+  color: #c9845a;
+}
+.recipe-heart.is-on { color: #c8553d; }
+@media (min-width: 720px) {
+  .recipe-grid { grid-template-columns: 1fr 1fr; }
+}
 @media (min-width: 720px) {
   .pip-card { border-width: 6px; border-radius: 40px; padding: 36px 44px 28px; }
   .pip-emoji { right: 28px; top: 18px; }
@@ -442,6 +492,7 @@ textarea { min-height: 72px; resize: vertical; }
     background: transparent;
   }
   .tabs button { flex-direction: row; justify-content: flex-start; gap: 10px; min-height: 48px; font-size: 15px; border-radius: 14px; padding: 0 12px; }
+  .tabs svg { width: 22px; height: 22px; }
   .tabs button[aria-current="page"] { background: #fff; }
   .split { display: grid; grid-template-columns: minmax(280px, 0.92fr) minmax(320px, 1.08fr); gap: 22px; align-items: start; }
   .stage-col { position: sticky; top: 0; }

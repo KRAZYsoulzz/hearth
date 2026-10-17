@@ -1,3 +1,4 @@
+import { looksLikeTreat } from '../recipeStyle.ts'
 import { createSeed } from '../seed.ts'
 import { DEFAULT_NOTIFY, isAvatar } from '../types.ts'
 import type { Data, Status } from '../types.ts'
@@ -95,6 +96,15 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       proteinNote: recipe.proteinNote ?? '',
       timingLabel: recipe.timingLabel ?? '',
       footer: recipe.footer ?? '',
+      kind: recipe.kind === 'treat' || recipe.kind === 'dinner'
+        ? recipe.kind
+        : looksLikeTreat({
+          title: recipe.title,
+          subtitle: recipe.subtitle ?? '',
+          timingLabel: recipe.timingLabel ?? '',
+          proteinNote: recipe.proteinNote ?? '',
+        }) ? 'treat' : 'dinner',
+      favorite: Boolean(recipe.favorite),
     })),
     pushDevices: stored.pushDevices ?? [],
     calendarFeeds: (stored.calendarFeeds ?? []).map((feed) => ({

@@ -28,6 +28,7 @@ import {
   saveNotifyPrefs,
   savePushDevice,
   saveMeal,
+  planRecipe,
   saveRecipe,
   saveReminder,
   skipEventDate,
@@ -88,6 +89,7 @@ type Api = State & {
   restoreEventDate: (id: string, date: string) => void
   removeEvent: (id: string) => void
   saveRecipe: (input: RecipeInput) => string | undefined
+  planRecipe: (recipeId: string, date: string) => string | undefined
   removeRecipe: (id: string) => void
   addIngredientsToGroceries: (recipeId: string) => void
   uploadRecipePhoto: (recipeId: string, file: File) => Promise<string>
@@ -304,6 +306,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     restoreEventDate: (id, date) => commit((data) => restoreEventDate(data, id, date)),
     removeEvent: (id) => commit((data) => removeEvent(data, id)),
     saveRecipe: (input) => commit((data) => saveRecipe(data, input)),
+    planRecipe: (recipeId, date) => commit((data) => planRecipe(data, recipeId, date)),
     removeRecipe: (id) => commit((data) => removeRecipe(data, id)),
     addIngredientsToGroceries: (recipeId) => commit((data) => addIngredientsToGroceries(data, recipeId)),
     uploadRecipePhoto: async (recipeId, file) => {

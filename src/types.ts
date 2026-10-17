@@ -20,7 +20,8 @@ export type AuthorKind = 'person' | 'assistant'
 export type MessageStatus = 'new' | 'seen' | 'handled'
 export type NoteType = 'debrief' | 'conflict' | 'info'
 export type Repeat = 'none' | 'daily' | 'weekly'
-export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'inbox' | 'family'
+export type Tab = 'today' | 'chores' | 'meals' | 'recipes' | 'week' | 'inbox' | 'family'
+export type RecipeKind = 'dinner' | 'treat'
 
 export type NotifyPrefs = {
   reminders: boolean
@@ -83,6 +84,8 @@ export type Recipe = {
   footer: string
   sourceUrl: string
   photoPath: string
+  kind: RecipeKind
+  favorite: boolean
 }
 
 export type GroceryItem = {
@@ -177,7 +180,7 @@ export function isAvatar(value: string): value is AvatarId {
 }
 
 export function isTab(value: string): value is Tab {
-  return value === 'today' || value === 'chores' || value === 'meals' || value === 'week' || value === 'inbox' || value === 'family'
+  return value === 'today' || value === 'chores' || value === 'meals' || value === 'recipes' || value === 'week' || value === 'inbox' || value === 'family'
 }
 
 export function cycleStatus(status: Status): Status {

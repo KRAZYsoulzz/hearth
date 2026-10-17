@@ -1,4 +1,5 @@
 import { DEFAULT_NOTIFY, isAvatar } from '../types.ts'
+import { looksLikeTreat } from '../recipeStyle.ts'
 import type {
   AssistantNote,
   AvatarId,
@@ -145,7 +146,15 @@ export function mapRecipe(row: {
   protein_note?: string | null
   timing_label?: string | null
   footer?: string | null
+  kind?: string | null
+  favorite?: boolean | null
 }): Recipe {
+  const subtitle = row.subtitle ?? ''
+  const timingLabel = row.timing_label ?? ''
+  const proteinNote = row.protein_note ?? ''
+  const kind = row.kind === 'treat' || row.kind === 'dinner'
+    ? row.kind
+    : looksLikeTreat({ title: row.title, subtitle, timingLabel, proteinNote }) ? 'treat' : 'dinner'
   return {
     id: row.id,
     title: row.title,
@@ -156,12 +165,14 @@ export function mapRecipe(row: {
     servings: row.servings ?? null,
     sourceUrl: row.source_url ?? '',
     photoPath: row.photo_path ?? '',
-    subtitle: row.subtitle ?? '',
+    subtitle,
     emoji: row.emoji ?? '',
     servingsLabel: row.servings_label ?? '',
-    proteinNote: row.protein_note ?? '',
-    timingLabel: row.timing_label ?? '',
+    proteinNote,
+    timingLabel,
     footer: row.footer ?? '',
+    kind,
+    favorite: Boolean(row.favorite),
   }
 }
 
@@ -322,6 +333,8 @@ export function recipeToRow(recipe: Recipe, householdId: string) {
     protein_note: recipe.proteinNote,
     timing_label: recipe.timingLabel,
     footer: recipe.footer,
+    kind: recipe.kind,
+    favorite: recipe.favorite,
   }
 }
 
