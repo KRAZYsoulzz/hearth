@@ -292,8 +292,12 @@ function Character({ person, index, count, cheer, busy, reduced }: { person: Per
         </mesh>
         <group position={[0, kid ? 0.86 : 0.8, 0]}>
           <mesh>
-            <sphereGeometry args={[headR, 14, 12]} />
-            <meshStandardMaterial color="#ffe7d4" roughness={0.48} />
+            <sphereGeometry args={[headR * 1.02, 14, 12]} />
+            <meshStandardMaterial color={hairColor(person.avatar)} roughness={0.78} />
+          </mesh>
+          <mesh position={[0, -headR * 0.12, headR * 0.48]} scale={[0.96, 0.78, 0.72]}>
+            <sphereGeometry args={[headR * 0.8, 14, 12]} />
+            <meshStandardMaterial color="#ffe8d6" roughness={0.5} />
           </mesh>
           <Hair avatar={person.avatar} color={hairColor(person.avatar)} accent={person.color} headR={headR} />
           <group ref={eyes} position={[0, eyeY, eyeZ]}>
@@ -366,37 +370,50 @@ function Glasses({ span, r, y, z }: { span: number; r: number; y: number; z: num
 }
 
 function Hair({ avatar, color, accent, headR }: { avatar: AvatarId; color: string; accent: string; headR: number }) {
+  const fluff = { color, roughness: 0.78 }
   return (
     <group>
-      <mesh position={[0, headR * 0.62, -headR * 0.28]} scale={[1.05, 0.42, 0.82]}>
-        <sphereGeometry args={[headR * 0.92, 12, 10]} />
-        <meshStandardMaterial color={color} roughness={0.72} />
+      <mesh position={[0, headR * 0.62, headR * 0.02]} scale={[1.15, 0.72, 1.12]}>
+        <sphereGeometry args={[headR * 0.95, 14, 12]} />
+        <meshStandardMaterial {...fluff} />
       </mesh>
-      <mesh position={[0, headR * 0.48, headR * 0.42]} scale={[0.85, 0.28, 0.4]}>
-        <sphereGeometry args={[headR * 0.62, 8, 8]} />
-        <meshStandardMaterial color={color} roughness={0.72} />
+      <mesh position={[0, headR * 0.12, -headR * 0.58]} scale={[1.08, 0.95, 0.82]}>
+        <sphereGeometry args={[headR * 0.88, 12, 10]} />
+        <meshStandardMaterial {...fluff} />
+      </mesh>
+      <mesh position={[0, headR * 0.5, headR * 0.92]} scale={[1.4, 0.26, 0.4]}>
+        <sphereGeometry args={[headR * 0.7, 12, 8]} />
+        <meshStandardMaterial {...fluff} />
+      </mesh>
+      <mesh position={[-headR * 1.02, -headR * 0.22, headR * 0.02]} scale={[0.78, 1.2, 0.82]}>
+        <sphereGeometry args={[headR * 0.58, 10, 8]} />
+        <meshStandardMaterial {...fluff} />
+      </mesh>
+      <mesh position={[headR * 1.02, -headR * 0.22, headR * 0.02]} scale={[0.78, 1.2, 0.82]}>
+        <sphereGeometry args={[headR * 0.58, 10, 8]} />
+        <meshStandardMaterial {...fluff} />
       </mesh>
       {avatar === 'alexa' && (
-        <mesh position={[0, headR * 1.05, -headR * 0.05]}>
-          <sphereGeometry args={[headR * 0.38, 10, 10]} />
-          <meshStandardMaterial color={color} roughness={0.7} />
+        <mesh position={[0, headR * 1.28, -headR * 0.02]}>
+          <sphereGeometry args={[headR * 0.42, 12, 10]} />
+          <meshStandardMaterial {...fluff} />
         </mesh>
       )}
       {avatar === 'lilah' && (
         <>
-          <mesh position={[-headR * 0.95, -headR * 0.05, 0.02]}>
-            <sphereGeometry args={[headR * 0.36, 8, 8]} />
-            <meshStandardMaterial color={color} />
+          <mesh position={[-headR * 1.15, -headR * 0.55, 0.02]}>
+            <sphereGeometry args={[headR * 0.4, 10, 8]} />
+            <meshStandardMaterial {...fluff} />
           </mesh>
-          <mesh position={[headR * 0.95, -headR * 0.05, 0.02]}>
-            <sphereGeometry args={[headR * 0.36, 8, 8]} />
-            <meshStandardMaterial color={color} />
+          <mesh position={[headR * 1.15, -headR * 0.55, 0.02]}>
+            <sphereGeometry args={[headR * 0.4, 10, 8]} />
+            <meshStandardMaterial {...fluff} />
           </mesh>
-          <mesh position={[headR * 0.72, headR * 0.55, headR * 0.15]} scale={[1.5, 0.7, 0.45]}>
+          <mesh position={[headR * 0.95, -headR * 0.15, headR * 0.2]} scale={[1.5, 0.72, 0.45]}>
             <sphereGeometry args={[headR * 0.16, 8, 8]} />
             <meshStandardMaterial color={accent} />
           </mesh>
-          <mesh position={[headR * 1.05, headR * 0.55, headR * 0.15]} scale={[1.5, 0.7, 0.45]}>
+          <mesh position={[headR * 1.28, -headR * 0.15, headR * 0.2]} scale={[1.5, 0.72, 0.45]}>
             <sphereGeometry args={[headR * 0.16, 8, 8]} />
             <meshStandardMaterial color={accent} />
           </mesh>
