@@ -1,12 +1,15 @@
-import { formatDue, formatLong } from '../dates.ts'
-import { describeDays, dueReminders, eventsOnDate, formatSpan, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
+import { useState } from 'react'
+import { formatClock, formatDue, formatLong } from '../dates.ts'
+import { canSkipDate, describeDays, dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Tab } from '../types.ts'
+import type { Meal, Tab } from '../types.ts'
 import { ChoreCard, Empty } from './bits.tsx'
+import { RecipeImage, RecipeSheet } from './RecipeCard.tsx'
 
 export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: Tab) => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
   const data = api.data
+  const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   if (!data) return null
   const notes = visibleNotes(data.notes, today)
   const chores = data.instances.filter((item) => item.date === today)
@@ -82,13 +85,26 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
         {meals.length === 0 && <Empty title="Dinner isn't planned" body="Add it on the meals tab when you know what's cooking." />}
         {meals.map((meal) => {
           const cook = data.people.find((person) => person.id === meal.cookId)
-          const recipe = safeHttpUrl(meal.recipeUrl)
+          const link = safeHttpUrl(meal.recipeUrl)
+          const recipe = data.recipes.find((item) => item.id === meal.recipeId)
+          const when = formatClock(meal.dinnerTime)
+          const timing = recipe ? recipeTiming(recipe) : ''
           return (
             <article key={meal.id} className="card">
+              <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
               <h3>{meal.title}</h3>
               <p className="meta">{cook ? `${cook.name} is cooking` : 'Cook not set'}</p>
               {meal.notes && <p>{meal.notes}</p>}
-              {recipe && <a href={recipe} target="_blank" rel="noreferrer">Recipe</a>}
+              {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
+              {recipe && (
+                <button className="recipe-peek" type="button" onClick={() => setRecipeMeal(meal)}>
+                  <RecipeImage path={recipe.photoPath} alt="" />
+                  <span>
+                    <strong>{recipe.title}</strong>
+                    <em>{timing || 'Recipe card'}</em>
+                  </span>
+                </button>
+              )}
             </article>
           )
         })}
@@ -103,18 +119,30 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
           {events.map((event) => {
             const person = data.people.find((item) => item.id === event.personId)
             return (
-              <li key={event.id}>
-                <i style={{ background: person?.color ?? '#e7d3c3' }} />
-                <div>
-                  <strong>{event.title}</strong>
-                  <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event.daysOfWeek, event.eventDate)}</span>
-                  {event.notes && <em>{event.notes}</em>}
+              <li key={event.id} className="event-block">
+                <div className="event-open">
+                  <i style={{ background: person?.color ?? '#e7d3c3' }} />
+                  <div>
+                    <strong>{event.title}</strong>
+                    <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>
+                    {event.notes && <em>{event.notes}</em>}
+                  </div>
                 </div>
+                {canSkipDate(event) && (
+                  <button className="text-btn event-skip" type="button" onClick={() => api.skipEventDate(event.id, today)}>Skip this day</button>
+                )}
               </li>
             )
           })}
         </ul>
       </section>
+      {recipeMeal && (
+        <RecipeSheet
+          meal={recipeMeal}
+          recipe={data.recipes.find((item) => item.id === recipeMeal.recipeId) ?? null}
+          onClose={() => setRecipeMeal(null)}
+        />
+      )}
     </div>
   )
 }

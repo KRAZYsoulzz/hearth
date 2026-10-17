@@ -10,7 +10,9 @@ import {
   mapMessage,
   mapNote,
   mapPerson,
+  mapRecipe,
   mapReminder,
+  type TableName,
 } from './rows.ts'
 import { loadLocal } from './storage.ts'
 import type { Data } from '../types.ts'
@@ -143,50 +145,107 @@ async function readAnonymousEnabled(): Promise<boolean | null> {
   }
 }
 
+const MIGRATION = 'Apply supabase/migrations/002_events_meals_recipes.sql in the SQL editor, then use Check again.'
+const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
+const EVENT_EXTRA = `${EVENT_BASE}, all_day, end_date, exception_dates`
+const MEAL_BASE = 'id, meal_date, title, notes, recipe_url, cook_id'
+const MEAL_EXTRA = `${MEAL_BASE}, dinner_time, recipe_id`
+const RECIPE_COLS = 'id, title, ingredients, steps, prep_minutes, cook_minutes, servings, source_url, photo_path'
+
+type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean }
+let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true }
+let generation = 0
+const schemaListeners = new Set<() => void>()
+
+function noteCaps(next: Caps) {
+  if (next.eventExtras === caps.eventExtras && next.mealExtras === caps.mealExtras && next.recipes === caps.recipes) return
+  caps = next
+  generation += 1
+  for (const listener of schemaListeners) listener()
+}
+
+export function schemaGeneration(): number {
+  return generation
+}
+
+export function onSchemaChange(listener: () => void): () => void {
+  schemaListeners.add(listener)
+  return () => schemaListeners.delete(listener)
+}
+
 export async function fetchAll(householdId: string): Promise<Data> {
-  const [household, people, chores, instances, meals, groceries, events, messages, notes, reminders] = await Promise.all([
+  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes] = await Promise.all([
     supabase.from('households').select('id, name').eq('id', householdId).single(),
     supabase.from('people').select('id, name, color, avatar, sort_order').eq('household_id', householdId).order('sort_order'),
     supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
     supabase.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, status').eq('household_id', householdId),
-    supabase.from('meals').select('id, meal_date, title, notes, recipe_url, cook_id').eq('household_id', householdId),
     supabase.from('grocery_items').select('id, name, done, sort_order').eq('household_id', householdId).order('sort_order'),
-    supabase.from('events').select('id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date').eq('household_id', householdId),
     supabase.from('messages').select('id, author_kind, person_id, author_label, body, status, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(300),
     supabase.from('assistant_notes').select('id, note_type, title, body, note_date, dismissed, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(100),
     supabase.from('reminders').select('id, body, due_at, person_id, repeat, done, completed_at, created_at').eq('household_id', householdId).order('due_at').limit(300),
+    loadMeals(householdId),
+    loadEvents(householdId),
+    loadRecipes(householdId),
   ])
-  const error = [household, people, chores, instances, meals, groceries, events, messages, notes, reminders].find((result) => result.error)?.error
+  const error = [household, people, chores, instances, groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
   if (!household.data) throw new Error('The household row came back empty.')
+  noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok })
   return {
     household: { id: household.data.id as string, name: household.data.name as string },
     people: (people.data ?? []).map((row) => mapPerson(row as never)),
     chores: (chores.data ?? []).map((row) => mapChore(row as never)),
     instances: (instances.data ?? []).map((row) => mapInstance(row as never)),
-    meals: (meals.data ?? []).map((row) => mapMeal(row as never)),
+    meals: meals.rows.map((row) => mapMeal(row as never)),
     groceries: (groceries.data ?? []).map((row) => mapGrocery(row as never)),
-    events: (events.data ?? []).map((row) => mapEvent(row as never)),
+    events: events.rows.map((row) => mapEvent(row as never)),
     messages: (messages.data ?? []).map((row) => mapMessage(row as never)).reverse(),
     notes: (notes.data ?? []).map((row) => mapNote(row as never)),
     reminders: (reminders.data ?? []).map((row) => mapReminder(row as never)),
+    recipes: recipes.rows.map((row) => mapRecipe(row as never)),
   }
+}
+
+async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
+  const extra = await supabase.from('events').select(EVENT_EXTRA).eq('household_id', householdId)
+  if (!extra.error) return { rows: extra.data ?? [], extras: true }
+  if (!isMissingColumn(extra.error)) throw extra.error
+  const base = await supabase.from('events').select(EVENT_BASE).eq('household_id', householdId)
+  if (base.error) throw base.error
+  return { rows: base.data ?? [], extras: false }
+}
+
+async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
+  const extra = await supabase.from('meals').select(MEAL_EXTRA).eq('household_id', householdId)
+  if (!extra.error) return { rows: extra.data ?? [], extras: true }
+  if (!isMissingColumn(extra.error)) throw extra.error
+  const base = await supabase.from('meals').select(MEAL_BASE).eq('household_id', householdId)
+  if (base.error) throw base.error
+  return { rows: base.data ?? [], extras: false }
+}
+
+async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
+  const result = await supabase.from('recipes').select(RECIPE_COLS).eq('household_id', householdId)
+  if (!result.error) return { rows: result.data ?? [], ok: true }
+  if (isMissingTable(result.error) || isMissingColumn(result.error)) return { rows: [], ok: false }
+  throw result.error
 }
 
 export async function applyChange(change: Change, householdId: string) {
   if (change.type === 'insert') {
-    const { error } = await supabase.from(change.table).insert(change.row)
-    if (error) throw error
+    await insertRow(change.table, change.row)
     return
   }
   if (change.type === 'update') {
-    const { error } = await supabase.from(change.table).update(change.patch).eq('id', change.id)
-    if (error) throw error
+    await updateRow(change.table, change.id, change.patch)
     return
   }
   if (change.type === 'delete') {
     const { error } = await supabase.from(change.table).delete().eq('id', change.id)
-    if (error) throw error
+    if (error) {
+      if (change.table === 'recipes' && (isMissingTable(error) || isMissingColumn(error))) throw new Error(MIGRATION)
+      throw error
+    }
     return
   }
   if (change.type === 'rename-household') {
@@ -203,6 +262,84 @@ export async function applyChange(change: Change, householdId: string) {
   if (error) throw error
 }
 
+const EXTRA_KEYS: Record<string, string[]> = {
+  events: ['all_day', 'end_date', 'exception_dates'],
+  meals: ['dinner_time', 'recipe_id'],
+}
+
+function extrasMatter(table: string, row: Record<string, unknown>): boolean {
+  if (table === 'recipes') return true
+  if (table === 'events') {
+    if (row.all_day === true) return true
+    if (typeof row.end_date === 'string' && row.end_date) return true
+    if (Array.isArray(row.exception_dates) && row.exception_dates.length > 0) return true
+    return false
+  }
+  if (table === 'meals') {
+    if (typeof row.dinner_time === 'string' && row.dinner_time) return true
+    if (typeof row.recipe_id === 'string' && row.recipe_id) return true
+    return false
+  }
+  return false
+}
+
+function withoutExtras(table: string, row: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...row }
+  for (const key of EXTRA_KEYS[table] ?? []) delete next[key]
+  return next
+}
+
+function needsMigration(error: QueryError, table: string): boolean {
+  if (table === 'recipes') return isMissingTable(error) || isMissingColumn(error)
+  return isMissingColumn(error)
+}
+
+async function insertRow(table: TableName, row: Record<string, unknown>) {
+  const { error } = await supabase.from(table).insert(row)
+  if (!error) return
+  if (!needsMigration(error, table)) throw error
+  if (extrasMatter(table, row)) throw new Error(MIGRATION)
+  const again = await supabase.from(table).insert(withoutExtras(table, row))
+  if (again.error) throw again.error
+}
+
+async function updateRow(table: TableName, id: string, patch: Record<string, unknown>) {
+  const { error } = await supabase.from(table).update(patch).eq('id', id)
+  if (!error) return
+  if (!needsMigration(error, table)) throw error
+  if (extrasMatter(table, patch)) throw new Error(MIGRATION)
+  const stripped = withoutExtras(table, patch)
+  if (Object.keys(stripped).length === 0) return
+  const again = await supabase.from(table).update(stripped).eq('id', id)
+  if (again.error) throw again.error
+}
+
+export async function uploadRecipePhoto(householdId: string, recipeId: string, file: File): Promise<string> {
+  if (file.size > 5 * 1024 * 1024) throw new Error('Photos need to be 5 MB or smaller.')
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+  if (file.type && !allowed.includes(file.type)) throw new Error('Use a JPEG, PNG, WEBP, or GIF photo.')
+  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'jpg'
+  const path = `${householdId}/${recipeId}/${crypto.randomUUID()}.${ext}`
+  const { error } = await supabase.storage.from('recipe-photos').upload(path, file, {
+    contentType: file.type || 'image/jpeg',
+    upsert: false,
+  })
+  if (error) {
+    const message = error.message.toLowerCase()
+    if (message.includes('bucket') || message.includes('not found')) throw new Error(MIGRATION)
+    throw error
+  }
+  return path
+}
+
+export async function recipePhotoUrl(path: string): Promise<string | null> {
+  if (!path) return null
+  if (path.startsWith('data:') || path.startsWith('http://') || path.startsWith('https://')) return path
+  const signed = await supabase.storage.from('recipe-photos').createSignedUrl(path, 3600)
+  if (signed.error || !signed.data?.signedUrl) return null
+  return signed.data.signedUrl
+}
+
 const realtimeTables = ['people', 'chores', 'chore_instances', 'meals', 'grocery_items', 'events', 'messages', 'assistant_notes', 'reminders'] as const
 
 export function subscribe(householdId: string, onChange: () => void): () => void {
@@ -217,9 +354,13 @@ export function subscribe(householdId: string, onChange: () => void): () => void
   }
   channel.on('postgres_changes', { event: '*', schema: 'public', table: 'households', filter: `id=eq.${householdId}` }, schedule)
   channel.subscribe()
+  const recipes = caps.recipes
+    ? supabase.channel(`hearth-recipes-${householdId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'recipes', filter: `household_id=eq.${householdId}` }, schedule).subscribe()
+    : null
   return () => {
     window.clearTimeout(timer)
     void supabase.removeChannel(channel)
+    if (recipes) void supabase.removeChannel(recipes)
   }
 }
 
@@ -241,6 +382,19 @@ function isSchemaMissing(error: QueryError): boolean {
   const code = error.code ?? ''
   const message = (error.message ?? '').toLowerCase()
   return code === 'PGRST205' || code === '42P01' || code === 'PGRST204' || message.includes('schema cache') || message.includes('does not exist')
+}
+
+function isMissingColumn(error: QueryError): boolean {
+  if ((error.code ?? '') === 'PGRST204') return true
+  const message = (error.message ?? '').toLowerCase()
+  return message.includes('schema cache') && message.includes('column')
+}
+
+function isMissingTable(error: QueryError): boolean {
+  const code = error.code ?? ''
+  if (code === 'PGRST205' || code === '42P01') return true
+  const message = (error.message ?? '').toLowerCase()
+  return message.includes('does not exist') || (message.includes('schema cache') && message.includes('table'))
 }
 
 function isPermission(error: QueryError): boolean {

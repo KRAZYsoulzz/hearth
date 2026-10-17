@@ -1,27 +1,58 @@
-import { addDays, formatClock, localDateISO, weekdayIndex, WEEKDAY_SHORT } from './dates.ts'
-import type { AssistantNote, CalendarEvent, Reminder } from './types.ts'
+import { addDays, formatClock, formatMonthDay, localDateISO, weekdayIndex, WEEKDAY_SHORT } from './dates.ts'
+import type { AssistantNote, CalendarEvent, Recipe, Reminder } from './types.ts'
+
+export function occursOn(event: CalendarEvent, iso: string): boolean {
+  if (event.exceptionDates.includes(iso)) return false
+  if (event.eventDate) {
+    const end = event.endDate && event.endDate >= event.eventDate ? event.endDate : event.eventDate
+    return iso >= event.eventDate && iso <= end
+  }
+  if (!event.daysOfWeek.includes(weekdayIndex(iso))) return false
+  if (event.endDate && iso > event.endDate) return false
+  return true
+}
+
+export function isRepeating(event: CalendarEvent): boolean {
+  return !event.eventDate && event.daysOfWeek.length > 0
+}
+
+export function canSkipDate(event: CalendarEvent): boolean {
+  return isRepeating(event) || Boolean(event.eventDate && event.endDate && event.endDate > event.eventDate)
+}
 
 export function eventsOnDate(events: CalendarEvent[], iso: string): CalendarEvent[] {
-  const day = weekdayIndex(iso)
   return events
-    .filter((event) => (event.eventDate ? event.eventDate === iso : event.daysOfWeek.includes(day)))
-    .sort((a, b) => minutes(a.leaveTime ?? a.startTime) - minutes(b.leaveTime ?? b.startTime) || a.title.localeCompare(b.title))
+    .filter((event) => occursOn(event, iso))
+    .sort((a, b) => sortKey(a) - sortKey(b) || a.title.localeCompare(b.title))
 }
 
 export function unscheduledEvents(events: CalendarEvent[]): CalendarEvent[] {
   return events.filter((event) => !event.eventDate && event.daysOfWeek.length === 0)
 }
 
-export function describeDays(days: number[], eventDate: string | null): string {
-  if (eventDate) return 'Just this date'
-  if (days.length === 0) return 'Days not set'
-  if (days.length === 7) return 'Every day'
-  const order = [...days].sort((a, b) => a - b)
-  if (order.join(',') === '1,2,3,4,5') return 'Mon–Fri'
-  return order.map((day) => WEEKDAY_SHORT[day] ?? '').join(', ')
+export function describeDays(event: CalendarEvent): string {
+  if (event.eventDate) {
+    if (event.endDate && event.endDate > event.eventDate) return `${formatMonthDay(event.eventDate)}–${formatMonthDay(event.endDate)}`
+    return 'Just this date'
+  }
+  if (event.daysOfWeek.length === 0) return 'Days not set'
+  const order = [...event.daysOfWeek].sort((a, b) => a - b)
+  let label = 'Every day'
+  if (order.length !== 7) label = order.join(',') === '1,2,3,4,5' ? 'Mon–Fri' : order.map((day) => WEEKDAY_SHORT[day] ?? '').join(', ')
+  if (event.endDate) label = `${label} until ${formatMonthDay(event.endDate)}`
+  return label
+}
+
+export function recipeTiming(recipe: Recipe): string {
+  const parts: string[] = []
+  if (recipe.prepMinutes != null) parts.push(`${recipe.prepMinutes} min prep`)
+  if (recipe.cookMinutes != null) parts.push(`${recipe.cookMinutes} min cook`)
+  if (recipe.servings != null) parts.push(`Serves ${recipe.servings}`)
+  return parts.join(' · ')
 }
 
 export function formatSpan(event: CalendarEvent): string {
+  if (event.allDay) return 'All day'
   const start = formatClock(event.startTime)
   const end = formatClock(event.endTime)
   const leave = formatClock(event.leaveTime)
@@ -66,6 +97,11 @@ export function safeHttpUrl(value: string): string | null {
     return null
   }
   return null
+}
+
+function sortKey(event: CalendarEvent): number {
+  if (event.allDay) return -1
+  return minutes(event.leaveTime ?? event.startTime)
 }
 
 function minutes(value: string | null): number {

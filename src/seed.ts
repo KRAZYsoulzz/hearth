@@ -1,4 +1,4 @@
-import type { CalendarEvent, Chore, ChoreInstance, Data, Person } from './types.ts'
+import type { CalendarEvent, Chore, ChoreInstance, Data, Meal, Person, Recipe } from './types.ts'
 
 const householdId = '00000000-0000-4000-8000-000000000001'
 const gageId = '11111111-1111-4111-8111-111111111111'
@@ -40,71 +40,89 @@ export function createSeed(): Data {
     instance('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0010', laundryId, '2026-10-23'),
   ]
   const events: CalendarEvent[] = [
-    {
+    plan({
       id: '44444444-4444-4444-8444-444444444441',
       title: 'School',
       personId: lilahId,
       startTime: '08:00',
       endTime: '15:35',
-      leaveTime: null,
-      notes: '',
       daysOfWeek: [1, 2, 3, 4, 5],
-      eventDate: null,
-    },
-    {
+    }),
+    plan({
       id: '44444444-4444-4444-8444-444444444442',
       title: 'Gymnastics',
       personId: lilahId,
       startTime: '18:00',
       endTime: '20:00',
-      leaveTime: null,
-      notes: '',
       daysOfWeek: [4],
-      eventDate: null,
-    },
-    {
+    }),
+    plan({
       id: '44444444-4444-4444-8444-444444444443',
       title: 'Bedtime',
       personId: lilahId,
       startTime: '19:30',
-      endTime: null,
-      leaveTime: null,
       notes: 'Roughly 7:30pm.',
       daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
-      eventDate: null,
-    },
-    {
+    }),
+    plan({
       id: '44444444-4444-4444-8444-444444444444',
       title: 'Disc golf',
       personId: gageId,
       startTime: '07:00',
       endTime: '13:00',
-      leaveTime: null,
       notes: 'Roughly 7:00am to 1:00pm.',
       daysOfWeek: [0],
-      eventDate: null,
-    },
-    {
+    }),
+    plan({
       id: '44444444-4444-4444-8444-444444444445',
       title: 'Putt Night',
       personId: gageId,
       startTime: '19:00',
-      endTime: null,
       leaveTime: '18:15',
       notes: 'Leaves around 6:15pm.',
       daysOfWeek: [3],
-      eventDate: null,
-    },
-    {
+    }),
+    plan({
       id: '44444444-4444-4444-8444-444444444446',
       title: 'Work',
       personId: alexaId,
       startTime: '06:00',
       endTime: '20:00',
-      leaveTime: null,
       notes: 'Alternating 2-day and 3-day weeks, about 6:00am–8:00pm. Days are not set yet.',
-      daysOfWeek: [],
-      eventDate: null,
+    }),
+    plan({
+      id: '44444444-4444-4444-8444-444444444447',
+      title: 'Cabin weekend',
+      allDay: true,
+      notes: 'Pack the slow cooker.',
+      eventDate: '2026-10-17',
+      endDate: '2026-10-19',
+    }),
+  ]
+  const recipeId = '55555555-5555-4555-8555-555555555551'
+  const recipes: Recipe[] = [
+    {
+      id: recipeId,
+      title: 'Tomato soup and grilled cheese',
+      ingredients: ['1 can tomato soup', '1 cup milk', '6 slices of bread', 'butter', 'sliced cheddar'],
+      steps: 'Warm the soup with the milk.\nButter the outside of the bread, tuck in the cheddar, and grill until golden.\nLadle the soup and cut the sandwiches in half.',
+      prepMinutes: 10,
+      cookMinutes: 15,
+      servings: 3,
+      sourceUrl: 'https://en.wikipedia.org/wiki/Tomato_soup',
+      photoPath: soupPhoto,
+    },
+  ]
+  const meals: Meal[] = [
+    {
+      id: '66666666-6666-4666-8666-666666666661',
+      date: '2026-10-17',
+      title: 'Tomato soup & grilled cheese',
+      notes: 'Lilah likes the soup extra warm.',
+      recipeUrl: '',
+      cookId: alexaId,
+      dinnerTime: '18:00',
+      recipeId,
     },
   ]
   return {
@@ -112,11 +130,30 @@ export function createSeed(): Data {
     people,
     chores,
     instances,
-    meals: [],
+    meals,
     groceries: [],
     events,
     messages: [],
     notes: [],
     reminders: [],
+    recipes,
   }
 }
+
+function plan(event: Partial<CalendarEvent> & Pick<CalendarEvent, 'id' | 'title'>): CalendarEvent {
+  return {
+    personId: null,
+    startTime: null,
+    endTime: null,
+    leaveTime: null,
+    notes: '',
+    daysOfWeek: [],
+    eventDate: null,
+    allDay: false,
+    endDate: null,
+    exceptionDates: [],
+    ...event,
+  }
+}
+
+const soupPhoto = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400"><rect width="640" height="400" fill="#f6c7a4"/><ellipse cx="320" cy="250" rx="150" ry="70" fill="#e07a4c"/><rect x="190" y="150" width="260" height="110" rx="24" fill="#fff4e4"/><path d="M230 190c30-36 50-20 80 0 28-24 60-10 80 8" fill="none" stroke="#e07a4c" stroke-width="14" stroke-linecap="round"/></svg>')}`

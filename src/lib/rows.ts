@@ -9,6 +9,7 @@ import type {
   Meal,
   Message,
   Person,
+  Recipe,
   Reminder,
   Status,
 } from '../types.ts'
@@ -23,15 +24,26 @@ export type TableName =
   | 'messages'
   | 'assistant_notes'
   | 'reminders'
+  | 'recipes'
 
 function asDays(value: unknown): number[] {
   if (!Array.isArray(value)) return []
   return value.map(Number).filter((day) => day >= 0 && day <= 6)
 }
 
-function clock(value: string | null): string | null {
+function clock(value: string | null | undefined): string | null {
   if (!value) return null
   return value.slice(0, 5)
+}
+
+function asDates(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is string => typeof item === 'string' && /^\d{4}-\d{2}-\d{2}/.test(item)).map((item) => item.slice(0, 10))
+}
+
+function asTextList(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
 }
 
 export function mapPerson(row: { id: string; name: string; color: string; avatar: string; sort_order: number }): Person {
@@ -54,7 +66,7 @@ export function mapInstance(row: { id: string; chore_id: string; scheduled_date:
   return { id: row.id, choreId: row.chore_id, date: row.scheduled_date, assigneeId: row.assignee_id, status }
 }
 
-export function mapMeal(row: { id: string; meal_date: string; title: string; notes: string | null; recipe_url: string | null; cook_id: string | null }): Meal {
+export function mapMeal(row: { id: string; meal_date: string; title: string; notes: string | null; recipe_url: string | null; cook_id: string | null; dinner_time?: string | null; recipe_id?: string | null }): Meal {
   return {
     id: row.id,
     date: row.meal_date,
@@ -62,6 +74,8 @@ export function mapMeal(row: { id: string; meal_date: string; title: string; not
     notes: row.notes ?? '',
     recipeUrl: row.recipe_url ?? '',
     cookId: row.cook_id,
+    dinnerTime: clock(row.dinner_time),
+    recipeId: row.recipe_id ?? null,
   }
 }
 
@@ -79,6 +93,9 @@ export function mapEvent(row: {
   notes: string | null
   days_of_week: unknown
   event_date: string | null
+  all_day?: boolean | null
+  end_date?: string | null
+  exception_dates?: unknown
 }): CalendarEvent {
   return {
     id: row.id,
@@ -90,6 +107,33 @@ export function mapEvent(row: {
     notes: row.notes ?? '',
     daysOfWeek: asDays(row.days_of_week),
     eventDate: row.event_date,
+    allDay: Boolean(row.all_day),
+    endDate: row.end_date ? row.end_date.slice(0, 10) : null,
+    exceptionDates: asDates(row.exception_dates),
+  }
+}
+
+export function mapRecipe(row: {
+  id: string
+  title: string
+  ingredients?: unknown
+  steps?: string | null
+  prep_minutes?: number | null
+  cook_minutes?: number | null
+  servings?: number | null
+  source_url?: string | null
+  photo_path?: string | null
+}): Recipe {
+  return {
+    id: row.id,
+    title: row.title,
+    ingredients: asTextList(row.ingredients),
+    steps: row.steps ?? '',
+    prepMinutes: row.prep_minutes ?? null,
+    cookMinutes: row.cook_minutes ?? null,
+    servings: row.servings ?? null,
+    sourceUrl: row.source_url ?? '',
+    photoPath: row.photo_path ?? '',
   }
 }
 
@@ -199,6 +243,8 @@ export function mealToRow(meal: Meal, householdId: string) {
     notes: meal.notes,
     recipe_url: meal.recipeUrl,
     cook_id: meal.cookId,
+    dinner_time: meal.dinnerTime,
+    recipe_id: meal.recipeId,
   }
 }
 
@@ -224,6 +270,24 @@ export function eventToRow(event: CalendarEvent, householdId: string) {
     notes: event.notes,
     days_of_week: event.daysOfWeek,
     event_date: event.eventDate,
+    all_day: event.allDay,
+    end_date: event.endDate,
+    exception_dates: event.exceptionDates,
+  }
+}
+
+export function recipeToRow(recipe: Recipe, householdId: string) {
+  return {
+    id: recipe.id,
+    household_id: householdId,
+    title: recipe.title,
+    ingredients: recipe.ingredients,
+    steps: recipe.steps,
+    prep_minutes: recipe.prepMinutes,
+    cook_minutes: recipe.cookMinutes,
+    servings: recipe.servings,
+    source_url: recipe.sourceUrl,
+    photo_path: recipe.photoPath.startsWith('data:') ? '' : recipe.photoPath,
   }
 }
 

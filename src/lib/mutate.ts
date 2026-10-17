@@ -3,6 +3,7 @@ import {
   choreToRow,
   eventToRow,
   groceryToRow,
+  recipeToRow,
   instanceToRow,
   mealToRow,
   messageToRow,
@@ -19,6 +20,7 @@ import type {
   Meal,
   MessageStatus,
   Person,
+  Recipe,
   Reminder,
   Repeat,
   Status,
@@ -186,7 +188,7 @@ export function planWeek(data: Data, weekStart: string): Result {
   return { data: { ...data, instances }, changes }
 }
 
-export type MealInput = { id?: string; date: string; title: string; notes: string; recipeUrl: string; cookId: string | null }
+export type MealInput = { id?: string; date: string; title: string; notes: string; recipeUrl: string; cookId: string | null; dinnerTime: string | null; recipeId?: string | null }
 
 export function saveMeal(data: Data, input: MealInput): Result {
   const title = input.title.trim()
@@ -194,21 +196,22 @@ export function saveMeal(data: Data, input: MealInput): Result {
   const recipe = safeHttpUrl(input.recipeUrl)
   if (recipe === null) return fail(data, 'Use a full http or https link.')
   if (input.cookId && !data.people.some((person) => person.id === input.cookId)) return fail(data, 'That cook is not in the hearth.')
+  const dinnerTime = emptyTime(input.dinnerTime)
   if (input.id) {
     const current = data.meals.find((meal) => meal.id === input.id)
     if (!current) return fail(data, 'That dinner is gone.')
-    const next: Meal = { ...current, date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId: input.cookId }
+    const next: Meal = { ...current, date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId: input.cookId, dinnerTime, recipeId: input.recipeId === undefined ? current.recipeId : input.recipeId }
     return {
       data: { ...data, meals: data.meals.map((meal) => (meal.id === next.id ? next : meal)) },
       changes: [{
         type: 'update',
         table: 'meals',
         id: next.id,
-        patch: { meal_date: next.date, title: next.title, notes: next.notes, recipe_url: next.recipeUrl, cook_id: next.cookId },
+        patch: { meal_date: next.date, title: next.title, notes: next.notes, recipe_url: next.recipeUrl, cook_id: next.cookId, dinner_time: next.dinnerTime, recipe_id: next.recipeId },
       }],
     }
   }
-  const meal: Meal = { id: uid(), date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId: input.cookId }
+  const meal: Meal = { id: uid(), date: input.date, title, notes: input.notes.trim(), recipeUrl: recipe, cookId: input.cookId, dinnerTime, recipeId: input.recipeId ?? null }
   return {
     data: { ...data, meals: [...data.meals, meal] },
     changes: [{ type: 'insert', table: 'meals', row: mealToRow(meal, data.household.id) }],
@@ -267,49 +270,187 @@ export type EventInput = {
   notes: string
   daysOfWeek: number[]
   eventDate: string | null
+  allDay: boolean
+  endDate: string | null
+  exceptionDates: string[]
 }
 
 export function saveEvent(data: Data, input: EventInput): Result {
   const title = input.title.trim()
   if (!title || title.length > 80) return fail(data, 'Name the plan.')
   if (input.personId && !data.people.some((person) => person.id === input.personId)) return fail(data, 'That person is not in the hearth.')
+  const endDate = input.endDate || null
+  if (input.eventDate && endDate && endDate < input.eventDate) return fail(data, 'The end date is before the start.')
   const days = [...new Set(input.daysOfWeek.filter((day) => day >= 0 && day <= 6))]
+  const allDay = input.allDay
   const event: CalendarEvent = {
     id: input.id ?? uid(),
     title,
     personId: input.personId,
-    startTime: emptyTime(input.startTime),
-    endTime: emptyTime(input.endTime),
-    leaveTime: emptyTime(input.leaveTime),
+    startTime: allDay ? null : emptyTime(input.startTime),
+    endTime: allDay ? null : emptyTime(input.endTime),
+    leaveTime: allDay ? null : emptyTime(input.leaveTime),
     notes: input.notes.trim(),
     daysOfWeek: input.eventDate ? [] : days,
     eventDate: input.eventDate,
+    allDay,
+    endDate,
+    exceptionDates: [...new Set(input.exceptionDates)].sort(),
   }
   if (input.id) {
     if (!data.events.some((item) => item.id === input.id)) return fail(data, 'That plan is gone.')
     return {
       data: { ...data, events: data.events.map((item) => (item.id === event.id ? event : item)) },
-      changes: [{
-        type: 'update',
-        table: 'events',
-        id: event.id,
-        patch: {
-          title: event.title,
-          person_id: event.personId,
-          start_time: event.startTime,
-          end_time: event.endTime,
-          leave_time: event.leaveTime,
-          notes: event.notes,
-          days_of_week: event.daysOfWeek,
-          event_date: event.eventDate,
-        },
-      }],
+      changes: [{ type: 'update', table: 'events', id: event.id, patch: eventPatch(event) }],
     }
   }
   return {
     data: { ...data, events: [...data.events, event] },
     changes: [{ type: 'insert', table: 'events', row: eventToRow(event, data.household.id) }],
   }
+}
+
+export function skipEventDate(data: Data, id: string, date: string): Result {
+  const current = data.events.find((event) => event.id === id)
+  if (!current) return fail(data, 'That plan is gone.')
+  if (current.exceptionDates.includes(date)) return { data, changes: [] }
+  const next: CalendarEvent = { ...current, exceptionDates: [...current.exceptionDates, date].sort() }
+  return {
+    data: { ...data, events: data.events.map((event) => (event.id === id ? next : event)) },
+    changes: [{ type: 'update', table: 'events', id, patch: { exception_dates: next.exceptionDates } }],
+  }
+}
+
+export function restoreEventDate(data: Data, id: string, date: string): Result {
+  const current = data.events.find((event) => event.id === id)
+  if (!current || !current.exceptionDates.includes(date)) return { data, changes: [] }
+  const next: CalendarEvent = { ...current, exceptionDates: current.exceptionDates.filter((item) => item !== date) }
+  return {
+    data: { ...data, events: data.events.map((event) => (event.id === id ? next : event)) },
+    changes: [{ type: 'update', table: 'events', id, patch: { exception_dates: next.exceptionDates } }],
+  }
+}
+
+function eventPatch(event: CalendarEvent): Record<string, unknown> {
+  return {
+    title: event.title,
+    person_id: event.personId,
+    start_time: event.startTime,
+    end_time: event.endTime,
+    leave_time: event.leaveTime,
+    notes: event.notes,
+    days_of_week: event.daysOfWeek,
+    event_date: event.eventDate,
+    all_day: event.allDay,
+    end_date: event.endDate,
+    exception_dates: event.exceptionDates,
+  }
+}
+
+export type RecipeInput = {
+  id?: string
+  mealId?: string | null
+  title: string
+  ingredients: string[]
+  steps: string
+  prepMinutes: number | null
+  cookMinutes: number | null
+  servings: number | null
+  sourceUrl: string
+  photoPath: string
+}
+
+export function saveRecipe(data: Data, input: RecipeInput): Result {
+  const title = input.title.trim()
+  if (!title || title.length > 120) return fail(data, 'Name the recipe.')
+  const source = safeHttpUrl(input.sourceUrl)
+  if (source === null) return fail(data, 'Use a full http or https link.')
+  const ingredients = input.ingredients.map((item) => item.trim()).filter(Boolean).slice(0, 80)
+  if (ingredients.some((item) => item.length > 200)) return fail(data, 'Keep each ingredient shorter.')
+  const steps = input.steps.trim()
+  if (steps.length > 8000) return fail(data, 'The steps are too long.')
+  const prepMinutes = optionalMinutes(input.prepMinutes)
+  const cookMinutes = optionalMinutes(input.cookMinutes)
+  const servings = input.servings == null || Number.isNaN(input.servings) ? null : Math.min(99, Math.max(1, Math.round(input.servings)))
+  const photoPath = input.photoPath.trim()
+  const existing = input.id ? data.recipes.find((recipe) => recipe.id === input.id) : undefined
+  if (input.id && !existing) return fail(data, 'That recipe is gone.')
+  const recipe: Recipe = {
+    id: input.id ?? uid(),
+    title,
+    ingredients,
+    steps,
+    prepMinutes,
+    cookMinutes,
+    servings,
+    sourceUrl: source,
+    photoPath,
+  }
+  const recipes = existing
+    ? data.recipes.map((item) => (item.id === recipe.id ? recipe : item))
+    : [...data.recipes, recipe]
+  let meals = data.meals
+  const changes: Change[] = [existing
+    ? { type: 'update', table: 'recipes', id: recipe.id, patch: recipePatch(recipe) }
+    : { type: 'insert', table: 'recipes', row: recipeToRow(recipe, data.household.id) }]
+  if (input.mealId) {
+    const meal = data.meals.find((item) => item.id === input.mealId)
+    if (!meal) return fail(data, 'That dinner is gone.')
+    meals = data.meals.map((item) => (item.id === meal.id ? { ...item, recipeId: recipe.id } : item))
+    changes.push({ type: 'update', table: 'meals', id: meal.id, patch: { recipe_id: recipe.id } })
+  }
+  return { data: { ...data, recipes, meals }, changes }
+}
+
+export function removeRecipe(data: Data, id: string): Result {
+  const meals = data.meals.filter((meal) => meal.recipeId === id)
+  return {
+    data: {
+      ...data,
+      recipes: data.recipes.filter((recipe) => recipe.id !== id),
+      meals: data.meals.map((meal) => (meal.recipeId === id ? { ...meal, recipeId: null } : meal)),
+    },
+    changes: [
+      ...meals.map((meal) => ({ type: 'update' as const, table: 'meals' as const, id: meal.id, patch: { recipe_id: null } })),
+      { type: 'delete' as const, table: 'recipes' as const, id },
+    ],
+  }
+}
+
+export function addIngredientsToGroceries(data: Data, recipeId: string): Result {
+  const recipe = data.recipes.find((item) => item.id === recipeId)
+  if (!recipe) return fail(data, 'That recipe is gone.')
+  const existing = new Set(data.groceries.map((item) => item.name.toLowerCase()))
+  const groceries = [...data.groceries]
+  const changes: Change[] = []
+  for (const name of recipe.ingredients) {
+    const clean = name.trim().slice(0, 80)
+    if (!clean || existing.has(clean.toLowerCase())) continue
+    existing.add(clean.toLowerCase())
+    const item = { id: uid(), name: clean, done: false, sortOrder: nextOrder(groceries) }
+    groceries.push(item)
+    changes.push({ type: 'insert', table: 'grocery_items', row: groceryToRow(item, data.household.id) })
+  }
+  if (changes.length === 0) return fail(data, 'Those ingredients are already on the list.')
+  return { data: { ...data, groceries }, changes }
+}
+
+function recipePatch(recipe: Recipe): Record<string, unknown> {
+  return {
+    title: recipe.title,
+    ingredients: recipe.ingredients,
+    steps: recipe.steps,
+    prep_minutes: recipe.prepMinutes,
+    cook_minutes: recipe.cookMinutes,
+    servings: recipe.servings,
+    source_url: recipe.sourceUrl,
+    photo_path: recipe.photoPath.startsWith('data:') ? '' : recipe.photoPath,
+  }
+}
+
+function optionalMinutes(value: number | null): number | null {
+  if (value == null || Number.isNaN(value)) return null
+  return Math.min(1440, Math.max(0, Math.round(value)))
 }
 
 export function removeEvent(data: Data, id: string): Result {
