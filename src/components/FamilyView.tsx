@@ -14,6 +14,7 @@ export function FamilyView({ onOpenCarry }: { onOpenCarry: () => void }) {
   return (
     <div className="stack">
       <button className="btn secondary" type="button" onClick={onOpenCarry}>Notifications and calendar</button>
+      <p className="hint">After Hearth is installed, press and hold its icon for Today, Add reminder, and Inbox. Android will not place a live home-screen widget for a site installed this way.</p>
       <h2>Our people</h2>
       <p className="hint">Gage, Alexa, and Lilah share one list. Chores, dinners, the week, reminders, and the inbox all use these names.</p>
       <label>Household name

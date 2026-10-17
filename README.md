@@ -19,7 +19,20 @@ The public Supabase URL and publishable key are the defaults, also listed in `.e
 
 If the schema is not applied yet, or anonymous sign-in is off, and this phone has not signed in, Hearth says so and keeps a starter week in `localStorage` (`hearth.v1`). That starter is chores and a few weekly plans. It does not include sample dinners, a cabin trip, or an unscheduled work banner. Joining or creating a household deletes `hearth.v1`. After that, the screens show only Supabase rows. If those rows fail to load, Hearth waits and offers **Check again** instead of filling in the starter. Optional columns added in migration 002 are read when they exist. A Postgres `42703` (column does not exist) falls back to the original event and meal columns, so the week still loads before that file is applied. The “turned off” banner is shown only when Supabase auth settings report `anonymous_users: false`, or when sign-in fails with `anonymous_provider_disabled` and that setting is not on. Any other failure stays a connection message. Hearth rechecks that setting on its own, and **Check again** on the banner runs the check immediately. The inbox, reminders, meals, and calendar all work in the on-phone mode. House Pip does not reply until Supabase is connected.
 
-Android Chrome can install Hearth. The production build includes a web manifest, a service worker that caches the app shell, and an **Install app** button when the browser offers the prompt. The manifest also has shortcuts for Today, Add reminder, and Inbox.
+Android Chrome can install Hearth. The production build includes a web manifest, a service worker that caches the app shell, and an **Install app** button when the browser offers the prompt.
+
+## Home screen
+
+Long-press the installed Hearth icon. Android Chrome shows the manifest shortcuts **Today**, **Add reminder**, and **Inbox**. Those open the real screens. Add reminder opens the inbox with the reminder form ready. This is the home-screen action an installed site can actually offer.
+
+A live home-screen widget is not available. Chrome on Android does not implement the manifest `widgets` member or `self.widgets`. That API is Edge on Windows 11, and it fills the Windows Widgets Board with Adaptive Cards, not an Android home-screen tile. Chrome drops the member, so adding it to this manifest would not show dinners or chores on the launcher.
+
+A true widget needs a native Android `AppWidgetProvider` (or Jetpack Glance) inside an app package. Two wrappers can host one:
+
+- **Trusted Web Activity** (Bubblewrap or PWABuilder). The site stays the UI inside Chrome. The widget is a separate native layout that would call a small read-only endpoint on an update interval. The domain needs `/.well-known/assetlinks.json`, a signing key, and a Play listing or a sideloaded build. A Netlify deploy updates the site, not the widget layout.
+- **Capacitor.** Same native widget, plus a WebView shell you build and ship yourself.
+
+Neither wrapper is in this repo. The installed PWA from Chrome is the app the family uses.
 
 ## Supabase
 
