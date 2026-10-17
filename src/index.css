@@ -237,7 +237,15 @@ textarea { min-height: 72px; resize: vertical; }
 .swatches button { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px var(--line); }
 .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); }
 .subhead { font-size: 1rem; }
-.thread { display: flex; flex-direction: column; gap: 8px; }
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(46dvh, 420px);
+  overflow-y: auto;
+  padding: 4px 2px 8px;
+  margin-top: 6px;
+}
 .bubble { max-width: 88%; border-radius: 18px; padding: 10px 12px; background: #fff; box-shadow: var(--shadow); }
 .bubble.person { margin-left: auto; }
 .bubble.pip { margin-right: auto; background: var(--sky); }
@@ -246,7 +254,7 @@ textarea { min-height: 72px; resize: vertical; }
 .status-new { color: #a85a32; }
 .status-seen { color: #3d6494; }
 .status-handled { color: #3f7a48; }
-.composer { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; padding-top: 8px; background: linear-gradient(180deg, rgba(255, 246, 236, 0), #fff6ec 28%); }
+.composer { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 2; display: flex; flex-direction: column; gap: 8px; padding: 10px 0; background: #fff6ec; }
 .composer-row { display: flex; gap: 8px; }
 .composer-row input { flex: 1; }
 .tabs {

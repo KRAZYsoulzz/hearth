@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { combineLocal, formatDue, formatStamp, splitLocal, todayISO } from '../dates.ts'
 import { repeatLabel } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
@@ -13,9 +13,14 @@ export function InboxView({ active }: { active: boolean }) {
   const [text, setText] = useState('')
   const [showDone, setShowDone] = useState(false)
   const [draft, setDraft] = useState<ReminderDraft | null>(null)
+  const threadRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (active) api.markPipSeen()
   }, [active, api])
+  useEffect(() => {
+    const el = threadRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [active, data?.messages.length])
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (params.get('compose') !== 'reminder') return
@@ -45,25 +50,27 @@ export function InboxView({ active }: { active: boolean }) {
       <section>
         <h3 className="subhead">Messages</h3>
         {data.messages.length === 0 && <Empty title="The board is quiet" body="Leave a note for the house. House Pip checks new notes when the family is connected, and replies in this thread." />}
-        <div className="thread">
-          {data.messages.map((message) => {
-            const person = data.people.find((item) => item.id === message.personId)
-            const pip = message.authorKind === 'assistant'
-            const name = pip ? 'House Pip' : person?.name ?? message.authorLabel
-            return (
-              <article key={message.id} className={`bubble ${pip ? 'pip' : 'person'}`} style={pip ? undefined : { boxShadow: `inset 3px 0 0 ${person?.color ?? '#e7d3c3'}` }}>
-                <p className="kicker">{pip ? <Face avatar="pip" color="#e8895a" size={24} /> : <PersonMark person={person} size={24} />}{name}</p>
-                <p>{message.body}</p>
-                <div className="bubble-meta">
-                  <time dateTime={message.createdAt}>{formatStamp(message.createdAt)}</time>
-                  <button className={`status status-${message.status}`} type="button" onClick={() => api.setMessageStatus(message.id, nextStatus(message.status))} aria-label={`Status ${message.status}`}>
-                    {message.status}
-                  </button>
-                </div>
-              </article>
-            )
-          })}
-        </div>
+        {data.messages.length > 0 && (
+          <div ref={threadRef} className="thread">
+            {data.messages.map((message) => {
+              const person = data.people.find((item) => item.id === message.personId)
+              const pip = message.authorKind === 'assistant'
+              const name = pip ? 'House Pip' : person?.name ?? message.authorLabel
+              return (
+                <article key={message.id} className={`bubble ${pip ? 'pip' : 'person'}`} style={pip ? undefined : { boxShadow: `inset 3px 0 0 ${person?.color ?? '#e7d3c3'}` }}>
+                  <p className="kicker">{pip ? <Face avatar="pip" color="#e8895a" size={24} /> : <PersonMark person={person} size={24} />}{name}</p>
+                  <p>{message.body}</p>
+                  <div className="bubble-meta">
+                    <time dateTime={message.createdAt}>{formatStamp(message.createdAt)}</time>
+                    <button className={`status status-${message.status}`} type="button" onClick={() => api.setMessageStatus(message.id, nextStatus(message.status))} aria-label={`Status ${message.status}`}>
+                      {message.status}
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
       </section>
       <form className="composer" onSubmit={(event) => {
         event.preventDefault()
