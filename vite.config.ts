@@ -23,9 +23,9 @@ export default defineConfig({
           { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-          { name: 'Today', short_name: 'Today', url: '/#today', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-          { name: 'Add reminder', short_name: 'Reminder', url: '/?compose=reminder#inbox', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-          { name: 'Inbox', short_name: 'Inbox', url: '/#inbox', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Today', short_name: 'Today', description: 'Chores, dinner, and plans for today', url: '/#today', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Add reminder', short_name: 'Reminder', description: 'Write a reminder', url: '/?compose=reminder#inbox', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Inbox', short_name: 'Inbox', description: 'Notes and House Pip', url: '/#inbox', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
         ],
       },
       workbox: {
