@@ -19,6 +19,8 @@ import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { cycleStatus, isTab, type Tab } from './types.ts'
 import { PersonMark } from './components/Face.tsx'
+import { OptionsSheet } from './components/OptionsSheet.tsx'
+import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 
 const TITLES: Record<Tab, string> = {
   today: 'Today',
@@ -46,10 +48,34 @@ function Shell() {
     return isTab(hash) ? hash : 'today'
   })
   const [carry, setCarry] = useState(() => window.location.hash === '#carry')
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [weekStart, setWeekStart] = useState(() => saturdayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
   const [cheer, setCheer] = useState(0)
   const [announce, setAnnounce] = useState('')
+
+  useEffect(() => {
+    if (!api.data || !api.ready) return
+    const settings = getCalendarSettings()
+    if (settings.enabled && settings.syncOnLaunch && isNativeCalendarSupported()) {
+      void syncDeviceCalendar(api.data, api.saveEvent)
+    }
+  }, [api.data, api.ready])
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const sub = CapApp.addListener('appStateChange', (state) => {
+      if (state.isActive && api.data) {
+        const settings = getCalendarSettings()
+        if (settings.enabled && settings.syncOnLaunch) {
+          void syncDeviceCalendar(api.data, api.saveEvent)
+        }
+      }
+    })
+    return () => {
+      void sub.then((h) => h.remove())
+    }
+  }, [api.data])
 
   useEffect(() => {
     document.title = `Hearth · ${TITLES[tab]}`
@@ -73,6 +99,10 @@ function Shell() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const sub = CapApp.addListener('backButton', () => {
+      if (optionsOpen) {
+        setOptionsOpen(false)
+        return
+      }
       if (window.history.state?.sheetOpen) {
         window.history.back()
         return
@@ -91,7 +121,7 @@ function Shell() {
     return () => {
       void sub.then((handle) => handle.remove())
     }
-  }, [carry, tab])
+  }, [carry, optionsOpen, tab])
 
   function selectTab(next: Tab) {
     if (next === tab && !carry) return
@@ -161,7 +191,19 @@ function Shell() {
             <p className="sub">{data.household.name}</p>
           </div>
           <div className="top-actions">
-            <span className="pill">{api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span className="pill">{api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
+              <button
+                className="icon-btn"
+                type="button"
+                onClick={() => setOptionsOpen(true)}
+                aria-label="Options and settings"
+                title="Options and settings"
+                style={{ width: '32px', height: '32px', fontSize: '1rem', display: 'grid', placeItems: 'center' }}
+              >
+                ⚙️
+              </button>
+            </div>
             <InstallButton />
           </div>
         </header>
@@ -218,12 +260,13 @@ function Shell() {
                 {tab === 'recipes' && <RecipesView />}
                 {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
                 {tab === 'inbox' && <InboxView active />}
-                {tab === 'family' && <FamilyView onOpenCarry={openCarry} />}
+                {tab === 'family' && <FamilyView onOpenCarry={openCarry} onOpenOptions={() => setOptionsOpen(true)} />}
               </>
             )}
           </div>
         </div>
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
+        <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />
       </div>
     </div>
   )
