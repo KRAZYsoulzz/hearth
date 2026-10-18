@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, weekdayIndex } from '../dates.ts'
 import { canSkipDate, describeDays, eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
@@ -11,6 +11,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const api = useHousehold()
   const data = api.data
   const [draft, setDraft] = useState<Draft | null>(null)
+  const closeDraft = useCallback(() => setDraft(null), [])
   if (!data) return null
   const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
@@ -63,8 +64,8 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       </ul>
       <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates, and Skip this day leaves the rest in place.</p>
       <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
-      <Sheet open={Boolean(draft)} title={draft?.id ? 'Edit plan' : 'Add a plan'} onClose={() => setDraft(null)}>
-        {draft && <EventForm draft={draft} setDraft={setDraft} selected={selected} onClose={() => setDraft(null)} />}
+      <Sheet open={Boolean(draft)} title={draft?.id ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
+        {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>
     </div>
   )
@@ -121,9 +122,10 @@ function fromEvent(event: CalendarEvent, selected: string): Draft {
   }
 }
 
-function EventForm({ draft, setDraft, selected, onClose }: { draft: Draft; setDraft: (draft: Draft | null) => void; selected: string; onClose: () => void }) {
+function EventForm({ initial, selected, onClose }: { initial: Draft; selected: string; onClose: () => void }) {
   const api = useHousehold()
   const people = api.data?.people ?? []
+  const [draft, setDraft] = useState<Draft>(initial)
   const [error, setError] = useState<string | null>(null)
 
   return (

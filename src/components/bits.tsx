@@ -1,15 +1,18 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { frequencyLabel } from '../dates.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
 import { Face, PersonMark } from './Face.tsx'
 
 export function Sheet({ open, title, hideTitle = false, onClose, children }: { open: boolean; title: string; hideTitle?: boolean; onClose: () => void; children: ReactNode }) {
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
   useEffect(() => {
     if (!open) return
     window.history.pushState({ sheetOpen: true }, '')
     const onPop = () => {
-      onClose()
+      onCloseRef.current()
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -28,7 +31,7 @@ export function Sheet({ open, title, hideTitle = false, onClose, children }: { o
         window.history.back()
       }
     }
-  }, [open, onClose])
+  }, [open])
   if (!open) return null
   return createPortal(
     <div className="sheet-back" onClick={onClose}>
