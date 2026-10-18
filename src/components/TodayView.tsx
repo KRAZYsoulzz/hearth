@@ -125,7 +125,6 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
                   <div>
                     <strong>{event.title}</strong>
                     <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>
-                    {event.notes && <em>{event.notes}</em>}
                   </div>
                 </div>
                 {canSkipDate(event) && (
