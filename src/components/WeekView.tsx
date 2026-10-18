@@ -124,17 +124,31 @@ function fromEvent(event: CalendarEvent, selected: string): Draft {
 function EventForm({ draft, setDraft, selected, onClose }: { draft: Draft; setDraft: (draft: Draft | null) => void; selected: string; onClose: () => void }) {
   const api = useHousehold()
   const people = api.data?.people ?? []
+  const [error, setError] = useState<string | null>(null)
+
   return (
     <form className="stack" onSubmit={(event) => {
       event.preventDefault()
-      if (!draft.title.trim()) return
-      api.saveEvent({
+      const title = draft.title.trim()
+      if (!title) {
+        setError('Name the plan.')
+        return
+      }
+      if (title.length > 80) {
+        setError('Title must be 80 characters or fewer.')
+        return
+      }
+      if (draft.justThisDate && draft.endDate && draft.endDate < (draft.startDate || selected)) {
+        setError('The end date is before the start.')
+        return
+      }
+      const err = api.saveEvent({
         id: draft.id,
-        title: draft.title,
+        title,
         personId: draft.personId,
-        startTime: draft.startTime || null,
-        endTime: draft.endTime || null,
-        leaveTime: draft.leaveTime || null,
+        startTime: draft.allDay ? null : draft.startTime || null,
+        endTime: draft.allDay ? null : draft.endTime || null,
+        leaveTime: draft.allDay ? null : draft.leaveTime || null,
         notes: draft.notes,
         daysOfWeek: draft.justThisDate ? [] : draft.days,
         eventDate: draft.justThisDate ? draft.startDate || selected : null,
@@ -142,10 +156,14 @@ function EventForm({ draft, setDraft, selected, onClose }: { draft: Draft; setDr
         endDate: draft.endDate || null,
         exceptionDates: draft.exceptionDates,
       })
+      if (err) {
+        setError(err)
+        return
+      }
       onClose()
     }}>
       <label>Title
-        <input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+        <input value={draft.title} onChange={(event) => { setError(null); setDraft({ ...draft, title: event.target.value }) }} />
       </label>
       <p className="kicker">Who</p>
       <PersonChips people={people} value={draft.personId} onChange={(personId) => setDraft({ ...draft, personId })} allowClear emptyLabel="Everyone" />
@@ -172,20 +190,25 @@ function EventForm({ draft, setDraft, selected, onClose }: { draft: Draft; setDr
         <textarea rows={2} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
       </label>
       <label className="checkline">
-        <input type="checkbox" checked={draft.justThisDate} onChange={(event) => setDraft({
-          ...draft,
-          justThisDate: event.target.checked,
-          startDate: event.target.checked ? draft.startDate || selected : draft.startDate,
-        })} />
+        <input type="checkbox" checked={draft.justThisDate} onChange={(event) => {
+          const checked = event.target.checked
+          setError(null)
+          setDraft({
+            ...draft,
+            justThisDate: checked,
+            startDate: checked ? draft.startDate || selected : draft.startDate,
+            endDate: checked && draft.endDate && draft.endDate < (draft.startDate || selected) ? '' : draft.endDate,
+          })
+        }} />
         Just this date
       </label>
       {draft.justThisDate ? (
         <div className="split-fields">
           <label>Starts
-            <input type="date" value={draft.startDate} onChange={(event) => setDraft({ ...draft, startDate: event.target.value })} />
+            <input type="date" value={draft.startDate} onChange={(event) => { setError(null); setDraft({ ...draft, startDate: event.target.value }) }} />
           </label>
           <label>Through
-            <input type="date" value={draft.endDate} min={draft.startDate || undefined} onChange={(event) => setDraft({ ...draft, endDate: event.target.value })} />
+            <input type="date" value={draft.endDate} min={draft.startDate || undefined} onChange={(event) => { setError(null); setDraft({ ...draft, endDate: event.target.value }) }} />
           </label>
         </div>
       ) : (
@@ -193,6 +216,7 @@ function EventForm({ draft, setDraft, selected, onClose }: { draft: Draft; setDr
           <div className="days" aria-label="Repeat days">
             {WEEKDAY_NAMES.map((name, index) => (
               <button key={name} type="button" className="day" aria-pressed={draft.days.includes(index)} onClick={() => {
+                setError(null)
                 const days = draft.days.includes(index) ? draft.days.filter((day) => day !== index) : [...draft.days, index]
                 setDraft({ ...draft, days })
               }}>
@@ -201,7 +225,7 @@ function EventForm({ draft, setDraft, selected, onClose }: { draft: Draft; setDr
             ))}
           </div>
           <label>Repeats until
-            <input type="date" value={draft.endDate} onChange={(event) => setDraft({ ...draft, endDate: event.target.value })} />
+            <input type="date" value={draft.endDate} onChange={(event) => { setError(null); setDraft({ ...draft, endDate: event.target.value }) }} />
           </label>
         </>
       )}
@@ -220,6 +244,7 @@ function EventForm({ draft, setDraft, selected, onClose }: { draft: Draft; setDr
           </div>
         </div>
       )}
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div className="row-actions">
         <button className="btn" type="submit">Save</button>
         {draft.id && <button className="btn danger" type="button" onClick={() => { api.removeEvent(draft.id!); onClose() }}>Remove</button>}

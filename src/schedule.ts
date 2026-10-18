@@ -21,9 +21,17 @@ export function canSkipDate(event: CalendarEvent): boolean {
 }
 
 export function eventsOnDate(events: CalendarEvent[], iso: string): CalendarEvent[] {
-  return events
-    .filter((event) => occursOn(event, iso))
-    .sort((a, b) => sortKey(a) - sortKey(b) || a.title.localeCompare(b.title))
+  const matching = events.filter((event) => occursOn(event, iso))
+  matching.sort((a, b) => (b.eventDate ? 1 : 0) - (a.eventDate ? 1 : 0))
+  const seen = new Set<string>()
+  const deduped: CalendarEvent[] = []
+  for (const event of matching) {
+    const key = `${event.personId ?? 'all'}:${event.title.trim().toLowerCase()}:${event.allDay ? 'all' : event.startTime ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    deduped.push(event)
+  }
+  return deduped.sort((a, b) => sortKey(a) - sortKey(b) || a.title.localeCompare(b.title))
 }
 
 function placedOnCalendar(event: CalendarEvent): boolean {
