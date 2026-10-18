@@ -30,7 +30,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
         return (
           <button key={event.id} className="banner" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
             <strong>{person ? `${person.name}'s ${event.title.toLowerCase()}` : event.title} is not on the calendar yet.</strong>
-            <span>{formatSpan(event)}. {event.notes}</span>
+            <span>{formatSpan(event)}</span>
           </button>
         )
       })}
@@ -38,9 +38,18 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
         <h2>{formatDayHeading(selected)}</h2>
         <button className="text-btn" type="button" onClick={() => setDraft(blank(selected))}>Add</button>
       </div>
-      {dinners.map((meal) => (
-        <p key={meal.id} className="quiet">Dinner{meal.dinnerTime ? ` at ${formatClock(meal.dinnerTime)}` : ''}: {meal.title}</p>
-      ))}
+      {dinners.map((meal) => {
+        const when = formatClock(meal.dinnerTime)
+        return (
+          <p key={meal.id} className="dinner-pill">
+            <DinnerMark />
+            <span className="dinner-pill-copy">
+              <span className="dinner-pill-kicker">{when ? `Dinner at ${when}` : 'Dinner'}</span>
+              <strong>{meal.title}</strong>
+            </span>
+          </p>
+        )
+      })}
       {events.length === 0 && <Empty title="A clear day" body="Nothing repeating lands here. Add a plan if the day needs one." />}
       <ul className="events">
         {events.map((event) => {
@@ -52,7 +61,6 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
                 <div>
                   <strong>{event.title}</strong>
                   <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>
-                  {event.notes && <em>{event.notes}</em>}
                 </div>
               </button>
               {canSkipDate(event) && (
@@ -85,6 +93,14 @@ type Draft = {
   allDay: boolean
   endDate: string
   exceptionDates: string[]
+}
+
+function DinnerMark() {
+  return (
+    <svg className="dinner-mark" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 10c0 4 2.2 6 6 6s6-2 6-6H6zM8 4v4M12 4v4M16 4v4M12 16v4" />
+    </svg>
+  )
 }
 
 function blank(selected: string): Draft {

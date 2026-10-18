@@ -203,6 +203,42 @@ a { color: #8a4b32; }
 }
 .events div { display: flex; flex-direction: column; }
 .events em { color: var(--soft); font-style: normal; }
+.dinner-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 16px 10px 12px;
+  border-radius: 999px;
+  background: #ffe4c8;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px #e7b184, 0 8px 18px rgba(168, 92, 42, 0.08);
+}
+.dinner-mark {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  color: #6f3d24;
+}
+.dinner-pill-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.dinner-pill-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7a4630;
+}
+.dinner-pill strong {
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 .btn, .icon-btn, .chip, .day, .seg button, .tabs button, .text-btn, .swatches button {
   border: 0;
   background: transparent;
