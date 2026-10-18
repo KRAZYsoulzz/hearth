@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { App as CapApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import { CottageScene } from './scene/CottageScene.tsx'
 import { CarryView } from './components/CarryView.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
@@ -67,6 +69,29 @@ function Shell() {
       window.removeEventListener('popstate', onHash)
     }
   }, [tab])
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const sub = CapApp.addListener('backButton', () => {
+      if (window.history.state?.sheetOpen) {
+        window.history.back()
+        return
+      }
+      if (carry) {
+        setCarry(false)
+        window.history.pushState(null, '', window.location.pathname)
+        return
+      }
+      if (tab !== 'today') {
+        selectTab('today')
+        return
+      }
+      void CapApp.exitApp()
+    })
+    return () => {
+      void sub.then((handle) => handle.remove())
+    }
+  }, [carry, tab])
 
   function selectTab(next: Tab) {
     if (next === tab && !carry) return
