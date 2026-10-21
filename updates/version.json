@@ -1,8 +1,8 @@
 {
-  "version": "1.1.1",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.1",
-  "releaseNotes": "Clear stale PWA service worker cache on OTA update",
+  "version": "1.1.2",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.2",
+  "releaseNotes": "Make Inbox chat messages more compact vertically",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21",
-  "checksum": "93119671b47102e2d985814d5f5516a83a95b7a10fc3eddd07340f08aafb4f0e"
+  "checksum": "ec791e4a90b946967ae1b347f43842cb0c10ed57ce9c27e9723a12b7559ccda6"
 }
