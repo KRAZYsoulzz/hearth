@@ -108,6 +108,7 @@ export type GroceryItem = {
 }
 
 export type ShareScope = 'private' | 'global' | 'household'
+export type EventSource = 'manual' | 'device'
 
 export type CalendarEvent = {
   id: string
@@ -127,6 +128,9 @@ export type CalendarEvent = {
   sharedWithHouseholdName?: string | null
   ownerHouseholdId?: string
   ownerHouseholdName?: string
+  source?: EventSource
+  externalId?: string | null
+  externalCalendarId?: string | null
 }
 
 export type Message = {
@@ -200,6 +204,7 @@ export type Data = {
   recipes: Recipe[]
   pushDevices: PushDevice[]
   calendarFeeds: CalendarFeed[]
+  syncIgnores: string[]
 }
 
 export function isAvatar(value: string): value is AvatarId {

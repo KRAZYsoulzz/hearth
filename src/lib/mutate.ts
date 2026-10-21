@@ -20,6 +20,7 @@ import type {
   AvatarId,
   CalendarFeed,
   CalendarEvent,
+  EventSource,
   ChoreInstance,
   Data,
   Household,
@@ -330,6 +331,9 @@ export type EventInput = {
   exceptionDates: string[]
   shareScope?: ShareScope
   sharedWithHouseholdId?: string | null
+  source?: EventSource
+  externalId?: string | null
+  externalCalendarId?: string | null
 }
 
 export function saveEvent(data: Data, input: EventInput): Result {
@@ -342,6 +346,10 @@ export function saveEvent(data: Data, input: EventInput): Result {
   const allDay = input.allDay
   const shareScope: ShareScope = input.shareScope ?? 'private'
   const sharedWithHouseholdId = shareScope === 'household' ? (input.sharedWithHouseholdId || null) : null
+  const existing = input.id ? data.events.find((item) => item.id === input.id) : undefined
+  const source: EventSource = input.source ?? existing?.source ?? 'manual'
+  const externalId = input.externalId !== undefined ? input.externalId : (existing?.externalId ?? null)
+  const externalCalendarId = input.externalCalendarId !== undefined ? input.externalCalendarId : (existing?.externalCalendarId ?? null)
   const event: CalendarEvent = {
     id: input.id ?? uid(),
     title,
@@ -357,6 +365,9 @@ export function saveEvent(data: Data, input: EventInput): Result {
     exceptionDates: [...new Set(input.exceptionDates)].sort(),
     shareScope,
     sharedWithHouseholdId,
+    source,
+    externalId,
+    externalCalendarId,
   }
   if (input.id) {
     if (!data.events.some((item) => item.id === input.id)) return fail(data, 'That plan is gone.')
@@ -407,6 +418,9 @@ function eventPatch(event: CalendarEvent): Record<string, unknown> {
     exception_dates: event.exceptionDates,
     share_scope: event.shareScope ?? 'private',
     shared_with_household_id: event.sharedWithHouseholdId ?? null,
+    source: event.source ?? 'manual',
+    external_id: event.externalId ?? null,
+    external_calendar_id: event.externalCalendarId ?? null,
   }
 }
 
@@ -669,8 +683,16 @@ function feedToken(): string {
 }
 
 export function removeEvent(data: Data, id: string): Result {
+  const current = data.events.find((event) => event.id === id)
+  const nextIgnores = current?.externalId && !data.syncIgnores.includes(current.externalId)
+    ? [...data.syncIgnores, current.externalId]
+    : data.syncIgnores
   return {
-    data: { ...data, events: data.events.filter((event) => event.id !== id) },
+    data: {
+      ...data,
+      events: data.events.filter((event) => event.id !== id),
+      syncIgnores: nextIgnores,
+    },
     changes: [{ type: 'delete', table: 'events', id }],
   }
 }

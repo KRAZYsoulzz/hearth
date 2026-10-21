@@ -114,6 +114,7 @@ function formatISOTime(ms: number): string {
 
 export type SyncResult = {
   syncedCount: number
+  updatedCount: number
   duplicateCount: number
   error?: string
 }
@@ -125,12 +126,12 @@ export async function syncDeviceCalendar(
 ): Promise<SyncResult> {
   const settings = overrideSettings ?? getCalendarSettings()
   if (!isNativeCalendarSupported()) {
-    return { syncedCount: 0, duplicateCount: 0, error: 'Device calendar sync is available in the native Android app.' }
+    return { syncedCount: 0, updatedCount: 0, duplicateCount: 0, error: 'Device calendar sync is available in the native Android app.' }
   }
 
   const hasPerm = await checkOrRequestCalendarPermission()
   if (!hasPerm) {
-    return { syncedCount: 0, duplicateCount: 0, error: 'Calendar permission was not granted by Android.' }
+    return { syncedCount: 0, updatedCount: 0, duplicateCount: 0, error: 'Calendar permission was not granted by Android.' }
   }
 
   try {
@@ -146,11 +147,16 @@ export async function syncDeviceCalendar(
     if (!deviceEvents || deviceEvents.length === 0) {
       settings.lastSyncAt = new Date().toISOString()
       saveCalendarSettings(settings)
-      return { syncedCount: 0, duplicateCount: 0 }
+      return { syncedCount: 0, updatedCount: 0, duplicateCount: 0 }
     }
 
     let syncedCount = 0
+    let updatedCount = 0
     let duplicateCount = 0
+
+    // Only our own hearth's rows can be claimed or updated (shared/global rows belong to others).
+    const workingEvents = data.events.filter((e) => !e.ownerHouseholdId || e.ownerHouseholdId === data.household.id)
+    const syncIgnores = data.syncIgnores ?? []
 
     for (const devEvent of deviceEvents) {
       // Filter by selected calendars if specific ones are chosen
@@ -165,14 +171,105 @@ export async function syncDeviceCalendar(
       const eventTitle = (devEvent.title ?? '').trim()
       if (!eventTitle) continue
 
+      const externalId = `${devEvent.id}:${devEvent.startDate}`
+      if (syncIgnores.includes(externalId)) {
+        continue
+      }
+
       const eventDate = formatISODate(devEvent.startDate)
       const allDay = Boolean(devEvent.isAllDay)
       const startTime = allDay ? null : formatISOTime(devEvent.startDate)
       const endTime = allDay || !devEvent.endDate ? null : formatISOTime(devEvent.endDate)
 
-      // Deduplication check
+      const calendar = devEvent.calendarId ? calendarMap.get(devEvent.calendarId) : undefined
+
+      const notesParts: string[] = []
+      if (devEvent.description?.trim()) notesParts.push(devEvent.description.trim())
+      if (devEvent.location?.trim()) notesParts.push(`📍 ${devEvent.location.trim()}`)
+      if (calendar?.title?.trim()) notesParts.push(`📅 ${calendar.title.trim()}`)
+      const notes = notesParts.join('\n')
+
+      const existingWithExternalId = workingEvents.find((e) => e.externalId === externalId)
+
+      if (existingWithExternalId) {
+        const changed =
+          existingWithExternalId.title !== eventTitle ||
+          existingWithExternalId.eventDate !== eventDate ||
+          existingWithExternalId.startTime !== startTime ||
+          existingWithExternalId.endTime !== endTime ||
+          existingWithExternalId.allDay !== allDay ||
+          existingWithExternalId.notes !== notes
+
+        if (changed) {
+          const err = saveEvent({
+            id: existingWithExternalId.id,
+            title: eventTitle,
+            personId: existingWithExternalId.personId,
+            startTime,
+            endTime,
+            leaveTime: existingWithExternalId.leaveTime,
+            notes,
+            daysOfWeek: existingWithExternalId.daysOfWeek ?? [],
+            eventDate,
+            allDay,
+            endDate: existingWithExternalId.endDate,
+            exceptionDates: existingWithExternalId.exceptionDates ?? [],
+            shareScope: existingWithExternalId.shareScope,
+            sharedWithHouseholdId: existingWithExternalId.sharedWithHouseholdId,
+            source: 'device',
+            externalId,
+            externalCalendarId: devEvent.calendarId ?? existingWithExternalId.externalCalendarId ?? null,
+          })
+          if (!err) {
+            updatedCount++
+            existingWithExternalId.title = eventTitle
+            existingWithExternalId.eventDate = eventDate
+            existingWithExternalId.startTime = startTime
+            existingWithExternalId.endTime = endTime
+            existingWithExternalId.allDay = allDay
+            existingWithExternalId.notes = notes
+          }
+        }
+        continue
+      }
+
+      const legacy = workingEvents.find(
+        (e) => !e.externalId && e.title.trim().toLowerCase() === eventTitle.toLowerCase() && e.eventDate === eventDate,
+      )
+
+      if (legacy) {
+        const err = saveEvent({
+          id: legacy.id,
+          title: legacy.title,
+          personId: legacy.personId,
+          startTime: legacy.startTime,
+          endTime: legacy.endTime,
+          leaveTime: legacy.leaveTime,
+          notes: legacy.notes,
+          daysOfWeek: legacy.daysOfWeek ?? [],
+          eventDate: legacy.eventDate,
+          allDay: legacy.allDay,
+          endDate: legacy.endDate,
+          exceptionDates: legacy.exceptionDates ?? [],
+          shareScope: legacy.shareScope,
+          sharedWithHouseholdId: legacy.sharedWithHouseholdId,
+          source: 'device',
+          externalId,
+          externalCalendarId: devEvent.calendarId ?? null,
+        })
+        if (!err) {
+          updatedCount++
+          legacy.source = 'device'
+          legacy.externalId = externalId
+          legacy.externalCalendarId = devEvent.calendarId ?? null
+        }
+        continue
+      }
+
+      // Deduplication check: Keep the preventDuplicates check only for events without external ids
       if (settings.preventDuplicates) {
-        const isDuplicate = data.events.some((existing) => {
+        const isDuplicate = workingEvents.some((existing) => {
+          if (existing.externalId) return false
           const sameTitle = existing.title.trim().toLowerCase() === eventTitle.toLowerCase()
           if (!sameTitle) return false
 
@@ -199,13 +296,7 @@ export async function syncDeviceCalendar(
         }
       }
 
-      const calendar = devEvent.calendarId ? calendarMap.get(devEvent.calendarId) : undefined
       const personId = resolvePersonForEvent(devEvent, calendar, data.people, settings)
-
-      const notesParts: string[] = []
-      if (devEvent.description?.trim()) notesParts.push(devEvent.description.trim())
-      if (devEvent.location?.trim()) notesParts.push(`📍 ${devEvent.location.trim()}`)
-      if (calendar?.title?.trim()) notesParts.push(`📅 ${calendar.title.trim()}`)
 
       const input: EventInput = {
         title: eventTitle,
@@ -213,26 +304,46 @@ export async function syncDeviceCalendar(
         startTime,
         endTime,
         leaveTime: null,
-        notes: notesParts.join('\n'),
+        notes,
         daysOfWeek: [],
         eventDate,
         allDay,
         endDate: null,
         exceptionDates: [],
+        source: 'device',
+        externalId,
+        externalCalendarId: devEvent.calendarId ?? null,
       }
 
       const err = saveEvent(input)
       if (!err) {
         syncedCount++
+        workingEvents.push({
+          id: 'temp-' + externalId,
+          title: eventTitle,
+          personId,
+          startTime,
+          endTime,
+          leaveTime: null,
+          notes,
+          daysOfWeek: [],
+          eventDate,
+          allDay,
+          endDate: null,
+          exceptionDates: [],
+          source: 'device',
+          externalId,
+          externalCalendarId: devEvent.calendarId ?? null,
+        })
       }
     }
 
     settings.lastSyncAt = new Date().toISOString()
     saveCalendarSettings(settings)
 
-    return { syncedCount, duplicateCount }
+    return { syncedCount, updatedCount, duplicateCount }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    return { syncedCount: 0, duplicateCount: 0, error: msg }
+    return { syncedCount: 0, updatedCount: 0, duplicateCount: 0, error: msg }
   }
 }
