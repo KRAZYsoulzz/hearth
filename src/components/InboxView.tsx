@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { combineLocal, formatDue, formatStamp, splitLocal, todayISO } from '../dates.ts'
 import { repeatLabel } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Reminder, Repeat } from '../types.ts'
+import type { MessageAddressee, Reminder, Repeat } from '../types.ts'
 import { PersonChips, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 
@@ -10,6 +10,10 @@ export function InboxView({ active }: { active: boolean }) {
   const api = useHousehold()
   const data = api.data
   const [speaker, setSpeaker] = useState<string | null>(() => localStorage.getItem('hearth.speaker'))
+  const [addressee, setAddressee] = useState<MessageAddressee>(() => {
+    const saved = localStorage.getItem('hearth.addressee')
+    return saved === 'pip' ? 'pip' : 'house_pip'
+  })
   const [text, setText] = useState('')
   const [showDone, setShowDone] = useState(false)
   const [draft, setDraft] = useState<ReminderDraft | null>(null)
@@ -53,10 +57,32 @@ export function InboxView({ active }: { active: boolean }) {
             <h3 className="subhead">Household Chat</h3>
             <p className="meta">Leave a note for {data.household.assistantName || 'House Pip'} or the family</p>
           </div>
-          <span className="inbox-bot-pill">
-            <Face avatar="pip" color="#e8895a" size={20} />
-            {data.household.assistantName || 'House Pip'}
-          </span>
+          <div className="chips" role="group" aria-label="Addressing">
+            <button
+              type="button"
+              className="chip inbox-bot-pill"
+              aria-pressed={addressee === 'house_pip'}
+              onClick={() => {
+                setAddressee('house_pip')
+                localStorage.setItem('hearth.addressee', 'house_pip')
+              }}
+            >
+              <Face avatar="pip" color="#e8895a" size={20} />
+              {data.household.assistantName || 'House Pip'}
+            </button>
+            <button
+              type="button"
+              className="chip inbox-bot-pill"
+              aria-pressed={addressee === 'pip'}
+              onClick={() => {
+                setAddressee('pip')
+                localStorage.setItem('hearth.addressee', 'pip')
+              }}
+            >
+              <Face avatar="pip" color="#e8895a" size={20} />
+              Pip
+            </button>
+          </div>
         </div>
         {data.messages.length === 0 ? (
           <div className="thread-empty">
@@ -80,7 +106,12 @@ export function InboxView({ active }: { active: boolean }) {
                     style={pip ? undefined : { borderLeft: `3.5px solid ${person?.color ?? '#e8895a'}` }}
                   >
                     <div className="bubble-top">
-                      <strong className="bubble-author">{name}</strong>
+                      <strong className="bubble-author">
+                        {name}
+                        {!pip && message.addressee === 'pip' && (
+                          <span className="bubble-time"> to Pip</span>
+                        )}
+                      </strong>
                       <time className="bubble-time" dateTime={message.createdAt}>{formatStamp(message.createdAt)}</time>
                     </div>
                     <p className="bubble-body">{message.body}</p>
@@ -105,7 +136,7 @@ export function InboxView({ active }: { active: boolean }) {
         <form className="composer" onSubmit={(event) => {
           event.preventDefault()
           if (!chosen) return
-          api.sendMessage(chosen, text)
+          api.sendMessage(chosen, text, addressee)
           setText('')
           localStorage.setItem('hearth.speaker', chosen)
         }}>
@@ -117,7 +148,7 @@ export function InboxView({ active }: { active: boolean }) {
             <input
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder={chosen ? `Message ${data.household.assistantName || 'House Pip'} or the family…` : 'Add a person first'}
+              placeholder={!chosen ? 'Add a person first' : addressee === 'pip' ? 'Message Pip…' : `Message ${data.household.assistantName || 'House Pip'} or the family…`}
               aria-label="Message"
             />
             <button className="btn" type="submit" disabled={!chosen || !text.trim()}>Send</button>

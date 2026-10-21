@@ -70,10 +70,14 @@ When a Grok Bot is deployed for a household, it should execute the following set
 ## 3. Core Operational Responsibilities
 
 ### A. The Inbox (`messages`)
-Family members communicate with the bot through the app's **Inbox** tab.
-- **Poll for new messages**:
+Family members communicate with the bot through the app's **Inbox** tab. Messages can be addressed to the household assistant (`addressee = 'house_pip'`) or directly to Pip (`addressee = 'pip'`).
+- **House Pip**: Must ignore `addressee=pip` messages and only process `addressee=house_pip`.
   ```http
-  GET /rest/v1/messages?household_id=eq.<HOUSEHOLD_ID>&status=eq.new&author_kind=eq.person&order=created_at.asc
+  GET /rest/v1/messages?household_id=eq.<HOUSEHOLD_ID>&status=eq.new&author_kind=eq.person&addressee=eq.house_pip&order=created_at.asc
+  ```
+- **Pip**: Reads messages with `addressee=eq.pip` filtered by `household_id=eq.<HOUSEHOLD_ID>`:
+  ```http
+  GET /rest/v1/messages?household_id=eq.<HOUSEHOLD_ID>&status=eq.new&author_kind=eq.person&addressee=eq.pip&order=created_at.asc
   ```
 - **Process the request**:
   - If they ask for dinner: create or update a row in `meals` or `recipes`.
@@ -81,15 +85,17 @@ Family members communicate with the bot through the app's **Inbox** tab.
   - If they ask for a reminder: create a row in `reminders`.
   - If they ask for a schedule change: update `events`.
 - **Reply and acknowledge**:
+  Both House Pip and Pip reply via the existing bot posting path (`POST /rest/v1/messages`, `author_kind: "assistant"`, always filtered by `household_id`):
   ```http
   POST /rest/v1/messages
   {
     "household_id": "<HOUSEHOLD_ID>",
     "author_kind": "assistant",
     "person_id": null,
-    "author_label": "<ASSISTANT_NAME>",
+    "author_label": "<ASSISTANT_NAME_OR_PIP>",
     "body": "I've added Chicken Alfredo to Tuesday's dinner and put Katie on prep!",
-    "status": "handled"
+    "status": "handled",
+    "addressee": "<house_pip_OR_pip>"
   }
   ```
   And mark the user's message as handled:
@@ -183,4 +189,4 @@ All recipe cards across all hearths must adhere to this consistent format so the
 - **Row-Level Security**: The bot signs in as a household member, so RLS restricts it to its own household just like the app. Never use the `service_role` key in a bot; it bypasses RLS and exposes every family.
 
 ## Inbox wake-ups
-Hearth POSTs to your webhook routine when a person posts to the inbox (see docs/INBOX_WEBHOOK.md). Payload has household_id, message_id, author, preview, created_at. Read the full message via the API, reply as author_kind assistant. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.
+Hearth POSTs to the target bot webhook when a person posts to the inbox (see `docs/INBOX_WEBHOOK.md`). Payload has `household_id`, `message_id`, `author`, `addressee`, `preview`, `created_at`. Read the full message via the API, reply as `author_kind: "assistant"` (`author_label: "Pip"` and `addressee: "pip"` when responding as Pip, or the household assistant name and `addressee: "house_pip"` for House Pip). House Pip ignores `addressee=pip` messages. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.
