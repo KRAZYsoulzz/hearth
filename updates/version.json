@@ -1,8 +1,8 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
-  "releaseNotes": "Over-the-air update",
+  "releaseNotes": "Today tab plan editing, shared recipe sanitization, and POSIX zip fix",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21",
-  "checksum": "61e52d23a8e04fe0ca86a463d7bc9cc69f318470954ca6ae8f059e246cc2e35d"
+  "checksum": "0d2a4dc4b153726aa1245b941ab69ecbe20613a3c62976bb0e1ac9bece5fcc21"
 }
