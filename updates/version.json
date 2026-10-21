@@ -1,8 +1,8 @@
 {
-  "version": "1.1.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
-  "releaseNotes": "Redesign Inbox chat window and show selected calendar count",
+  "version": "1.1.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.1",
+  "releaseNotes": "Clear stale PWA service worker cache on OTA update",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21",
-  "checksum": "925f3c24594d0b18adc50f83c1d05b08dffbce01067dcb9cb39ae9f594a76ec4"
+  "checksum": "93119671b47102e2d985814d5f5516a83a95b7a10fc3eddd07340f08aafb4f0e"
 }
