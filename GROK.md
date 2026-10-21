@@ -22,15 +22,20 @@ Not every Grok Bot is named "Pip". The bot can give itself whatever name the fam
 
 When a Grok Bot is deployed for a household, it should execute the following setup sequence:
 
-1. **Verify Connection**:
-   - `SUPABASE_URL`: Base REST endpoint (e.g., `https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1`).
-   - Headers required on every request:
+1. **Connect as a household member (never the service role key)**:
+   - Base URL: `https://esptevwgjgfvwdxwesgs.supabase.co`
+   - Public key: `sb_publishable_j7d7CLZxW9KOezSpcoIbKg_kczS6szT` (safe to share)
+   - Create a bot sign-in: `POST /auth/v1/signup` with `apikey: <public key>`, body `{}`. Save the returned `refresh_token` as a secret.
+   - Join the hearth: `POST /rest/v1/rpc/join_household` with `Authorization: Bearer <access_token>`, body `{"p_passcode": "<household passcode>"}`. It returns the `household_id`.
+   - Each run, refresh the token: `POST /auth/v1/token?grant_type=refresh_token`, body `{"refresh_token": "..."}`.
+   - Headers on every request:
      ```http
-     apikey: <SERVICE_ROLE_KEY>
-     Authorization: Bearer <SERVICE_ROLE_KEY>
+     apikey: <PUBLIC_KEY>
+     Authorization: Bearer <ACCESS_TOKEN>
      Content-Type: application/json
      Prefer: return=representation
      ```
+   - Row Level Security limits the bot to its own household. Never use or ask for the service role key.
 2. **Assign Bot Name**:
    Update `households`:
    ```http
@@ -175,4 +180,4 @@ All recipe cards across all hearths must adhere to this consistent format so the
 ## 5. Security & Isolation Rules
 
 - **Zero Cross-Talk**: Never query without `household_id=eq.<HOUSEHOLD_ID>`.
-- **Row-Level Security**: The app's mobile clients are restricted by RLS to their own household. As the bot using the `service_role` key, you have full access across the project—meaning **you are the guardian of household privacy**. Never leak or mention events, notes, or messages from one household into another.
+- **Row-Level Security**: The bot signs in as a household member, so RLS restricts it to its own household just like the app. Never use the `service_role` key in a bot; it bypasses RLS and exposes every family.
