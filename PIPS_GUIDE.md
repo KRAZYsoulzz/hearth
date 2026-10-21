@@ -113,3 +113,6 @@ How to use the profiles:
 3. Connect Google Calendar (and Gmail if email summaries are wanted).
 4. Pick the store, pickup day, and weekly budget, and decide whether grocery checkout needs approval every time.
 5. The single bot sets up the daily routines (morning debrief, Sunday preview, cook-night reminders, hourly inbox checks).
+
+## Inbox wake-ups
+Hearth POSTs to your webhook routine when a person posts to the inbox (see docs/INBOX_WEBHOOK.md). Payload has household_id, message_id, author, preview, created_at. Read the full message via the API, reply as author_kind assistant. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.
