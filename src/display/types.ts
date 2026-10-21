@@ -54,6 +54,14 @@ export type DisplayRecipe = {
   footer: string
 }
 
+export type DisplayPipMessage = {
+  id: string
+  author_kind: 'person' | 'assistant'
+  author_label: string
+  body: string
+  created_at: string
+}
+
 export type DisplayData = {
   today: string
   household: DisplayHousehold
