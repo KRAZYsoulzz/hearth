@@ -65,7 +65,7 @@ a { color: #8a4b32; }
 
 .app { min-height: 100dvh; }
 .scroll {
-  padding: 14px 14px calc(88px + env(safe-area-inset-bottom));
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(88px + env(safe-area-inset-bottom));
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
