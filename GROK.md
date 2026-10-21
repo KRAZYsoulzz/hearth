@@ -74,10 +74,14 @@ When a Grok Bot is deployed for a household, it should execute the following set
 ## 3. Core Operational Responsibilities
 
 ### A. The Inbox (`messages`)
-Family members communicate with the bot through the app's **Inbox** tab.
-- **Poll for new messages**:
+Family members communicate with the bot through the app's **Inbox** tab. Messages can be addressed to the household assistant (`addressee = 'house_pip'`) or directly to Pip (`addressee = 'pip'`).
+- **House Pip**: Must ignore `addressee=pip` messages and only process `addressee=house_pip`.
   ```http
-  GET /rest/v1/messages?household_id=eq.<HOUSEHOLD_ID>&status=eq.new&author_kind=eq.person&order=created_at.asc
+  GET /rest/v1/messages?household_id=eq.<HOUSEHOLD_ID>&status=eq.new&author_kind=eq.person&addressee=eq.house_pip&order=created_at.asc
+  ```
+- **Pip**: Reads messages with `addressee=eq.pip` filtered by `household_id=eq.<HOUSEHOLD_ID>`:
+  ```http
+  GET /rest/v1/messages?household_id=eq.<HOUSEHOLD_ID>&status=eq.new&author_kind=eq.person&addressee=eq.pip&order=created_at.asc
   ```
 - **Process the request**:
   - If they ask for dinner: create or update a row in `meals` or `recipes`.
@@ -85,15 +89,17 @@ Family members communicate with the bot through the app's **Inbox** tab.
   - If they ask for a reminder: create a row in `reminders`.
   - If they ask for a schedule change: update `events`.
 - **Reply and acknowledge**:
+  Both House Pip and Pip reply via the existing bot posting path (`POST /rest/v1/messages`, `author_kind: "assistant"`, always filtered by `household_id`):
   ```http
   POST /rest/v1/messages
   {
     "household_id": "<HOUSEHOLD_ID>",
     "author_kind": "assistant",
     "person_id": null,
-    "author_label": "<ASSISTANT_NAME>",
+    "author_label": "<ASSISTANT_NAME_OR_PIP>",
     "body": "I've added Chicken Alfredo to Tuesday's dinner and put Katie on prep!",
-    "status": "handled"
+    "status": "handled",
+    "addressee": "<house_pip_OR_pip>"
   }
   ```
   And mark the user's message as handled:
@@ -235,11 +241,13 @@ When onboarding or getting to know a household, ask the owner about each family 
 ### 4. How to Control the Hearth App (API Actions)
 
 1. Inbox & Two-Way Messaging:
-   - Check new messages from family members:
-     GET https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1/messages?household_id=eq.b26c69c0-5a09-4a6b-b0aa-df640201524a&status=eq.new&author_kind=eq.person
+   - Check new messages from family members (House Pip ignores addressee=pip):
+     GET https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1/messages?household_id=eq.b26c69c0-5a09-4a6b-b0aa-df640201524a&status=eq.new&author_kind=eq.person&addressee=eq.house_pip
+   - Check new messages addressed to Pip:
+     GET https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1/messages?household_id=eq.b26c69c0-5a09-4a6b-b0aa-df640201524a&status=eq.new&author_kind=eq.person&addressee=eq.pip
    - Reply to the family in the Hearth inbox:
      POST https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1/messages
-     Body: {"household_id": "b26c69c0-5a09-4a6b-b0aa-df640201524a", "author_kind": "assistant", "author_label": "<YOUR_BOT_NAME>", "body": "Got it! Added Chicken Alfredo to Tuesday's dinner.", "status": "handled"}
+     Body: {"household_id": "b26c69c0-5a09-4a6b-b0aa-df640201524a", "author_kind": "assistant", "author_label": "<YOUR_BOT_NAME_OR_Pip>", "body": "Got it! Added Chicken Alfredo to Tuesday's dinner.", "status": "handled", "addressee": "house_pip"}
    - Mark the user's message as handled:
      PATCH https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1/messages?id=eq.<MESSAGE_ID>
      Body: {"status": "handled"}
@@ -281,4 +289,4 @@ When onboarding or getting to know a household, ask the owner about each family 
 - **Supabase API Secret Key**: `sb_secret_11ia6KUCTiR7KD6fcr5nHA_ho0FZJzD`
 
 ## Inbox wake-ups
-Hearth POSTs to your webhook routine when a person posts to the inbox (see docs/INBOX_WEBHOOK.md). Payload has household_id, message_id, author, preview, created_at. Read the full message via the API, reply as author_kind assistant. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.
+Hearth POSTs to the target bot webhook when a person posts to the inbox (see `docs/INBOX_WEBHOOK.md`). Payload has `household_id`, `message_id`, `author`, `addressee`, `preview`, `created_at`. Read the full message via the API, reply as `author_kind: "assistant"` (`author_label: "Pip"` and `addressee: "pip"` when responding as Pip, or household assistant name and `addressee: "house_pip"` for House Pip). Your own replies never trigger it. House Pip should ignore `addressee=pip` messages; Pip reads messages with `addressee=eq.pip` filtered by `household_id=eq.<id>`. No hourly inbox polling needed once enabled; a once-daily safety check is enough.

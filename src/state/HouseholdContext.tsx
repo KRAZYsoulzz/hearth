@@ -49,7 +49,7 @@ import {
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
 import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
-import type { AvatarId, CalendarFeed, Data, Household, MessageStatus, NotifyPrefs, Status } from '../types.ts'
+import type { AvatarId, CalendarFeed, Data, Household, MessageAddressee, MessageStatus, NotifyPrefs, Status } from '../types.ts'
 
 type State = {
   ready: boolean
@@ -95,7 +95,7 @@ type Api = State & {
   removeRecipe: (id: string) => void
   addIngredientsToGroceries: (recipeId: string) => void
   uploadRecipePhoto: (recipeId: string, file: File) => Promise<string>
-  sendMessage: (personId: string, text: string) => void
+  sendMessage: (personId: string, text: string, addressee?: MessageAddressee) => void
   setMessageStatus: (id: string, status: MessageStatus) => void
   markPipSeen: () => void
   dismissNote: (id: string) => void
@@ -328,7 +328,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         throw error
       }
     },
-    sendMessage: (personId, text) => commit((data) => sendMessage(data, personId, text)),
+    sendMessage: (personId, text, addressee) => commit((data) => sendMessage(data, personId, text, addressee)),
     setMessageStatus: (id, next) => commit((data) => setMessageStatus(data, id, next)),
     markPipSeen: () => commit((data) => markPipSeen(data)),
     dismissNote: (id) => commit((data) => dismissNote(data, id)),

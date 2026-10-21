@@ -231,37 +231,39 @@ function Shell() {
           </p>
         )}
         <div className="split">
-          <div className="stage-col">
-            <div className={`stage ${compact ? 'compact' : ''}`}>
-              <CottageScene
-                people={people}
-                chores={data.chores}
-                instances={scene.instances}
-                showCharms={tab === 'today' || tab === 'chores'}
-                showTable={tab === 'today' || tab === 'meals'}
-                mealTitle={scene.mealTitle}
-                showMailbox={tab === 'inbox'}
-                reminderCount={tab === 'today' || tab === 'inbox' ? scene.reminderCount : 0}
-                doneCount={scene.doneCount}
-                cheer={cheer}
-                onCycle={(id) => {
-                  const instance = data.instances.find((item) => item.id === id)
-                  if (!instance) return
-                  const next = cycleStatus(instance.status)
-                  api.setInstance(id, { status: next })
-                  if (next === 'done') {
-                    const chore = data.chores.find((item) => item.id === instance.choreId)
-                    if (chore) celebrate(chore.name)
-                  }
-                }}
-              />
+          {tab !== 'inbox' && (
+            <div className="stage-col">
+              <div className={`stage ${compact ? 'compact' : ''}`}>
+                <CottageScene
+                  people={people}
+                  chores={data.chores}
+                  instances={scene.instances}
+                  showCharms={tab === 'today' || tab === 'chores'}
+                  showTable={tab === 'today' || tab === 'meals'}
+                  mealTitle={scene.mealTitle}
+                  showMailbox={false}
+                  reminderCount={tab === 'today' ? scene.reminderCount : 0}
+                  doneCount={scene.doneCount}
+                  cheer={cheer}
+                  onCycle={(id) => {
+                    const instance = data.instances.find((item) => item.id === id)
+                    if (!instance) return
+                    const next = cycleStatus(instance.status)
+                    api.setInstance(id, { status: next })
+                    if (next === 'done') {
+                      const chore = data.chores.find((item) => item.id === instance.choreId)
+                      if (chore) celebrate(chore.name)
+                    }
+                  }}
+                />
+              </div>
+              <ul className="legend">
+                {people.map((person) => (
+                  <li key={person.id}><PersonMark person={person} size={36} bob />{person.name}</li>
+                ))}
+              </ul>
             </div>
-            <ul className="legend">
-              {people.map((person) => (
-                <li key={person.id}><PersonMark person={person} size={36} bob />{person.name}</li>
-              ))}
-            </ul>
-          </div>
+          )}
           <div className="panel">
             {carry ? <CarryView onBack={() => selectTab(tab)} /> : (
               <>
