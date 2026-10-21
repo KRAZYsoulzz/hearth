@@ -10,9 +10,14 @@ import '@fontsource/fredoka/latin-500.css'
 import '@fontsource/fredoka/latin-700.css'
 import './index.css'
 import App from './App.tsx'
+import { DisplayApp } from './display/DisplayApp.tsx'
 import { notifyReady } from './lib/updater.ts'
 
-void notifyReady()
+const isDisplay = typeof window !== 'undefined' && window.location.pathname.startsWith('/display')
+
+if (!isDisplay) {
+  void notifyReady()
+}
 
 // Prevent pinch-to-zoom and gesture zooming on mobile devices
 if (typeof window !== 'undefined') {
@@ -28,6 +33,6 @@ if (typeof window !== 'undefined') {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {isDisplay ? <DisplayApp /> : <App />}
   </StrictMode>,
 )

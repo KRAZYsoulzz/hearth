@@ -1,14 +1,22 @@
-export const AVATARS = ['gage', 'alexa', 'lilah', 'bear', 'cat', 'star', 'flower', 'sun', 'sprout'] as const
-export type AvatarId = (typeof AVATARS)[number]
+export const PICKER_AVATARS = ['man', 'woman', 'boy', 'girl', 'bear', 'dog', 'cat', 'bunny'] as const
+export const ALL_AVATARS = ['man', 'woman', 'boy', 'girl', 'bear', 'dog', 'cat', 'bunny', 'gage', 'alexa', 'lilah', 'star', 'flower', 'sun', 'sprout'] as const
+export const AVATARS = ALL_AVATARS
+export type AvatarId = (typeof ALL_AVATARS)[number]
 
 export const COLORS = ['#2f6f62', '#e07a4c', '#f4a3c2', '#e2b043', '#6a8fce', '#8a6bab', '#d4656a', '#5e9e86'] as const
 
 export const AVATAR_LABELS: Record<AvatarId, string> = {
-  gage: 'Gage',
-  alexa: 'Alexa',
-  lilah: 'Lilah',
+  man: 'Man',
+  woman: 'Woman',
+  boy: 'Boy',
+  girl: 'Girl',
   bear: 'Bear',
+  dog: 'Dog',
   cat: 'Cat',
+  bunny: 'Bunny',
+  gage: 'Man',
+  alexa: 'Woman',
+  lilah: 'Girl',
   star: 'Star',
   flower: 'Flower',
   sun: 'Sun',
@@ -99,6 +107,8 @@ export type GroceryItem = {
   sortOrder: number
 }
 
+export type ShareScope = 'private' | 'global' | 'household'
+
 export type CalendarEvent = {
   id: string
   title: string
@@ -112,6 +122,11 @@ export type CalendarEvent = {
   allDay: boolean
   endDate: string | null
   exceptionDates: string[]
+  shareScope?: ShareScope
+  sharedWithHouseholdId?: string | null
+  sharedWithHouseholdName?: string | null
+  ownerHouseholdId?: string
+  ownerHouseholdName?: string
 }
 
 export type Message = {

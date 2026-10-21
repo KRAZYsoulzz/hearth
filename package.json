@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:ota": "node scripts/pack-ota.js",
+    "serve:apk": "node scripts/serve-apk.js",
     "build:apk": "npm run build && npx cap sync && cd android && gradlew.bat assembleDebug",
     "cap:sync": "npm run build && npx cap sync",
     "lint": "oxlint",
@@ -24,6 +25,7 @@
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@supabase/supabase-js": "^2.118.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "three": "^0.186.1",
@@ -32,6 +34,7 @@
   "devDependencies": {
     "@capacitor/cli": "^8.5.3",
     "@types/node": "^24.13.3",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.7",
     "@vitejs/plugin-react": "^6.1.1",

@@ -181,3 +181,6 @@ All recipe cards across all hearths must adhere to this consistent format so the
 
 - **Zero Cross-Talk**: Never query without `household_id=eq.<HOUSEHOLD_ID>`.
 - **Row-Level Security**: The bot signs in as a household member, so RLS restricts it to its own household just like the app. Never use the `service_role` key in a bot; it bypasses RLS and exposes every family.
+
+## Inbox wake-ups
+Hearth POSTs to your webhook routine when a person posts to the inbox (see docs/INBOX_WEBHOOK.md). Payload has household_id, message_id, author, preview, created_at. Read the full message via the API, reply as author_kind assistant. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.

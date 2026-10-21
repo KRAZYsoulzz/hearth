@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, weekdayIndex } from '../dates.ts'
-import { canSkipDate, describeDays, eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
+import { fetchOtherHouseholds } from '../lib/supabase.ts'
+import { eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { CalendarEvent } from '../types.ts'
+import type { CalendarEvent, ShareScope } from '../types.ts'
 import { Empty, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
@@ -60,26 +61,27 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
                 <PersonMark person={person} size={34} />
                 <div>
                   <strong>{event.title}</strong>
-                  <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>
+                  <span>
+                    {formatSpan(event)} · {person?.name ?? 'Everyone'}
+                    {event.shareScope === 'global' && ' · 🌐 Global'}
+                    {event.shareScope === 'household' && (event.ownerHouseholdName ? ` · 👥 From ${event.ownerHouseholdName}` : ' · 👥 Shared')}
+                  </span>
                 </div>
               </button>
-              {canSkipDate(event) && (
-                <button className="text-btn event-skip" type="button" onClick={() => api.skipEventDate(event.id, selected)}>Skip this day</button>
-              )}
             </li>
           )
         })}
       </ul>
-      <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates, and Skip this day leaves the rest in place.</p>
+      <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates.</p>
       <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
-      <Sheet open={Boolean(draft)} title={draft?.id ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
+      <Sheet open={Boolean(draft)} title={draft?.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id ? 'Shared plan' : draft?.id ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>
     </div>
   )
 }
 
-type Draft = {
+export type Draft = {
   id?: string
   title: string
   personId: string | null
@@ -93,6 +95,10 @@ type Draft = {
   allDay: boolean
   endDate: string
   exceptionDates: string[]
+  shareScope: ShareScope
+  sharedWithHouseholdId: string | null
+  ownerHouseholdId?: string
+  ownerHouseholdName?: string
 }
 
 function DinnerMark() {
@@ -103,7 +109,7 @@ function DinnerMark() {
   )
 }
 
-function blank(selected: string): Draft {
+export function blank(selected: string): Draft {
   return {
     title: '',
     personId: null,
@@ -117,10 +123,12 @@ function blank(selected: string): Draft {
     allDay: false,
     endDate: '',
     exceptionDates: [],
+    shareScope: 'private',
+    sharedWithHouseholdId: null,
   }
 }
 
-function fromEvent(event: CalendarEvent, selected: string): Draft {
+export function fromEvent(event: CalendarEvent, selected: string): Draft {
   return {
     id: event.id,
     title: event.title,
@@ -135,18 +143,36 @@ function fromEvent(event: CalendarEvent, selected: string): Draft {
     allDay: event.allDay,
     endDate: event.endDate ?? '',
     exceptionDates: event.exceptionDates,
+    shareScope: event.shareScope ?? 'private',
+    sharedWithHouseholdId: event.sharedWithHouseholdId ?? null,
+    ownerHouseholdId: event.ownerHouseholdId,
+    ownerHouseholdName: event.ownerHouseholdName,
   }
 }
 
-function EventForm({ initial, selected, onClose }: { initial: Draft; selected: string; onClose: () => void }) {
+export function EventForm({ initial, selected, onClose }: { initial: Draft; selected: string; onClose: () => void }) {
   const api = useHousehold()
   const people = api.data?.people ?? []
+  const myHouseholdId = api.data?.household.id
   const [draft, setDraft] = useState<Draft>(initial)
   const [error, setError] = useState<string | null>(null)
+  const [otherHouseholds, setOtherHouseholds] = useState<Array<{ id: string; name: string }>>([])
+
+  const isSharedFromOther = Boolean(draft.ownerHouseholdId && myHouseholdId && draft.ownerHouseholdId !== myHouseholdId)
+
+  useEffect(() => {
+    if (myHouseholdId) {
+      fetchOtherHouseholds(myHouseholdId).then(setOtherHouseholds).catch(() => {})
+    }
+  }, [myHouseholdId])
 
   return (
     <form className="stack" onSubmit={(event) => {
       event.preventDefault()
+      if (isSharedFromOther) {
+        onClose()
+        return
+      }
       const title = draft.title.trim()
       if (!title) {
         setError('Name the plan.')
@@ -158,6 +184,10 @@ function EventForm({ initial, selected, onClose }: { initial: Draft; selected: s
       }
       if (draft.justThisDate && draft.endDate && draft.endDate < (draft.startDate || selected)) {
         setError('The end date is before the start.')
+        return
+      }
+      if (draft.shareScope === 'household' && !draft.sharedWithHouseholdId) {
+        setError('Please select a family to share this plan with.')
         return
       }
       const err = api.saveEvent({
@@ -173,6 +203,8 @@ function EventForm({ initial, selected, onClose }: { initial: Draft; selected: s
         allDay: draft.allDay,
         endDate: draft.endDate || null,
         exceptionDates: draft.exceptionDates,
+        shareScope: draft.shareScope,
+        sharedWithHouseholdId: draft.shareScope === 'household' ? draft.sharedWithHouseholdId : null,
       })
       if (err) {
         setError(err)
@@ -180,35 +212,44 @@ function EventForm({ initial, selected, onClose }: { initial: Draft; selected: s
       }
       onClose()
     }}>
+      {isSharedFromOther && (
+        <div className="banner alert">
+          <div>
+            <strong>Shared by {draft.ownerHouseholdName || 'another family'}</strong>
+            <span>{draft.shareScope === 'global' ? '🌐 Global calendar plan' : '👥 Shared specifically with your hearth'}. Read-only.</span>
+          </div>
+        </div>
+      )}
       <label>Title
-        <input value={draft.title} onChange={(event) => { setError(null); setDraft({ ...draft, title: event.target.value }) }} />
+        <input disabled={isSharedFromOther} value={draft.title} onChange={(event) => { setError(null); setDraft({ ...draft, title: event.target.value }) }} />
       </label>
       <p className="kicker">Who</p>
-      <PersonChips people={people} value={draft.personId} onChange={(personId) => setDraft({ ...draft, personId })} allowClear emptyLabel="Everyone" />
+      <PersonChips people={people} value={draft.personId} onChange={(personId) => !isSharedFromOther && setDraft({ ...draft, personId })} allowClear emptyLabel="Everyone" />
       <label className="checkline">
-        <input type="checkbox" checked={draft.allDay} onChange={(event) => setDraft({ ...draft, allDay: event.target.checked })} />
+        <input disabled={isSharedFromOther} type="checkbox" checked={draft.allDay} onChange={(event) => setDraft({ ...draft, allDay: event.target.checked })} />
         All day
       </label>
       {!draft.allDay && (
         <>
           <div className="split-fields">
             <label>Start
-              <input type="time" value={draft.startTime} onChange={(event) => setDraft({ ...draft, startTime: event.target.value })} />
+              <input disabled={isSharedFromOther} type="time" value={draft.startTime} onChange={(event) => setDraft({ ...draft, startTime: event.target.value })} />
             </label>
             <label>End
-              <input type="time" value={draft.endTime} onChange={(event) => setDraft({ ...draft, endTime: event.target.value })} />
+              <input disabled={isSharedFromOther} type="time" value={draft.endTime} onChange={(event) => setDraft({ ...draft, endTime: event.target.value })} />
             </label>
           </div>
           <label>Leave time
-            <input type="time" value={draft.leaveTime} onChange={(event) => setDraft({ ...draft, leaveTime: event.target.value })} />
+            <input disabled={isSharedFromOther} type="time" value={draft.leaveTime} onChange={(event) => setDraft({ ...draft, leaveTime: event.target.value })} />
           </label>
         </>
       )}
       <label>Notes
-        <textarea rows={2} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
+        <textarea disabled={isSharedFromOther} rows={2} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} />
       </label>
       <label className="checkline">
-        <input type="checkbox" checked={draft.justThisDate} onChange={(event) => {
+        <input disabled={isSharedFromOther} type="checkbox" checked={draft.justThisDate} onChange={(event) => {
+          if (isSharedFromOther) return
           const checked = event.target.checked
           setError(null)
           setDraft({
@@ -223,17 +264,18 @@ function EventForm({ initial, selected, onClose }: { initial: Draft; selected: s
       {draft.justThisDate ? (
         <div className="split-fields">
           <label>Starts
-            <input type="date" value={draft.startDate} onChange={(event) => { setError(null); setDraft({ ...draft, startDate: event.target.value }) }} />
+            <input disabled={isSharedFromOther} type="date" value={draft.startDate} onChange={(event) => { setError(null); setDraft({ ...draft, startDate: event.target.value }) }} />
           </label>
           <label>Through
-            <input type="date" value={draft.endDate} min={draft.startDate || undefined} onChange={(event) => { setError(null); setDraft({ ...draft, endDate: event.target.value }) }} />
+            <input disabled={isSharedFromOther} type="date" value={draft.endDate} min={draft.startDate || undefined} onChange={(event) => { setError(null); setDraft({ ...draft, endDate: event.target.value }) }} />
           </label>
         </div>
       ) : (
         <>
           <div className="days" aria-label="Repeat days">
             {WEEKDAY_NAMES.map((name, index) => (
-              <button key={name} type="button" className="day" aria-pressed={draft.days.includes(index)} onClick={() => {
+              <button disabled={isSharedFromOther} key={name} type="button" className="day" aria-pressed={draft.days.includes(index)} onClick={() => {
+                if (isSharedFromOther) return
                 setError(null)
                 const days = draft.days.includes(index) ? draft.days.filter((day) => day !== index) : [...draft.days, index]
                 setDraft({ ...draft, days })
@@ -243,11 +285,73 @@ function EventForm({ initial, selected, onClose }: { initial: Draft; selected: s
             ))}
           </div>
           <label>Repeats until
-            <input type="date" value={draft.endDate} onChange={(event) => { setError(null); setDraft({ ...draft, endDate: event.target.value }) }} />
+            <input disabled={isSharedFromOther} type="date" value={draft.endDate} onChange={(event) => { setError(null); setDraft({ ...draft, endDate: event.target.value }) }} />
           </label>
         </>
       )}
-      {draft.exceptionDates.length > 0 && (
+      {!isSharedFromOther && (
+        <div className="stack" style={{ marginTop: '4px' }}>
+          <p className="kicker">Calendar sharing</p>
+          <div className="chips" role="group" aria-label="Calendar sharing">
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={draft.shareScope === 'private'}
+              onClick={() => {
+                setError(null)
+                setDraft({ ...draft, shareScope: 'private', sharedWithHouseholdId: null })
+              }}
+            >
+              🔒 Our hearth only
+            </button>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={draft.shareScope === 'global'}
+              onClick={() => {
+                setError(null)
+                setDraft({ ...draft, shareScope: 'global', sharedWithHouseholdId: null })
+              }}
+            >
+              🌐 Global (All families)
+            </button>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={draft.shareScope === 'household'}
+              onClick={() => {
+                setError(null)
+                const first = otherHouseholds[0]?.id ?? null
+                setDraft({ ...draft, shareScope: 'household', sharedWithHouseholdId: draft.sharedWithHouseholdId || first })
+              }}
+            >
+              👥 Specific family
+            </button>
+          </div>
+          {draft.shareScope === 'household' && (
+            <label>
+              Share with family
+              {otherHouseholds.length > 0 ? (
+                <select
+                  value={draft.sharedWithHouseholdId ?? ''}
+                  onChange={(event) => {
+                    setError(null)
+                    setDraft({ ...draft, sharedWithHouseholdId: event.target.value || null })
+                  }}
+                >
+                  <option value="" disabled>Select a family hearth...</option>
+                  {otherHouseholds.map((household) => (
+                    <option key={household.id} value={household.id}>{household.name}</option>
+                  ))}
+                </select>
+              ) : (
+                <p className="hint">No other family hearths found in your Supabase project yet.</p>
+              )}
+            </label>
+          )}
+        </div>
+      )}
+      {draft.exceptionDates.length > 0 && !isSharedFromOther && (
         <div className="stack">
           <p className="kicker">Skipped days</p>
           <div className="chips">
@@ -264,8 +368,14 @@ function EventForm({ initial, selected, onClose }: { initial: Draft; selected: s
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="row-actions">
-        <button className="btn" type="submit">Save</button>
-        {draft.id && <button className="btn danger" type="button" onClick={() => { api.removeEvent(draft.id!); onClose() }}>Remove</button>}
+        {isSharedFromOther ? (
+          <button className="btn" type="button" onClick={onClose}>Close</button>
+        ) : (
+          <>
+            <button className="btn" type="submit">Save</button>
+            {draft.id && <button className="btn danger" type="button" onClick={() => { api.removeEvent(draft.id!); onClose() }}>Remove</button>}
+          </>
+        )}
       </div>
     </form>
   )

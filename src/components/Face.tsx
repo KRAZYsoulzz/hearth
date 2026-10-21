@@ -5,12 +5,30 @@ export type FaceId = AvatarId | 'pip' | 'hearth'
 type FacePerson = { avatar: AvatarId; color: string }
 
 const PORTRAIT_PNG: Partial<Record<FaceId, string>> = {
+  man: '/avatars/man.png',
+  woman: '/avatars/woman.png',
+  boy: '/avatars/boy.png',
+  girl: '/avatars/girl.png',
+  bear: '/avatars/bear.png',
+  dog: '/avatars/dog.png',
+  cat: '/avatars/cat.png',
+  bunny: '/avatars/bunny.png',
   gage: '/avatars/gage.png',
   alexa: '/avatars/alexa.png',
   lilah: '/avatars/lilah.png',
+  sun: '/avatars/man.png',
+  flower: '/avatars/woman.png',
+  star: '/avatars/girl.png',
+  sprout: '/avatars/boy.png',
 }
 
 const SKIN: Record<FaceId, string> = {
+  man: '#e0c2a0',
+  woman: '#f4d0bc',
+  boy: '#e0c2a0',
+  girl: '#f7d5c4',
+  dog: '#f0c8b0',
+  bunny: '#f0c8b0',
   gage: '#e0c2a0',
   alexa: '#f4d0bc',
   lilah: '#f7d5c4',
@@ -25,6 +43,12 @@ const SKIN: Record<FaceId, string> = {
 }
 
 const IRIS: Record<FaceId, string> = {
+  man: '#6f5834',
+  woman: '#5c3a28',
+  boy: '#6f5834',
+  girl: '#8d5a32',
+  dog: '#5c4034',
+  bunny: '#5c4034',
   gage: '#6f5834',
   alexa: '#5c3a28',
   lilah: '#8d5a32',

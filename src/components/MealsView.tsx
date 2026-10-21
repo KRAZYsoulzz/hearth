@@ -4,7 +4,7 @@ import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal } from '../types.ts'
 import { CooksLine, Empty, PersonMultiChips } from './bits.tsx'
-import { RecipeCard, RecipeSheet } from './RecipeCard.tsx'
+import { RecipeCard } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function MealsView({ weekStart, selected, today, onSelect, onShift, onToday }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
@@ -13,7 +13,6 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const [pane, setPane] = useState<'dinner' | 'groceries'>('dinner')
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
-  const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   if (!data) return null
   const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
@@ -48,9 +47,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                 <CooksLine people={data.people} cookIds={meal.cookIds} />
                 {meal.notes && <p>{meal.notes}</p>}
                 {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
-                {recipe ? <RecipeCard recipe={recipe} onEdit={() => setRecipeMeal(meal)} /> : (
-                  <button className="btn secondary" type="button" onClick={() => setRecipeMeal(meal)}>Add a recipe card</button>
-                )}
+                {recipe && <RecipeCard recipe={recipe} />}
                 <div className="row-actions">
                   <button className="text-btn" type="button" onClick={() => setEditing(meal.id)}>Edit</button>
                   <button className="text-btn" type="button" onClick={() => api.removeMeal(meal.id)}>Remove</button>
@@ -80,13 +77,6 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
           </ul>
           {groceries.some((item) => item.done) && <button className="btn secondary" type="button" onClick={() => api.clearDoneGroceries()}>Clear done</button>}
         </>
-      )}
-      {recipeMeal && (
-        <RecipeSheet
-          meal={recipeMeal}
-          recipe={data.recipes.find((item) => item.id === recipeMeal.recipeId) ?? null}
-          onClose={() => setRecipeMeal(null)}
-        />
       )}
     </div>
   )
