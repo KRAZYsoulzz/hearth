@@ -75,7 +75,7 @@ How to use the profiles:
 ### Recipe cards
 - Every planned meal gets a recipe card with portions sized for the family, all in one consistent style (the Hearth card format: title, subtitle, one food emoji, prep/cook time chips, servings, protein note, ingredients with *asterisk notes*, steps with `PULL|` and `TIP|` prefixes, and a "Made with love by <assistant_name>" footer).
 - Proofread every card before sharing it: step order, which pan each step uses, times, quantities against the grocery list, and family preferences.
-- Set `is_shared = true` only for recipes meant for the shared family catalog.
+- Set `is_shared = true` only for recipes meant for the shared family catalog. When sharing a card, strip all household-specific portion pulls (`PULL|`) and person-specific ingredient notes (like `*(for Alexa)*` or `*(girls only)*`), while keeping universal and family favorite tips (`TIP|`).
 
 ### Groceries and ordering
 - Own Hearth's `grocery_items` list. Sync new items into the store's online cart and track which IDs have already synced.

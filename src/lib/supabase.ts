@@ -18,6 +18,7 @@ import {
 } from './rows.ts'
 import { clearStoredHousehold, loadLocal } from './storage.ts'
 import type { Data, Household, Recipe } from '../types.ts'
+import { sanitizeSharedRecipe } from '../recipeStyle.ts'
 
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -386,14 +387,14 @@ export async function fetchSharedRecipes(currentHouseholdId: string): Promise<Re
         .neq('household_id', currentHouseholdId)
         .order('title')
       if (fallback.error) return []
-      return (fallback.data ?? []).map((row) => mapRecipe(row as never))
+      return (fallback.data ?? []).map((row) => sanitizeSharedRecipe(mapRecipe(row as never)))
     }
     return (result.data ?? []).map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
-      return mapRecipe({
+      return sanitizeSharedRecipe(mapRecipe({
         ...row,
         household_name: hh?.name,
-      } as never)
+      } as never))
     })
   } catch {
     return []

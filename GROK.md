@@ -175,9 +175,14 @@ All recipe cards across all hearths must adhere to this consistent format so the
    - Use `TIP| <note>` for chef tricks, beverage pairings, or resting instructions.
 3. **Ingredients**:
    - Use `*italics*` for prep cues (e.g., `*diced*`, `*room temperature*`).
-4. **Sharing (`is_shared`)**:
+4. **Sharing (`is_shared`) & Sanitization**:
    - Defaults to `false` (private to this household).
    - Set to `true` when the user asks to share the recipe with the rest of the family / other hearths.
+   - **Crucial Sanitization Rule for Shared Recipes**:
+     When creating or marking a recipe for the shared family catalog (`is_shared: true`), you MUST strip household-specific person customizations:
+     - Remove all `PULL|` lines (e.g. `PULL| Scoop Dad's portion...`, `PULL| Set aside for Gage before peppers`).
+     - Remove person-specific ingredient notes (e.g. change `"12 oz frozen broccoli *(girls only)*"` -> `"12 oz frozen broccoli"`, or `"diced onions *(for Alexa)*"` -> `"diced onions"`).
+     - ALWAYS KEEP `TIP|` lines intact (chef tricks, resting instructions, serving suggestions, and family favorite tips).
 
 ---
 
@@ -253,6 +258,7 @@ When onboarding or getting to know a household, ask the owner about each family 
    - Create formatted recipe card:
      POST https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1/recipes
      Body format: title, subtitle, emoji (single food emoji), servings, servings_label ("4 servings"), prep_minutes, cook_minutes, timing_label ("🔥 25 min"), protein_note ("38g protein"), ingredients array (use *italics* for prep cues), steps string (use PULL| for kid/dietary pulls and TIP| for chef tricks), footer ("Made with love by <name>"), is_shared (false unless sharing with other family hearths).
+     *Sharing Sanitization*: When is_shared is true, strip all person-specific portion pulls (PULL| steps) and individual ingredient tags (e.g. *(for Alexa)*, *(girls only)*), but KEEP general chef and family favorite tips (TIP| lines).
 
 4. Chores:
    - View chores: GET /chores?household_id=eq.b26c69c0-5a09-4a6b-b0aa-df640201524a
@@ -263,7 +269,7 @@ When onboarding or getting to know a household, ask the owner about each family 
 
 ### 5. Privacy & Data Rules
 - Always partition every query and insert by household_id. Never expose or leak information between households.
-- Only read recipes from other households if is_shared = true; copy them to your household rather than editing the original.
+- Only read recipes from other households if is_shared = true; copy them to your household rather than editing the original. When sharing recipes from your household, ensure person-specific notes and portion pulls are stripped, leaving family favorite tips intact.
 - Never read or ask for passcodes.
 ```
 

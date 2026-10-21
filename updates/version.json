@@ -1,8 +1,8 @@
 {
   "version": "1.0.6",
   "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
-  "releaseNotes": "Tap to edit or remove plans directly on Today tab, add + Plan shortcut",
+  "releaseNotes": "Over-the-air update",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21",
-  "checksum": "6caf55d6b92a857b4350accde07c2aed552bdf6dee87c0ad1383ffd97142a3c0"
+  "checksum": "61e52d23a8e04fe0ca86a463d7bc9cc69f318470954ca6ae8f059e246cc2e35d"
 }
