@@ -1,9 +1,15 @@
-import type { CapacitorConfig } from '@capacitor/cli';
+import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.hearth.app',
   appName: 'Hearth',
-  webDir: 'dist'
-};
+  webDir: 'dist',
+  plugins: {
+    CapacitorUpdater: {
+      autoUpdate: false,
+      resetWhenUpdate: false,
+    },
+  },
+}
 
-export default config;
+export default config

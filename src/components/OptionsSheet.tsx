@@ -11,6 +11,13 @@ import {
 } from '../lib/calendarSync.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Calendar } from '@ebarooni/capacitor-calendar'
+import {
+  checkForUpdate,
+  downloadAndApplyUpdate,
+  getCurrentBundleInfo,
+  type UpdateManifest,
+  type VersionStatus,
+} from '../lib/updater.ts'
 import { PersonChips, Sheet } from './bits.tsx'
 
 export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -31,12 +38,21 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const isNative = isNativeCalendarSupported()
 
+  const [updateInfo, setUpdateInfo] = useState<VersionStatus | null>(null)
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const [updating, setUpdating] = useState(false)
+  const [updateState, setUpdateState] = useState<'idle' | 'up_to_date' | 'available' | 'native_required' | 'error'>('idle')
+  const [pendingManifest, setPendingManifest] = useState<UpdateManifest | null>(null)
+  const [updateStatusText, setUpdateStatusText] = useState<string | null>(null)
+
   // Load calendars and permission state when sheet opens
   useEffect(() => {
     if (!open) return
     const current = getCalendarSettings()
     setSettings(current)
     setSyncMessage(null)
+
+    void getCurrentBundleInfo().then(setUpdateInfo)
 
     if (household) {
       setHouseholdName(household.name)
@@ -52,6 +68,40 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
       })
     }
   }, [open, isNative, household])
+
+  async function handleCheckUpdate() {
+    setCheckingUpdate(true)
+    setUpdateStatusText(null)
+    const result = await checkForUpdate()
+    setCheckingUpdate(false)
+    if (result.state === 'up_to_date') {
+      setUpdateState('up_to_date')
+      setUpdateStatusText(`You're on the latest version (v${result.current}).`)
+    } else if (result.state === 'available') {
+      setUpdateState('available')
+      setPendingManifest(result.manifest)
+      setUpdateStatusText(`Update v${result.manifest.version} available! ${result.manifest.releaseNotes ?? ''}`)
+    } else if (result.state === 'native_required') {
+      setUpdateState('native_required')
+      setUpdateStatusText(`Update v${result.manifest.version} requires a new APK install (native version ${result.requiredNative}+).`)
+    } else {
+      setUpdateState('error')
+      setUpdateStatusText(`Update check: ${result.message}`)
+    }
+  }
+
+  async function handleInstallUpdate() {
+    if (!pendingManifest) return
+    setUpdating(true)
+    setUpdateStatusText('Downloading update bundle...')
+    try {
+      await downloadAndApplyUpdate(pendingManifest)
+      setUpdateStatusText('Update installed! Reloading Hearth...')
+    } catch (err) {
+      setUpdating(false)
+      setUpdateStatusText(`Failed to install update: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
 
   function handleSaveAssistant() {
     api.updateHouseholdSettings({
@@ -329,6 +379,53 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
               )}
             </div>
           )}
+        </section>
+
+        {/* Over-The-Air (OTA) Updates Section */}
+        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div>
+            <h3>Over-The-Air (OTA) Updates</h3>
+            <p className="meta">Receive immediate UI and feature updates without downloading an APK</p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.85rem' }}>
+            <span className="meta">
+              Current Bundle: <strong>v{updateInfo?.bundleVersion ?? '1.0.1'}</strong> · Native Engine: <strong>v{updateInfo?.nativeVersion ?? '1.0.1'}</strong>
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
+            {updateState === 'available' && pendingManifest ? (
+              <button
+                className="btn"
+                type="button"
+                disabled={updating}
+                onClick={() => void handleInstallUpdate()}
+                style={{ backgroundColor: '#2f6f62' }}
+              >
+                {updating ? 'Downloading update...' : `Install Update v${pendingManifest.version}`}
+              </button>
+            ) : (
+              <button
+                className="btn"
+                type="button"
+                disabled={checkingUpdate || updating}
+                onClick={() => void handleCheckUpdate()}
+              >
+                {checkingUpdate ? 'Checking for updates...' : 'Check for Updates'}
+              </button>
+            )}
+          </div>
+
+          {updateStatusText && (
+            <p className="hint" style={{ fontWeight: 'bold', color: updateStatusText.startsWith('Error') || updateState === 'error' ? '#a85a52' : '#2f6f62' }}>
+              {updateStatusText}
+            </p>
+          )}
+
+          <p className="hint" style={{ fontSize: '0.82rem', marginTop: '2px' }}>
+            ℹ️ Over-the-air updates instantly update recipes, debriefs, styles, and household screens. Any future additions requiring new Android hardware permissions or native plugins will notify you when a fresh APK is needed.
+          </p>
         </section>
 
         {/* Household Info & App Details */}

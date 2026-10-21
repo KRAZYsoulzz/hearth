@@ -10,6 +10,9 @@ import '@fontsource/fredoka/latin-500.css'
 import '@fontsource/fredoka/latin-700.css'
 import './index.css'
 import App from './App.tsx'
+import { notifyReady } from './lib/updater.ts'
+
+void notifyReady()
 
 // Prevent pinch-to-zoom and gesture zooming on mobile devices
 if (typeof window !== 'undefined') {
