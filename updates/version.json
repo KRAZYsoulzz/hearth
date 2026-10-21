@@ -1,8 +1,8 @@
 {
-  "version": "1.0.8",
+  "version": "1.0.9",
   "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
-  "releaseNotes": "Remove manual recipe editor form and fix bottom sheet scrolling peek",
+  "releaseNotes": "Fix push notifications on Android APK and remove floating modal button bar",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21",
-  "checksum": "38856ddfc58746ee2bce6edbe2ec236a038e75764ad8d1528d350dae60134456"
+  "checksum": "52c0365665318366e0e11264cad529995278787b429a2b9a9804fc97db9a1c36"
 }
