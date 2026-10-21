@@ -621,7 +621,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.85rem' }}>
             <span className="meta">
-              Current Bundle: <strong>v{updateInfo?.bundleVersion ?? '1.0.2'}</strong> · Native Engine: <strong>v{updateInfo?.nativeVersion ?? '1.0.1'}</strong>
+              Current Bundle: <strong>v{updateInfo?.bundleVersion ?? '1.0.5'}</strong> · Native Engine: <strong>v{updateInfo?.nativeVersion ?? '1.0.5'}</strong>
             </span>
           </div>
 
