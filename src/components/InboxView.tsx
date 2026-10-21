@@ -3,7 +3,7 @@ import { combineLocal, formatDue, formatStamp, splitLocal, todayISO } from '../d
 import { repeatLabel } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Reminder, Repeat } from '../types.ts'
-import { Empty, PersonChips, Sheet } from './bits.tsx'
+import { PersonChips, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 
 export function InboxView({ active }: { active: boolean }) {
@@ -48,23 +48,54 @@ export function InboxView({ active }: { active: boolean }) {
         {showDone && done.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setDraft(fromReminder(reminder))} />)}
       </section>
       <section className="inbox-messages-card">
-        <h3 className="subhead">Messages</h3>
-        {data.messages.length === 0 && <Empty title="The board is quiet" body="Leave a note for the house. House Pip checks new notes when the family is connected, and replies in this thread." />}
-        {data.messages.length > 0 && (
+        <div className="inbox-messages-head">
+          <div>
+            <h3 className="subhead">Household Chat</h3>
+            <p className="meta">Leave a note for {data.household.assistantName || 'House Pip'} or the family</p>
+          </div>
+          <span className="inbox-bot-pill">
+            <Face avatar="pip" color="#e8895a" size={20} />
+            {data.household.assistantName || 'House Pip'}
+          </span>
+        </div>
+        {data.messages.length === 0 ? (
+          <div className="thread-empty">
+            <Face avatar="pip" color="#e8895a" size={38} />
+            <strong>The board is quiet</strong>
+            <p className="meta">Ask {data.household.assistantName || 'House Pip'} to plan dinner, add to groceries, or leave a note for the house.</p>
+          </div>
+        ) : (
           <div ref={threadRef} className="thread">
             {data.messages.map((message) => {
               const person = data.people.find((item) => item.id === message.personId)
               const pip = message.authorKind === 'assistant'
-              const name = pip ? 'House Pip' : person?.name ?? message.authorLabel
+              const name = pip ? (message.authorLabel || data.household.assistantName || 'House Pip') : (person?.name ?? message.authorLabel)
               return (
-                <article key={message.id} className={`bubble ${pip ? 'pip' : 'person'}`} style={pip ? undefined : { boxShadow: `inset 3px 0 0 ${person?.color ?? '#e7d3c3'}` }}>
-                  <p className="kicker">{pip ? <Face avatar="pip" color="#e8895a" size={24} /> : <PersonMark person={person} size={24} />}{name}</p>
-                  <p>{message.body}</p>
-                  <div className="bubble-meta">
-                    <time dateTime={message.createdAt}>{formatStamp(message.createdAt)}</time>
-                    <button className={`status status-${message.status}`} type="button" onClick={() => api.setMessageStatus(message.id, nextStatus(message.status))} aria-label={`Status ${message.status}`}>
-                      {message.status}
-                    </button>
+                <article key={message.id} className={`bubble-row ${pip ? 'is-pip' : 'is-person'}`}>
+                  <div className="bubble-avatar">
+                    {pip ? <Face avatar="pip" color="#e8895a" size={32} /> : <PersonMark person={person} size={32} />}
+                  </div>
+                  <div
+                    className={`bubble ${pip ? 'pip' : 'person'}`}
+                    style={pip ? undefined : { borderLeft: `3.5px solid ${person?.color ?? '#e8895a'}` }}
+                  >
+                    <div className="bubble-top">
+                      <strong className="bubble-author">{name}</strong>
+                      <time className="bubble-time" dateTime={message.createdAt}>{formatStamp(message.createdAt)}</time>
+                    </div>
+                    <p className="bubble-body">{message.body}</p>
+                    {!pip && (
+                      <div className="bubble-meta">
+                        <button
+                          className={`status status-${message.status}`}
+                          type="button"
+                          onClick={() => api.setMessageStatus(message.id, nextStatus(message.status))}
+                          aria-label={`Status ${message.status}`}
+                        >
+                          {message.status === 'handled' ? '✓ Handled' : message.status === 'seen' ? 'Seen' : 'New'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </article>
               )
@@ -78,9 +109,17 @@ export function InboxView({ active }: { active: boolean }) {
           setText('')
           localStorage.setItem('hearth.speaker', chosen)
         }}>
-          <PersonChips people={people} value={chosen} onChange={(id) => { if (id) { setSpeaker(id); localStorage.setItem('hearth.speaker', id) } }} />
+          <div className="composer-who">
+            <span className="kicker">Posting as</span>
+            <PersonChips people={people} value={chosen} onChange={(id) => { if (id) { setSpeaker(id); localStorage.setItem('hearth.speaker', id) } }} />
+          </div>
           <div className="composer-row">
-            <input value={text} onChange={(event) => setText(event.target.value)} placeholder={chosen ? 'Write a note…' : 'Add a person first'} aria-label="Message" />
+            <input
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder={chosen ? `Message ${data.household.assistantName || 'House Pip'} or the family…` : 'Add a person first'}
+              aria-label="Message"
+            />
             <button className="btn" type="submit" disabled={!chosen || !text.trim()}>Send</button>
           </div>
         </form>
