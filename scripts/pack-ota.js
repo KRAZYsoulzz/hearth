@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import { execSync } from 'node:child_process'
 
 const newVersion = process.argv[2]
@@ -49,8 +50,12 @@ if (process.platform === 'win32') {
   execSync('cd dist && zip -r ../updates/dist.zip .', { stdio: 'inherit' })
 }
 
+const zipBuf = fs.readFileSync(zipPath)
+current.checksum = crypto.createHash('sha256').update(zipBuf).digest('hex')
+
 fs.writeFileSync(versionPath, JSON.stringify(current, null, 2) + '\n', 'utf8')
 console.log(`\n✓ OTA bundle v${current.version} successfully created at updates/dist.zip!`)
+console.log(`  SHA-256 Checksum: ${current.checksum}`)
 console.log(`✓ Updated ${versionPath}`)
 
 // Auto-upload to Supabase Storage

@@ -3,5 +3,6 @@
   "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
   "releaseNotes": "8 Pixar character models, 1-tap recipe sharing, clean day schedule",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-10-21"
+  "releasedAt": "2026-10-21",
+  "checksum": "4bc7b2136ad12d45b75fb5b28a5f6bd841a9a35cd9fedb6c3bef03e4a1b46f02"
 }
