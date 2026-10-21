@@ -1,6 +1,6 @@
 {
   "version": "1.0.5",
-  "bundleUrl": "https://raw.githubusercontent.com/KRAZYsoulzz/hearth/main/updates/dist.zip",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
   "releaseNotes": "8 Pixar character models, 1-tap recipe sharing, clean day schedule",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21"
