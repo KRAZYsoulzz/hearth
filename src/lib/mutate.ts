@@ -25,6 +25,8 @@ import type {
   Data,
   Household,
   Meal,
+  Message,
+  MessageAddressee,
   MessageStatus,
   NotifyPrefs,
   Person,
@@ -697,19 +699,20 @@ export function removeEvent(data: Data, id: string): Result {
   }
 }
 
-export function sendMessage(data: Data, personId: string, text: string): Result {
+export function sendMessage(data: Data, personId: string, text: string, addressee: MessageAddressee = 'house_pip'): Result {
   const person = data.people.find((item) => item.id === personId)
   if (!person) return fail(data, 'Pick who is writing.')
   const body = text.trim()
   if (!body) return fail(data, 'Write a note first.')
   if (body.length > 2000) return fail(data, 'That note is a bit long.')
-  const message = {
+  const message: Message = {
     id: uid(),
     authorKind: 'person' as const,
     personId: person.id,
     authorLabel: person.name,
     body,
     status: 'new' as const,
+    addressee: addressee === 'pip' ? 'pip' : 'house_pip',
     createdAt: new Date().toISOString(),
   }
   return {
