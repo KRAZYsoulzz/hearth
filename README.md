@@ -8,7 +8,7 @@ It runs as a Progressive Web App (PWA) and as a native Android APK (built with C
 
 ## 🤖 For Grok Bots & AI Agents
 If you are an AI assistant / Grok Bot managing a household:
-- **[PIPS_GUIDE.md](PIPS_GUIDE.md)**: Complete guide to what the Pips do — role divisions (House Pip, Chef Pip, Code Pip), dietary profile setup, meal planning, grocery ordering, and family scheduling rules.
+- **[PIPS_GUIDE.md](PIPS_GUIDE.md)**: Household assistant guide — dietary profile setup, meal planning, recipe card formatting, grocery ordering, and daily routines.
 - **[GROK.md](GROK.md)**: Technical API specifications, Supabase REST endpoints, JSON schemas, headers, and database query specs.
 
 ---
