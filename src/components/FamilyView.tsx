@@ -1,43 +1,39 @@
 import { useState } from 'react'
-import { AVATAR_LABELS, AVATARS, COLORS, type AvatarId } from '../types.ts'
+import { AVATAR_LABELS, PICKER_AVATARS, COLORS, type AvatarId } from '../types.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import { Face } from './Face.tsx'
 
-export function FamilyView({ onOpenCarry, onOpenOptions }: { onOpenCarry: () => void; onOpenOptions?: () => void }) {
+export function FamilyView() {
   const api = useHousehold()
   const data = api.data
   const [name, setName] = useState('')
-  const [color, setColor] = useState<string>(COLORS[3])
-  const [avatar, setAvatar] = useState<AvatarId>('sprout')
+  const [color, setColor] = useState<string>(COLORS[1])
+  const [avatar, setAvatar] = useState<AvatarId>('man')
   const [confirm, setConfirm] = useState(false)
   if (!data) return null
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
+  const namesSummary = people.map((p) => p.name).join(', ')
   return (
     <div className="stack">
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <button className="btn secondary" type="button" onClick={onOpenCarry} style={{ flex: 1, minWidth: '160px' }}>
-          Calendar feed & web push
-        </button>
-        {onOpenOptions && (
-          <button className="btn secondary" type="button" onClick={onOpenOptions} style={{ flex: 1, minWidth: '160px' }}>
-            ⚙️ Device options & sync
-          </button>
-        )}
-      </div>
       <h2>Our people</h2>
-      <p className="hint">Gage, Alexa, and Lilah share one list. Chores, dinners, the week, reminders, and the inbox all use these names.</p>
+      <p className="hint">{namesSummary ? `${namesSummary} share one list.` : 'Your family shares one list.'} Chores, dinners, the week, reminders, and the inbox all use these names.</p>
       <label>Household name
         <input defaultValue={data.household.name} key={data.household.name} onBlur={(event) => api.renameHousehold(event.target.value)} />
       </label>
       {people.map((person) => <PersonEditor key={person.id} id={person.id} />)}
-      <form className="card stack" onSubmit={(event) => { event.preventDefault(); api.addPerson({ name, color, avatar }); setName('') }}>
+      <form className="card stack" onSubmit={(event) => {
+        event.preventDefault()
+        if (!name.trim()) return
+        api.addPerson({ name: name.trim(), color, avatar })
+        setName('')
+      }}>
         <h3>Add someone</h3>
         <label>Name
-          <input value={name} onChange={(event) => setName(event.target.value)} />
+          <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Type their name..." required />
         </label>
         <AvatarPicker avatar={avatar} color={color} onChange={setAvatar} />
         <ColorPicker color={color} onChange={setColor} />
-        <button className="btn" type="submit">Add</button>
+        <button className="btn" type="submit">Add person</button>
       </form>
       <p className="pill">{api.mode === 'local' ? 'On this phone' : 'Synced with the family'}</p>
       {api.notice && <p className="hint">{api.notice}</p>}
@@ -80,7 +76,7 @@ function PersonEditor({ id }: { id: string }) {
 function AvatarPicker({ avatar, color, onChange }: { avatar: AvatarId; color: string; onChange: (avatar: AvatarId) => void }) {
   return (
     <div className="chips" role="group" aria-label="Avatar">
-      {AVATARS.map((item) => (
+      {PICKER_AVATARS.map((item) => (
         <button key={item} type="button" className="chip" aria-pressed={avatar === item} onClick={() => onChange(item)}>
           <Face avatar={item} color={color} size={32} />
           {AVATAR_LABELS[item]}

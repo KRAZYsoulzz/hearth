@@ -199,6 +199,14 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
           <button type="button" className="chip" aria-pressed={kind === 'dinner'} onClick={() => setKind('dinner')}>Dinner</button>
           <button type="button" className="chip" aria-pressed={kind === 'treat'} onClick={() => setKind('treat')}>Treat</button>
         </div>
+        <label className="checkline" style={{ margin: '6px 0 10px', padding: '10px 14px', background: isShared ? 'var(--accent-tint, rgba(224,122,76,0.12))' : 'rgba(0,0,0,0.03)', border: isShared ? '1px solid var(--accent, #e07a4c)' : '1px solid var(--border, #ddd)', borderRadius: '10px' }}>
+          <input
+            type="checkbox"
+            checked={isShared}
+            onChange={(event) => setIsShared(event.target.checked)}
+          />
+          <span style={{ fontWeight: 500 }}>🌐 Share recipe with all family hearths</span>
+        </label>
         <label>Emoji
           <input value={emoji} onChange={(event) => setEmoji(event.target.value)} maxLength={16} placeholder="🍗" />
         </label>
@@ -252,14 +260,6 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
           }} />
         </label>
         {preview ? <img className="pip-original-img" src={preview} alt="" /> : <RecipeImage path={photoPath} alt="" />}
-        <label className="checkline" style={{ marginTop: '4px', marginBottom: '8px' }}>
-          <input
-            type="checkbox"
-            checked={isShared}
-            onChange={(event) => setIsShared(event.target.checked)}
-          />
-          <span>Share recipe with all families on this Hearth</span>
-        </label>
         {note && <p className="recipe-meta">{note}</p>}
         {api.error && <p className="form-error">{api.error}</p>}
         <div className="row-actions">

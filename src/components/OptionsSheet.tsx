@@ -608,7 +608,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
             </p>
           </div>
           <p className="hint" style={{ fontSize: '0.85rem' }}>
-            Share recipes across family hearths! Toggle <strong>"Share with family"</strong> when editing any card in your recipe book, or tap <strong>"Shared Recipes"</strong> in the recipe book to copy recipes from other hearths into yours.
+            Share recipes across family hearths! Tap <strong>"🌐 Share with family"</strong> right on any recipe card, or tap <strong>"Shared Recipes"</strong> in the recipe book to copy recipes from other hearths into yours.
           </p>
         </section>
 

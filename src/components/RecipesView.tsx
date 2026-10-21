@@ -154,8 +154,31 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onPlan, onEdit 
   const uniqueNights = useMemo(() => [...new Set(nights)], [nights])
   return (
     <div className="stack">
-      <div className="section-row">
-        <FavoriteButton recipe={recipe} />
+      <div className="section-row" style={{ alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <FavoriteButton recipe={recipe} />
+          <button
+            type="button"
+            className={`chip ${recipe.isShared ? 'is-on' : ''}`}
+            aria-pressed={recipe.isShared}
+            onClick={() => api.saveRecipe(recipeFields(recipe, { isShared: !recipe.isShared }))}
+            style={{
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              border: recipe.isShared ? '1px solid var(--accent, #e07a4c)' : '1px solid var(--border, #ccc)',
+              background: recipe.isShared ? 'var(--accent-tint, rgba(224,122,76,0.12))' : 'transparent',
+              color: recipe.isShared ? 'var(--accent, #e07a4c)' : 'inherit',
+              fontWeight: 500,
+              fontSize: '0.88rem',
+            }}
+          >
+            {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
+          </button>
+        </div>
         <button className="text-btn" type="button" onClick={onEdit}>Edit</button>
       </div>
       <PipCard recipe={recipe} />

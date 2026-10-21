@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatClock, formatDue, formatLong } from '../dates.ts'
-import { canSkipDate, describeDays, dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
+import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Tab } from '../types.ts'
 import { ChoreCard, CooksLine, Empty } from './bits.tsx'
@@ -118,7 +118,6 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
         <ul className="events">
           {events.map((event) => {
             const person = data.people.find((item) => item.id === event.personId)
-            const isOwner = !event.ownerHouseholdId || event.ownerHouseholdId === data.household.id
             return (
               <li key={event.id} className="event-block">
                 <div className="event-open">
@@ -126,15 +125,12 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
                   <div>
                     <strong>{event.title}</strong>
                     <span>
-                      {formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}
+                      {formatSpan(event)} · {person?.name ?? 'Everyone'}
                       {event.shareScope === 'global' && ' · 🌐 Global'}
                       {event.shareScope === 'household' && (event.ownerHouseholdName ? ` · 👥 From ${event.ownerHouseholdName}` : ' · 👥 Shared')}
                     </span>
                   </div>
                 </div>
-                {canSkipDate(event) && isOwner && (
-                  <button className="text-btn event-skip" type="button" onClick={() => api.skipEventDate(event.id, today)}>Skip this day</button>
-                )}
               </li>
             )
           })}
