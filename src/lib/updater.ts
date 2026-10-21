@@ -8,6 +8,7 @@ export const DEFAULT_MANIFEST_URL = 'https://esptevwgjgfvwdxwesgs.supabase.co/st
 export type UpdateManifest = {
   version: string
   bundleUrl: string
+  checksum?: string
   releaseNotes?: string
   minNativeVersion?: string
   releasedAt?: string
@@ -120,6 +121,7 @@ export async function downloadAndApplyUpdate(manifest: UpdateManifest): Promise<
   const bundle = await CapacitorUpdater.download({
     url: manifest.bundleUrl,
     version: manifest.version,
+    checksum: manifest.checksum || '',
   })
   await CapacitorUpdater.set({ id: bundle.id })
 }
