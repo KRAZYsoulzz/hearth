@@ -33,11 +33,31 @@ if (newVersion) {
 if (notes) {
   current.releaseNotes = notes
 }
-current.bundleUrl = 'https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip'
+current.bundleUrl = `https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=${encodeURIComponent(current.version)}`
 current.releasedAt = new Date().toISOString().split('T')[0]
 
 console.log(`Building web dist for v${current.version}...`)
 execSync('npm run build', { stdio: 'inherit' })
+
+// Replace sw.js in dist with a self-unregistering service worker before packaging OTA zip so
+// any previously installed PWA service worker in the Android WebView unregisters itself and
+// clears its CacheStorage instead of serving a stale index.html across OTA reloads.
+const selfUnregisterSw = `self.addEventListener('install', () => { self.skipWaiting(); });
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .then(() => self.registration.unregister())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then((clients) => clients.forEach((client) => client.navigate(client.url)))
+  );
+});
+`
+fs.writeFileSync(path.resolve('dist', 'sw.js'), selfUnregisterSw, 'utf8')
+for (const entry of fs.readdirSync(path.resolve('dist'))) {
+  if (/^workbox-.*\.js$/.test(entry)) {
+    fs.unlinkSync(path.resolve('dist', entry))
+  }
+}
 
 console.log('Packaging dist into updates/dist.zip with POSIX forward slashes...')
 const zipPath = path.join(updatesDir, 'dist.zip')
