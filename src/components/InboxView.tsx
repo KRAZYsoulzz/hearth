@@ -73,7 +73,7 @@ export function InboxView({ active }: { active: boolean }) {
               return (
                 <article key={message.id} className={`bubble-row ${pip ? 'is-pip' : 'is-person'}`}>
                   <div className="bubble-avatar">
-                    {pip ? <Face avatar="pip" color="#e8895a" size={32} /> : <PersonMark person={person} size={32} />}
+                    {pip ? <Face avatar="pip" color="#e8895a" size={26} /> : <PersonMark person={person} size={26} />}
                   </div>
                   <div
                     className={`bubble ${pip ? 'pip' : 'person'}`}
