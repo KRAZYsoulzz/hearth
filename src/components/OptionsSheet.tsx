@@ -388,7 +388,13 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                   <div>
                     <strong style={{ color: '#1b4d32' }}>Calendars Connected</strong>
                     <p className="meta" style={{ color: '#2f6f62' }}>
-                      Reading {calendars.length > 0 ? `${calendars.length} calendars` : 'device calendars'} · Read-only
+                      Reading{' '}
+                      {settings.selectedCalendarIds.length > 0
+                        ? `${settings.selectedCalendarIds.length} ${settings.selectedCalendarIds.length === 1 ? 'calendar' : 'calendars'}${calendars.length > 0 ? ` (of ${calendars.length})` : ''}`
+                        : calendars.length > 0
+                          ? `all ${calendars.length} calendars`
+                          : 'device calendars'}{' '}
+                      · Read-only
                     </p>
                   </div>
                 </div>
