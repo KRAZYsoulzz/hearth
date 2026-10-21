@@ -1,0 +1,131 @@
+import { Capacitor } from '@capacitor/core'
+import { CapacitorUpdater } from '@capgo/capacitor-updater'
+
+export const NATIVE_VERSION = '1.0.1'
+export const DEFAULT_BUNDLE_VERSION = '1.0.1'
+export const DEFAULT_MANIFEST_URL = 'https://raw.githubusercontent.com/KRAZYsoulzz/hearth/main/updates/version.json'
+
+export type UpdateManifest = {
+  version: string
+  bundleUrl: string
+  releaseNotes?: string
+  minNativeVersion?: string
+  releasedAt?: string
+}
+
+export type VersionStatus = {
+  isNative: boolean
+  nativeVersion: string
+  bundleVersion: string
+  bundleId?: string
+}
+
+export type CheckResult =
+  | { state: 'up_to_date'; current: string }
+  | { state: 'available'; current: string; manifest: UpdateManifest }
+  | { state: 'native_required'; current: string; requiredNative: string; manifest: UpdateManifest }
+  | { state: 'error'; message: string }
+
+export function isNewerVersion(remote: string, local: string): boolean {
+  if (!remote || !local || remote === local) return false
+  const rParts = remote.replace(/^v/, '').split('.').map((p) => parseInt(p, 10) || 0)
+  const lParts = local.replace(/^v/, '').split('.').map((p) => parseInt(p, 10) || 0)
+  const len = Math.max(rParts.length, lParts.length)
+  for (let i = 0; i < len; i++) {
+    const r = rParts[i] ?? 0
+    const l = lParts[i] ?? 0
+    if (r > l) return true
+    if (r < l) return false
+  }
+  return false
+}
+
+export async function notifyReady(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  try {
+    await CapacitorUpdater.notifyAppReady()
+  } catch (err) {
+    console.warn('CapacitorUpdater.notifyAppReady failed:', err)
+  }
+}
+
+export async function getCurrentBundleInfo(): Promise<VersionStatus> {
+  const isNative = Capacitor.isNativePlatform()
+  if (!isNative) {
+    return {
+      isNative: false,
+      nativeVersion: 'Web / PWA',
+      bundleVersion: DEFAULT_BUNDLE_VERSION,
+    }
+  }
+  try {
+    const res = await CapacitorUpdater.current()
+    const bundleVersion = res.bundle?.version || DEFAULT_BUNDLE_VERSION
+    const bundleId = res.bundle?.id
+    return {
+      isNative: true,
+      nativeVersion: NATIVE_VERSION,
+      bundleVersion,
+      bundleId,
+    }
+  } catch {
+    return {
+      isNative: true,
+      nativeVersion: NATIVE_VERSION,
+      bundleVersion: DEFAULT_BUNDLE_VERSION,
+    }
+  }
+}
+
+export async function checkForUpdate(manifestUrl = DEFAULT_MANIFEST_URL): Promise<CheckResult> {
+  try {
+    const info = await getCurrentBundleInfo()
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 8000)
+    const response = await fetch(manifestUrl, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' },
+      signal: controller.signal,
+    })
+    clearTimeout(timer)
+    if (!response.ok) {
+      return { state: 'error', message: `Could not reach update server (HTTP ${response.status})` }
+    }
+    const manifest = (await response.json()) as UpdateManifest
+    if (!manifest.version || !manifest.bundleUrl) {
+      return { state: 'error', message: 'Update manifest file is invalid.' }
+    }
+    if (manifest.minNativeVersion && isNewerVersion(manifest.minNativeVersion, info.nativeVersion)) {
+      return {
+        state: 'native_required',
+        current: info.bundleVersion,
+        requiredNative: manifest.minNativeVersion,
+        manifest,
+      }
+    }
+    if (isNewerVersion(manifest.version, info.bundleVersion)) {
+      return { state: 'available', current: info.bundleVersion, manifest }
+    }
+    return { state: 'up_to_date', current: info.bundleVersion }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return { state: 'error', message: msg.includes('abort') ? 'Connection timed out' : msg }
+  }
+}
+
+export async function downloadAndApplyUpdate(manifest: UpdateManifest): Promise<void> {
+  if (!Capacitor.isNativePlatform()) {
+    throw new Error('Over-The-Air updates are only available on the installed Android app.')
+  }
+  const bundle = await CapacitorUpdater.download({
+    url: manifest.bundleUrl,
+    version: manifest.version,
+  })
+  await CapacitorUpdater.set({ id: bundle.id })
+}
+
+export async function rollbackToBuiltin(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return
+  await CapacitorUpdater.reset()
+  await CapacitorUpdater.reload()
+}
