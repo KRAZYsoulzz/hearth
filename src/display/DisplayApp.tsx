@@ -6,6 +6,7 @@ import type { CalendarEvent } from '../types.ts'
 import './display.css'
 import { getDemoData } from './demoData.ts'
 import { ChoreDetailOverlay, EventDetailOverlay } from './DisplayOverlays.tsx'
+import { PipDisplayPanel } from './PipDisplayPanel.tsx'
 import { RecipeCardView } from './RecipeCardView.tsx'
 import { RecipeQR } from './RecipeQR.tsx'
 import type { DisplayChore, DisplayData, DisplayEvent, DisplayRecipe } from './types.ts'
@@ -16,6 +17,7 @@ type ActiveOverlay =
   | { type: 'recipe'; recipe: DisplayRecipe }
   | { type: 'all_events' }
   | { type: 'all_chores' }
+  | { type: 'pip' }
   | null
 
 export function DisplayApp() {
@@ -38,7 +40,9 @@ export function DisplayApp() {
 
   // User activity & Auto-rotation state
   const [currentView, setCurrentView] = useState<'overview' | 'recipe'>('overview')
-  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>(null)
+  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>(() =>
+    searchParams.get('pip') === '1' ? { type: 'pip' } : null
+  )
   const [lastInteractionTime, setLastInteractionTime] = useState<number>(0)
 
   const registerInteraction = useCallback(() => {
@@ -372,6 +376,21 @@ export function DisplayApp() {
                   </button>
                 )}
               </div>
+
+              <button
+                type="button"
+                className="display-talk-to-pip-btn display-touch-target"
+                onClick={() => setActiveOverlay({ type: 'pip' })}
+                aria-label="Talk to Pip"
+              >
+                <span className="display-talk-to-pip-btn-icon" aria-hidden="true">
+                  ✨
+                </span>
+                <div className="display-talk-to-pip-btn-text">
+                  <span className="display-talk-to-pip-btn-title">Talk to Pip</span>
+                  <span className="display-talk-to-pip-btn-sub">Ask questions, add to groceries…</span>
+                </div>
+              </button>
             </section>
 
             {/* Column 3: Dinners */}
@@ -481,6 +500,15 @@ export function DisplayApp() {
       </main>
 
       {/* OVERLAYS */}
+
+      {/* Pip Assistant Fullscreen Overlay */}
+      {activeOverlay?.type === 'pip' && (
+        <PipDisplayPanel
+          token={token}
+          isDemo={isDemo}
+          onClose={() => setActiveOverlay(null)}
+        />
+      )}
 
       {/* Recipe Fullscreen Overlay (Swipe-scrollable with Back) */}
       {activeOverlay?.type === 'recipe' && (
