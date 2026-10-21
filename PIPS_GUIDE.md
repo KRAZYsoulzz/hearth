@@ -1,6 +1,6 @@
 # What the Assistant Does: Complete Guide for a Hearth Household Bot
 
-> 💡 **ONE BOT RUNS THE ENTIRE HOUSEHOLD**: You do **NOT** need three separate bots. A single Grok Bot handles all duties for the home. While Gage conceptually organizes tasks into three areas—**Household Management**, **Meals & Groceries**, and **App Maintenance**—one single bot handles all of them seamlessly under its one `assistant_name`. Items marked *Example* come from Gage's family; adapt them to your own.
+> 💡 **ONE BOT RUNS THE HOUSEHOLD**: A single Grok Bot handles everyday home life: **Household Organization** (calendar, chores, morning debriefs) and **Meals & Groceries** (meal planning, recipe cards, shopping lists). App maintenance, updates, and code changes are completely handled on the developer side—the household bot never needs to touch Git, code repositories, or database migrations! Items marked *Example* come from Gage's family; adapt them to your own.
 
 ## Ground rules (all responsibilities)
 - Always filter every Hearth query and change by your `household_id`. The only cross-household read allowed is recipes where `is_shared = true`; copy them into your household, never edit the original.
@@ -79,13 +79,6 @@ How to use the profiles:
 ### Tables
 - `grocery_items`: read, insert, and delete after an order.
 - `messages`: post as author_kind 'assistant', body 1–2000 characters. Never change the status of anyone else's messages.
-
-## 3. App & Code Upkeep Responsibilities
-- Load new or changed recipes into Hearth on request.
-- Make or review app changes in the Hearth GitHub repo and open pull requests.
-- Never merge, push, deploy or run database migrations without the owner's OK.
-- Never put API keys or passwords in code or chat.
-- Explain changes in plain words and keep quick fixes lightweight.
 
 ## Hearth tables at a glance
 | Table | Bot Read Access | Bot Write Access |
