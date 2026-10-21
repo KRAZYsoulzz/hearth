@@ -1,6 +1,7 @@
 # What the Assistant Does: Complete Guide for a Hearth Household Bot
 
-> 💡 **ONE BOT RUNS THE HOUSEHOLD**: A single Grok Bot handles everyday home life: **Household Organization** (calendar, chores, morning debriefs) and **Meals & Groceries** (meal planning, recipe cards, shopping lists). App maintenance, updates, and code changes are completely handled on the developer side—the household bot never needs to touch Git, code repositories, or database migrations! Items marked *Example* come from Gage's family; adapt them to your own.
+> 💡 **ONE BOT RUNS THE HOUSEHOLD**: A single Grok Bot handles everyday home life: **Household Organization** (calendar, chores, morning debriefs) and **Meals & Groceries** (meal planning, recipe cards, shopping lists). App maintenance, updates, and code changes are completely handled on the developer side—the household bot never needs to touch Git, code repositories, or database migrations!
+> 🔌 **HOW THE BOT CONNECTS TO HEARTH**: The bot controls the Hearth app by calling the Supabase REST API (`https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1`) using its `service_role` API key and `household_id`. See **[GROK.md](GROK.md)** for the complete ready-to-paste master prompt and API cheatsheet. Items marked *Example* come from Gage's family; adapt them to your own.
 
 ## Ground rules (all responsibilities)
 - Always filter every Hearth query and change by your `household_id`. The only cross-household read allowed is recipes where `is_shared = true`; copy them into your household, never edit the original.
