@@ -81,7 +81,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   )
 }
 
-type Draft = {
+export type Draft = {
   id?: string
   title: string
   personId: string | null
@@ -109,7 +109,7 @@ function DinnerMark() {
   )
 }
 
-function blank(selected: string): Draft {
+export function blank(selected: string): Draft {
   return {
     title: '',
     personId: null,
@@ -128,7 +128,7 @@ function blank(selected: string): Draft {
   }
 }
 
-function fromEvent(event: CalendarEvent, selected: string): Draft {
+export function fromEvent(event: CalendarEvent, selected: string): Draft {
   return {
     id: event.id,
     title: event.title,
@@ -150,7 +150,7 @@ function fromEvent(event: CalendarEvent, selected: string): Draft {
   }
 }
 
-function EventForm({ initial, selected, onClose }: { initial: Draft; selected: string; onClose: () => void }) {
+export function EventForm({ initial, selected, onClose }: { initial: Draft; selected: string; onClose: () => void }) {
   const api = useHousehold()
   const people = api.data?.people ?? []
   const myHouseholdId = api.data?.household.id

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.5",
+  "version": "1.0.6",
   "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
-  "releaseNotes": "8 Pixar character models, 1-tap recipe sharing, clean day schedule",
+  "releaseNotes": "Tap to edit or remove plans directly on Today tab, add + Plan shortcut",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21",
-  "checksum": "4bc7b2136ad12d45b75fb5b28a5f6bd841a9a35cd9fedb6c3bef03e4a1b46f02"
+  "checksum": "6caf55d6b92a857b4350accde07c2aed552bdf6dee87c0ad1383ffd97142a3c0"
 }
