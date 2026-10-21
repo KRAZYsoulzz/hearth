@@ -148,7 +148,7 @@ export function InboxView({ active }: { active: boolean }) {
             <input
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder={chosen ? `Message ${data.household.assistantName || 'House Pip'} or the family…` : 'Add a person first'}
+              placeholder={!chosen ? 'Add a person first' : addressee === 'pip' ? 'Message Pip…' : `Message ${data.household.assistantName || 'House Pip'} or the family…`}
               aria-label="Message"
             />
             <button className="btn" type="submit" disabled={!chosen || !text.trim()}>Send</button>

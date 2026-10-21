@@ -124,6 +124,7 @@ export function createSeed(): Data {
     recipes: [],
     pushDevices: [],
     calendarFeeds: [],
+    syncIgnores: [],
   }
 }
 
