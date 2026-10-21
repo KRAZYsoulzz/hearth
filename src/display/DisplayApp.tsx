@@ -24,6 +24,7 @@ export function DisplayApp() {
   const searchParams = useMemo(() => new URLSearchParams(window.location.search), [])
   const token = searchParams.get('t')
   const isDemo = searchParams.get('demo') === '1'
+  const isRecipeDemo = searchParams.get('recipe') === '1'
 
   const [data, setData] = useState<DisplayData | null>(() => (isDemo ? getDemoData() : null))
   const [loading, setLoading] = useState(() => !isDemo && Boolean(token))
@@ -40,14 +41,52 @@ export function DisplayApp() {
 
   // User activity & Auto-rotation state
   const [currentView, setCurrentView] = useState<'overview' | 'recipe'>('overview')
-  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>(() =>
-    searchParams.get('pip') === '1' ? { type: 'pip' } : null
-  )
+  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlay>(() => {
+    if (searchParams.get('pip') === '1') return { type: 'pip' }
+    if (isDemo && isRecipeDemo) {
+      const demoData = getDemoData()
+      if (demoData.recipes.length > 0) {
+        return { type: 'recipe', recipe: demoData.recipes[0] }
+      }
+    }
+    return null
+  })
   const [lastInteractionTime, setLastInteractionTime] = useState<number>(0)
 
   const registerInteraction = useCallback(() => {
     setLastInteractionTime(Date.now())
   }, [])
+
+  // Inactivity auto-close: while a recipe overlay (or any display modal) is open,
+  // if there are no taps for 2 minutes, close it and return to the overview.
+  useEffect(() => {
+    if (!activeOverlay) return
+
+    let timer: ReturnType<typeof setTimeout>
+
+    const resetInactivity = () => {
+      registerInteraction()
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        setActiveOverlay(null)
+        setCurrentView('overview')
+      }, 120000)
+    }
+
+    resetInactivity()
+
+    const events = ['pointerdown', 'touchstart', 'click'] as const
+    events.forEach((evt) => {
+      window.addEventListener(evt, resetInactivity, { capture: true })
+    })
+
+    return () => {
+      clearTimeout(timer)
+      events.forEach((evt) => {
+        window.removeEventListener(evt, resetInactivity, { capture: true })
+      })
+    }
+  }, [activeOverlay, registerInteraction])
 
   // Fetch / Refetch data every 5 minutes
   const fetchData = useCallback(async () => {
@@ -510,7 +549,7 @@ export function DisplayApp() {
         />
       )}
 
-      {/* Recipe Fullscreen Overlay (Swipe-scrollable with Back) */}
+      {/* Recipe Fullscreen Overlay */}
       {activeOverlay?.type === 'recipe' && (
         <RecipeCardView
           recipe={activeOverlay.recipe}
@@ -554,8 +593,10 @@ export function DisplayApp() {
                 type="button"
                 className="display-back-btn display-touch-target"
                 onClick={() => setActiveOverlay(null)}
+                aria-label="Back"
               >
-                ← Back
+                <span className="display-back-arrow">←</span>
+                <span>Back</span>
               </button>
               <span className="display-modal-kicker">7-Day Schedule</span>
             </div>
@@ -606,8 +647,10 @@ export function DisplayApp() {
                 type="button"
                 className="display-back-btn display-touch-target"
                 onClick={() => setActiveOverlay(null)}
+                aria-label="Back"
               >
-                ← Back
+                <span className="display-back-arrow">←</span>
+                <span>Back</span>
               </button>
               <span className="display-modal-kicker">Today&apos;s Chores</span>
             </div>

@@ -129,9 +129,11 @@ export function RecipeCardView({
                 type="button"
                 className="display-back-btn display-touch-target"
                 onClick={onBack}
+                aria-label="Back"
                 style={{ margin: '0 auto', minWidth: '160px' }}
               >
-                ← Back
+                <span className="display-back-arrow">←</span>
+                <span>Back</span>
               </button>
             </div>
           </article>
