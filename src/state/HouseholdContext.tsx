@@ -90,6 +90,8 @@ type Api = State & {
   skipEventDate: (id: string, date: string) => void
   restoreEventDate: (id: string, date: string) => void
   removeEvent: (id: string) => void
+  deleteEventRemote: (id: string) => Promise<{ ok: boolean; error?: string }>
+  removeEventAsync: (id: string) => Promise<{ ok: boolean; error?: string }>
   saveRecipe: (input: RecipeInput) => string | undefined
   planRecipe: (recipeId: string, date: string) => string | undefined
   removeRecipe: (id: string) => void
@@ -248,8 +250,78 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const api = useMemo<Api>(() => ({
-    ...state,
+  const api = useMemo<Api>(() => {
+    const deleteEventRemote = async (id: string): Promise<{ ok: boolean; error?: string }> => {
+      const current = dataRef.current
+      const event = current?.events.find((e) => e.id === id)
+      const externalId = event?.externalId ?? null
+
+      const removeLocally = () => {
+        setState((prev) => {
+          if (!prev.data) return prev
+          const nextIgnores = externalId && !prev.data.syncIgnores.includes(externalId)
+            ? [...prev.data.syncIgnores, externalId]
+            : prev.data.syncIgnores
+          const nextEvents = prev.data.events.filter((e) => e.id !== id)
+          const nextData: Data = {
+            ...prev.data,
+            events: nextEvents,
+            syncIgnores: nextIgnores,
+          }
+          dataRef.current = nextData
+          if (modeRef.current === 'local') {
+            saveLocal(nextData)
+          }
+          return { ...prev, data: nextData, error: null }
+        })
+      }
+
+      if (modeRef.current === 'local' || !current) {
+        if (!event) {
+          return { ok: false, error: 'Nothing was removed — you may not have permission or it was already deleted.' }
+        }
+        removeLocally()
+        return { ok: true }
+      }
+
+      try {
+        const { data, error } = await supabase.rpc('delete_event', { p_id: id })
+        if (error) {
+          const isRpcMissing =
+            error.code === 'PGRST202' ||
+            error.code === '42883' ||
+            error.message?.includes('PGRST202') ||
+            error.message?.includes('delete_event')
+
+          if (isRpcMissing) {
+            const fallback = await supabase.from('events').delete().eq('id', id).select('id')
+            if (fallback.error) {
+              return { ok: false, error: friendly(fallback.error) }
+            }
+            const count = fallback.data?.length ?? 0
+            if (count === 0) {
+              return { ok: false, error: 'Nothing was removed — you may not have permission or it was already deleted.' }
+            }
+            removeLocally()
+            return { ok: true }
+          }
+          return { ok: false, error: friendly(error) }
+        }
+
+        const count = typeof data === 'number' ? data : Number(data)
+        if (count === 0) {
+          return { ok: false, error: 'Nothing was removed — you may not have permission or it was already deleted.' }
+        }
+
+        removeLocally()
+        return { ok: true }
+      } catch (err) {
+        return { ok: false, error: friendly(err) }
+      }
+    }
+
+    return {
+      ...state,
     status,
     setStatus,
     clearError: () => setState((prev) => ({ ...prev, error: null })),
@@ -308,6 +380,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     skipEventDate: (id, date) => commit((data) => skipEventDate(data, id, date)),
     restoreEventDate: (id, date) => commit((data) => restoreEventDate(data, id, date)),
     removeEvent: (id) => commit((data) => removeEvent(data, id)),
+    deleteEventRemote,
+    removeEventAsync: deleteEventRemote,
     saveRecipe: (input) => commit((data) => saveRecipe(data, input)),
     planRecipe: (recipeId, date) => commit((data) => planRecipe(data, recipeId, date)),
     removeRecipe: (id) => commit((data) => removeRecipe(data, id)),
@@ -354,7 +428,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     createCalendarFeed: (personId) => commit((data) => createCalendarFeed(data, personId)),
     updateCalendarFeed: (id, flags) => commit((data) => updateCalendarFeed(data, id, flags)),
     revokeCalendarFeed: (id) => commit((data) => revokeCalendarFeed(data, id)),
-  }), [adoptHousehold, commit, refresh, state, status])
+    }
+  }, [adoptHousehold, commit, refresh, state, status])
 
   return <HouseholdContext.Provider value={api}>{children}</HouseholdContext.Provider>
 }

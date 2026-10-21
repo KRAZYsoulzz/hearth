@@ -124,8 +124,12 @@ export function mapEvent(row: {
   shared_with_household_name?: string | null
   household_id?: string | null
   household_name?: string | null
+  source?: string | null
+  external_id?: string | null
+  external_calendar_id?: string | null
 }): CalendarEvent {
   const shareScope: ShareScope = row.share_scope === 'global' || row.share_scope === 'household' ? row.share_scope : 'private'
+  const source = row.source === 'device' ? 'device' : 'manual'
   return {
     id: row.id,
     title: row.title,
@@ -144,6 +148,9 @@ export function mapEvent(row: {
     sharedWithHouseholdName: row.shared_with_household_name ?? null,
     ownerHouseholdId: row.household_id ?? undefined,
     ownerHouseholdName: row.household_name ?? undefined,
+    source,
+    externalId: row.external_id ?? null,
+    externalCalendarId: row.external_calendar_id ?? null,
   }
 }
 
@@ -337,6 +344,9 @@ export function eventToRow(event: CalendarEvent, householdId: string) {
     exception_dates: event.exceptionDates,
     share_scope: event.shareScope ?? 'private',
     shared_with_household_id: event.sharedWithHouseholdId ?? null,
+    source: event.source ?? 'manual',
+    external_id: event.externalId ?? null,
+    external_calendar_id: event.externalCalendarId ?? null,
   }
 }
 
