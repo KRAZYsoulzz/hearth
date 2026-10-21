@@ -204,6 +204,7 @@ export function mapMessage(row: {
   author_label: string
   body: string
   status: string
+  addressee?: string | null
   created_at: string
 }): Message {
   return {
@@ -213,6 +214,7 @@ export function mapMessage(row: {
     authorLabel: row.author_label,
     body: row.body,
     status: row.status === 'seen' || row.status === 'handled' ? row.status : 'new',
+    addressee: row.addressee === 'pip' ? 'pip' : 'house_pip',
     createdAt: row.created_at,
   }
 }
@@ -373,6 +375,7 @@ export function messageToRow(message: Message, householdId: string) {
     author_label: message.authorLabel,
     body: message.body,
     status: message.status,
+    addressee: message.addressee ?? 'house_pip',
     created_at: message.createdAt,
   }
 }

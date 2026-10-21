@@ -457,6 +457,7 @@ const EXTRA_KEYS: Record<string, string[]> = {
   meals: ['dinner_time', 'recipe_id'],
   people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
   recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared'],
+  messages: ['addressee'],
 }
 
 function migrationMessage(table: string): string {
@@ -535,6 +536,14 @@ function relaxRow(table: string, row: Record<string, unknown>, error: QueryError
     const column = missingColumn(error)
     const bookColumn = column === 'kind' || column === 'favorite'
     if (bookColumn || (column == null && !extrasMatter(table, row))) return withoutBook(row)
+  }
+  if (table === 'messages' && 'addressee' in row) {
+    const column = missingColumn(error)
+    if (column === 'addressee' || column == null) {
+      const next = { ...row }
+      delete next.addressee
+      return next
+    }
   }
   if (extrasMatter(table, row)) throw new Error(migrationMessage(table))
   return table === 'recipes' ? withoutBook(withoutExtras(table, row)) : withoutExtras(table, row)

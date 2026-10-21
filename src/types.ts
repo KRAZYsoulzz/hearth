@@ -129,6 +129,8 @@ export type CalendarEvent = {
   ownerHouseholdName?: string
 }
 
+export type MessageAddressee = 'house_pip' | 'pip'
+
 export type Message = {
   id: string
   authorKind: AuthorKind
@@ -136,6 +138,7 @@ export type Message = {
   authorLabel: string
   body: string
   status: MessageStatus
+  addressee: MessageAddressee
   createdAt: string
 }
 
