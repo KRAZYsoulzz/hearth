@@ -74,3 +74,39 @@ function withChipIcon(label: string, icon: string): string {
   if (/^(⏱|🔥|❄️|❄|🍽|💪)/u.test(label)) return label
   return `${icon} ${label}`
 }
+
+export function stripPersonIngredient(item: string): string {
+  const notePattern = /\s*([*([]+[^*)\]]*[*)\]]+)/g
+  let cleaned = item.replace(notePattern, (match, note) => {
+    if (
+      /\b(dad|mom|papa|mama|father|mother|alexa|gage|lilah|lolly|pop|katie|granny|girls?|boys?|kids?|baby|toddler|children|sensitive stomachs?)\b/i.test(note) ||
+      /\b(for\s+\w+|\w+'s\s+portion|\w+\s+only|no\s+\w+\s+for)\b/i.test(note)
+    ) {
+      return ''
+    }
+    return match
+  })
+  cleaned = cleaned.replace(/[,–-]?\s*\b(?:for\s+(?:Alexa|Dad|Mom|Gage|Lilah|Lolly|Pop|Katie|Granny|the kids|girls|boys)|(?:girls|boys|kids|Dad|Mom|Alexa|Gage|Lilah)\s+only)\b.*$/i, '')
+  return cleaned.replace(/[\s,–-]+$/, '').replace(/\s{2,}/g, ' ').trim()
+}
+
+export function stripPersonSteps(steps: string): string {
+  return steps
+    .split('\n')
+    .filter((line) => {
+      const trimmed = line.trim()
+      if (/^PULL[|:]/i.test(trimmed)) return false
+      if (/^(?:pull|scoop|set aside)\s+.*\b(dad|mom|papa|mama|alexa|gage|lilah|lolly|pop|katie|granny)\b/i.test(trimmed)) return false
+      return true
+    })
+    .join('\n')
+}
+
+export function sanitizeSharedRecipe<T extends { ingredients: string[]; steps: string }>(recipe: T): T {
+  return {
+    ...recipe,
+    ingredients: recipe.ingredients.map(stripPersonIngredient).filter(Boolean),
+    steps: stripPersonSteps(recipe.steps),
+  }
+}
+

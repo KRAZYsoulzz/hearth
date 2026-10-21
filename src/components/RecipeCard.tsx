@@ -207,6 +207,11 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
           />
           <span style={{ fontWeight: 500 }}>🌐 Share recipe with all family hearths</span>
         </label>
+        {isShared && (
+          <p className="hint" style={{ marginTop: '-4px', marginBottom: '10px', fontSize: '0.82rem' }}>
+            Portion pulls (like Dad’s bowl) and person-specific ingredient notes are automatically stripped for other hearths. Family favorite tips remain intact!
+          </p>
+        )}
         <label>Emoji
           <input value={emoji} onChange={(event) => setEmoji(event.target.value)} maxLength={16} placeholder="🍗" />
         </label>
