@@ -1,5 +1,5 @@
 import { addDays, todayISO } from '../dates.ts'
-import type { DisplayData } from './types.ts'
+import type { DisplayData, DisplayPipMessage } from './types.ts'
 
 export function getDemoData(): DisplayData {
   const today = todayISO()
@@ -239,3 +239,44 @@ export function getDemoData(): DisplayData {
     ],
   }
 }
+
+export function getDemoPipMessages(): DisplayPipMessage[] {
+  return [
+    {
+      id: 'demo-msg-1',
+      author_kind: 'person',
+      author_label: 'Kitchen display',
+      body: "What's for dinner tonight?",
+      created_at: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
+    },
+    {
+      id: 'demo-msg-2',
+      author_kind: 'assistant',
+      author_label: 'Pip',
+      body: 'Tonight is Sheet Pan Honey Mustard Salmon at 6:00 PM! Gage is cooking. 🐟',
+      created_at: new Date(Date.now() - 1000 * 60 * 11).toISOString(),
+    },
+  ]
+}
+
+export function getCannedPipReply(text: string): string {
+  const lower = text.toLowerCase()
+  if (lower.includes('dinner') || lower.includes('food') || lower.includes('eat')) {
+    return "Tonight's dinner is Sheet Pan Honey Mustard Salmon at 6:00 PM (cooked by Gage)! Tomorrow is Pot Roast."
+  }
+  if (lower.includes('grocer') || lower.includes('list') || lower.includes('add to')) {
+    const item = text.replace(/^add to groceries:\s*/i, '').trim()
+    return item ? `Added "${item}" to your grocery list! 🛒` : 'Added to the grocery list! 🛒'
+  }
+  if (lower.includes('chore')) {
+    return 'There are 3 chores left today: unload dishwasher (Gage), wipe kitchen counters (Alexa), and take out compost (Gage).'
+  }
+  if (lower.includes('today') || lower.includes('schedule') || lower.includes("what's on")) {
+    return "Today you have Piano lesson at 3:30 PM (Lilah) and Soccer practice at 5:00 PM (Gage)."
+  }
+  if (lower.includes('reminder')) {
+    return 'No urgent reminders right now! Everything is on schedule for today.'
+  }
+  return "Got it! I've noted that for the family. Anything else I can help with? 🧡"
+}
+
