@@ -5,18 +5,23 @@ import { fetchSharedRecipes } from '../lib/supabase.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
 import { Empty, Sheet } from './bits.tsx'
-import { PipCard, RecipeSheet } from './RecipeCard.tsx'
+import { PipCard } from './RecipeCard.tsx'
 
 type Filter = 'all' | 'dinner' | 'treat' | 'protein' | 'favorite'
-type Open = { id: string; mode: 'read' | 'edit' } | { id: null; mode: 'edit' }
+type Open = { id: string }
 
-export function RecipesView() {
+export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | null } = {}) {
   const api = useHousehold()
   const data = api.data
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [protein, setProtein] = useState<string | null>(null)
-  const [open, setOpen] = useState<Open | null>(null)
+  const [open, setOpen] = useState<Open | null>(() => (initialRecipeId ? { id: initialRecipeId } : null))
+  const [prevInitialId, setPrevInitialId] = useState(initialRecipeId)
+  if (initialRecipeId !== prevInitialId) {
+    setPrevInitialId(initialRecipeId)
+    setOpen(initialRecipeId ? { id: initialRecipeId } : null)
+  }
   const [showShared, setShowShared] = useState(false)
   const [night, setNight] = useState(todayISO)
   const [planned, setPlanned] = useState('')
@@ -38,7 +43,6 @@ export function RecipesView() {
           >
             Shared Recipes
           </button>
-          <button className="btn" type="button" onClick={() => setOpen({ id: null, mode: 'edit' })}>Add</button>
         </div>
       </div>
       <p className="hint">Every card in the house, including treats that are not on a dinner night yet.</p>
@@ -67,11 +71,11 @@ export function RecipesView() {
             key={recipe.id}
             recipe={recipe}
             planned={data.meals.some((meal) => meal.recipeId === recipe.id)}
-            onOpen={() => { setPlanned(''); setOpen({ id: recipe.id, mode: 'read' }) }}
+            onOpen={() => { setPlanned(''); setOpen({ id: recipe.id }) }}
           />
         ))}
       </div>
-      <Sheet open={open?.mode === 'read' && Boolean(reading)} title={reading?.title ?? 'Recipe'} hideTitle onClose={() => setOpen(null)}>
+      <Sheet open={Boolean(reading)} title={reading?.title ?? 'Recipe'} hideTitle onClose={() => setOpen(null)}>
         {reading && (
           <RecipeReader
             recipe={reading}
@@ -83,16 +87,9 @@ export function RecipesView() {
               const error = api.planRecipe(reading.id, night)
               if (!error) setPlanned(night)
             }}
-            onEdit={() => setOpen({ id: reading.id, mode: 'edit' })}
           />
         )}
       </Sheet>
-      {open?.mode === 'edit' && (
-        <RecipeSheet
-          recipe={reading}
-          onClose={() => setOpen(open.id ? { id: open.id, mode: 'read' } : null)}
-        />
-      )}
       <SharedRecipesSheet open={showShared} onClose={() => setShowShared(false)} />
     </div>
   )
@@ -140,23 +137,44 @@ function FavoriteButton({ recipe }: { recipe: Recipe }) {
   )
 }
 
-function RecipeReader({ recipe, night, planned, nights, onNight, onPlan, onEdit }: {
+function RecipeReader({ recipe, night, planned, nights, onNight, onPlan }: {
   recipe: Recipe
   night: string
   planned: string
   nights: string[]
   onNight: (value: string) => void
   onPlan: () => void
-  onEdit: () => void
 }) {
   const api = useHousehold()
   const [confirm, setConfirm] = useState(false)
   const uniqueNights = useMemo(() => [...new Set(nights)], [nights])
   return (
     <div className="stack">
-      <div className="section-row">
-        <FavoriteButton recipe={recipe} />
-        <button className="text-btn" type="button" onClick={onEdit}>Edit</button>
+      <div className="section-row" style={{ alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <FavoriteButton recipe={recipe} />
+          <button
+            type="button"
+            className={`chip ${recipe.isShared ? 'is-on' : ''}`}
+            aria-pressed={recipe.isShared}
+            onClick={() => api.saveRecipe(recipeFields(recipe, { isShared: !recipe.isShared }))}
+            style={{
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              border: recipe.isShared ? '1px solid var(--accent, #e07a4c)' : '1px solid var(--border, #ccc)',
+              background: recipe.isShared ? 'var(--accent-tint, rgba(224,122,76,0.12))' : 'transparent',
+              color: recipe.isShared ? 'var(--accent, #e07a4c)' : 'inherit',
+              fontWeight: 500,
+              fontSize: '0.88rem',
+            }}
+          >
+            {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
+          </button>
+        </div>
       </div>
       <PipCard recipe={recipe} />
       {uniqueNights.length > 0 && <p className="meta">On the plan: {uniqueNights.map((date) => formatMonthDay(date)).join(', ')}</p>}

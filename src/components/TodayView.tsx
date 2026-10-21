@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { formatClock, formatDue, formatLong } from '../dates.ts'
-import { canSkipDate, describeDays, dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
+import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Tab } from '../types.ts'
-import { ChoreCard, CooksLine, Empty } from './bits.tsx'
+import { ChoreCard, CooksLine, Empty, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
+import { blank, EventForm, fromEvent, type Draft } from './WeekView.tsx'
 
 export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: Tab) => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
   const data = api.data
   const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
+  const [draftEvent, setDraftEvent] = useState<Draft | null>(null)
   if (!data) return null
   const notes = visibleNotes(data.notes, today)
   const chores = data.instances.filter((item) => item.date === today)
@@ -112,7 +114,10 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
       <section>
         <div className="section-row">
           <h2>Plans</h2>
-          <button className="text-btn" type="button" onClick={() => onOpen('week')}>Week</button>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <button className="text-btn" type="button" onClick={() => setDraftEvent(blank(today))}>+ Plan</button>
+            <button className="text-btn" type="button" onClick={() => onOpen('week')}>Week</button>
+          </div>
         </div>
         {events.length === 0 && <p className="quiet">No plans on the calendar.</p>}
         <ul className="events">
@@ -120,21 +125,25 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
             const person = data.people.find((item) => item.id === event.personId)
             return (
               <li key={event.id} className="event-block">
-                <div className="event-open">
+                <button className="event-open" type="button" onClick={() => setDraftEvent(fromEvent(event, today))}>
                   <PersonMark person={person} size={34} />
                   <div>
                     <strong>{event.title}</strong>
-                    <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>
+                    <span>
+                      {formatSpan(event)} · {person?.name ?? 'Everyone'}
+                      {event.shareScope === 'global' && ' · 🌐 Global'}
+                      {event.shareScope === 'household' && (event.ownerHouseholdName ? ` · 👥 From ${event.ownerHouseholdName}` : ' · 👥 Shared')}
+                    </span>
                   </div>
-                </div>
-                {canSkipDate(event) && (
-                  <button className="text-btn event-skip" type="button" onClick={() => api.skipEventDate(event.id, today)}>Skip this day</button>
-                )}
+                </button>
               </li>
             )
           })}
         </ul>
       </section>
+      <Sheet open={Boolean(draftEvent)} title={draftEvent?.ownerHouseholdId && draftEvent.ownerHouseholdId !== data.household.id ? 'Shared plan' : draftEvent?.id ? 'Edit plan' : 'Add a plan'} onClose={() => setDraftEvent(null)}>
+        {draftEvent && <EventForm key={draftEvent.id ?? `new-${today}`} initial={draftEvent} selected={today} onClose={() => setDraftEvent(null)} />}
+      </Sheet>
       {recipeMeal && (
         <RecipeSheet
           meal={recipeMeal}

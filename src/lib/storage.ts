@@ -96,6 +96,8 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       allDay: event.allDay ?? false,
       endDate: event.endDate ?? null,
       exceptionDates: event.exceptionDates ?? [],
+      shareScope: event.shareScope ?? 'private',
+      sharedWithHouseholdId: event.sharedWithHouseholdId ?? null,
     })),
     messages: stored.messages ?? [],
     notes: stored.notes ?? [],

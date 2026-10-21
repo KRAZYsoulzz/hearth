@@ -1,13 +1,14 @@
 import { Capacitor } from '@capacitor/core'
 import { CapacitorUpdater } from '@capgo/capacitor-updater'
 
-export const NATIVE_VERSION = '1.0.1'
-export const DEFAULT_BUNDLE_VERSION = '1.0.1'
-export const DEFAULT_MANIFEST_URL = 'https://raw.githubusercontent.com/KRAZYsoulzz/hearth/main/updates/version.json'
+export const NATIVE_VERSION = '1.0.5'
+export const DEFAULT_BUNDLE_VERSION = '1.0.5'
+export const DEFAULT_MANIFEST_URL = 'https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/version.json'
 
 export type UpdateManifest = {
   version: string
   bundleUrl: string
+  checksum?: string
   releaseNotes?: string
   minNativeVersion?: string
   releasedAt?: string
@@ -42,6 +43,22 @@ export function isNewerVersion(remote: string, local: string): boolean {
 
 export async function notifyReady(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return
+  // Unregister any PWA service workers inside the native Android WebView so they never intercept
+  // OTA bundle assets or serve a stale precached index.html.
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations()
+      for (const reg of regs) {
+        await reg.unregister()
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        for (const key of keys) {
+          await caches.delete(key)
+        }
+      }
+    } catch {}
+  }
   try {
     await CapacitorUpdater.notifyAppReady()
   } catch (err) {
@@ -117,9 +134,24 @@ export async function downloadAndApplyUpdate(manifest: UpdateManifest): Promise<
   if (!Capacitor.isNativePlatform()) {
     throw new Error('Over-The-Air updates are only available on the installed Android app.')
   }
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations()
+      for (const reg of regs) {
+        await reg.unregister()
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys()
+        for (const key of keys) {
+          await caches.delete(key)
+        }
+      }
+    } catch {}
+  }
   const bundle = await CapacitorUpdater.download({
-    url: manifest.bundleUrl,
+    url: `${manifest.bundleUrl}${manifest.bundleUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(manifest.version)}`,
     version: manifest.version,
+    checksum: manifest.checksum || '',
   })
   await CapacitorUpdater.set({ id: bundle.id })
 }

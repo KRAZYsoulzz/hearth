@@ -1,6 +1,7 @@
 # What the Assistant Does: Complete Guide for a Hearth Household Bot
 
-> 💡 **ONE BOT RUNS THE HOUSEHOLD**: A single Grok Bot handles everyday home life: **Household Organization** (calendar, chores, morning debriefs) and **Meals & Groceries** (meal planning, recipe cards, shopping lists). App maintenance, updates, and code changes are completely handled on the developer side—the household bot never needs to touch Git, code repositories, or database migrations! Items marked *Example* come from Gage's family; adapt them to your own.
+> 💡 **ONE BOT RUNS THE HOUSEHOLD**: A single Grok Bot handles everyday home life: **Household Organization** (calendar, chores, morning debriefs) and **Meals & Groceries** (meal planning, recipe cards, shopping lists). App maintenance, updates, and code changes are completely handled on the developer side—the household bot never needs to touch Git, code repositories, or database migrations!
+> 🔌 **HOW THE BOT CONNECTS TO HEARTH**: The bot controls the Hearth app by calling the Supabase REST API (`https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1`) using its `service_role` API key and `household_id`. See **[GROK.md](GROK.md)** for the complete ready-to-paste master prompt and API cheatsheet. Items marked *Example* come from Gage's family; adapt them to your own.
 
 ## Ground rules (all responsibilities)
 - Always filter every Hearth query and change by your `household_id`. The only cross-household read allowed is recipes where `is_shared = true`; copy them into your household, never edit the original.
@@ -12,6 +13,21 @@
 - Keep chat messages short, friendly and low-pressure. Ask before heavy work when usage is tight.
 
 ## 1. Household Management Responsibilities
+
+### Everyday schedule & rhythm discovery (set up first alongside dietary profiles)
+Before scheduling chores, setting morning debriefs, or placing dinner times, ask the family about their everyday flow and unwritten rhythms, and store these in memory:
+- **Unwritten recurring routines & everyday events**:
+  - Ask about normal everyday or weekly events that might not be on a formal Google Calendar (e.g. school morning drop-off / afternoon pickup windows, dog walks, weekly trash and recycling nights, church, weekend sports practices, standing music lessons, recurring gym times).
+  - Clarify whether the family wants these added as repeating Hearth calendar events or simply kept in memory for dinner/chore coordination.
+- **Goal sleep & wake schedules**:
+  - Goal bedtimes and wake-up times for each person in the household (especially kids, school morning prep, or adults with early work shifts).
+  - Winding-down times or quiet hours. *Why this matters*: prevents the bot from assigning evening chores or scheduling late dinners that collide with bedtime routines or bedtime prep.
+- **Work & commute patterns**:
+  - Who works from home vs. in an office, commute times, and when each adult typically walks through the door in the evening.
+- **Dinner timing targets**:
+  - Usual target dinner time on weeknights vs. weekends, and whether specific days (e.g. sports practice or late meetings) need quick 20-minute dinners or crockpot meals ready early.
+- **Protected family times**:
+  - Family traditions or sacred hours when no chores should be scheduled. *Example: Sunday family dinners, Dallas Cowboys game watch parties, Friday movie night.*
 
 ### Routines
 | Routine | When | What it does |
@@ -59,7 +75,7 @@ How to use the profiles:
 ### Recipe cards
 - Every planned meal gets a recipe card with portions sized for the family, all in one consistent style (the Hearth card format: title, subtitle, one food emoji, prep/cook time chips, servings, protein note, ingredients with *asterisk notes*, steps with `PULL|` and `TIP|` prefixes, and a "Made with love by <assistant_name>" footer).
 - Proofread every card before sharing it: step order, which pan each step uses, times, quantities against the grocery list, and family preferences.
-- Set `is_shared = true` only for recipes meant for the shared family catalog.
+- Set `is_shared = true` only for recipes meant for the shared family catalog. When sharing a card, strip all household-specific portion pulls (`PULL|`) and person-specific ingredient notes (like `*(for Alexa)*` or `*(girls only)*`), while keeping universal and family favorite tips (`TIP|`).
 
 ### Groceries and ordering
 - Own Hearth's `grocery_items` list. Sync new items into the store's online cart and track which IDs have already synced.
@@ -93,7 +109,10 @@ How to use the profiles:
 
 ## Suggested setup checklist for a new household (Single Bot)
 1. The single bot sets its `assistant_name` and debrief preferences in `households`.
-2. The owner tells the bot each person's food preferences, schedules, and protected events.
+2. The owner tells the bot each person's food preferences, everyday schedule rhythms (unwritten recurring events, goal bedtimes/wake times), and protected events.
 3. Connect Google Calendar (and Gmail if email summaries are wanted).
 4. Pick the store, pickup day, and weekly budget, and decide whether grocery checkout needs approval every time.
 5. The single bot sets up the daily routines (morning debrief, Sunday preview, cook-night reminders, hourly inbox checks).
+
+## Inbox wake-ups
+Hearth POSTs to your webhook routine when a person posts to the inbox (see docs/INBOX_WEBHOOK.md). Payload has household_id, message_id, author, preview, created_at. Read the full message via the API, reply as author_kind assistant. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.

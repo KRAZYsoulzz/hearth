@@ -18,6 +18,7 @@ import {
 } from './rows.ts'
 import { clearStoredHousehold, loadLocal } from './storage.ts'
 import type { Data, Household, Recipe } from '../types.ts'
+import { sanitizeSharedRecipe } from '../recipeStyle.ts'
 
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -175,6 +176,7 @@ const INSTANCE_BASE = 'id, chore_id, scheduled_date, assignee_id, status'
 const INSTANCE_MULTI = `${INSTANCE_BASE}, assignee_ids`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
 const EVENT_EXTRA = `${EVENT_BASE}, all_day, end_date, exception_dates`
+const EVENT_SHARED = `${EVENT_EXTRA}, share_scope, shared_with_household_id, household_id`
 const MEAL_BASE = 'id, meal_date, title, notes, recipe_url, cook_id'
 const MEAL_EXTRA = `${MEAL_BASE}, dinner_time, recipe_id`
 const MEAL_MULTI = `${MEAL_EXTRA}, cook_ids`
@@ -300,12 +302,51 @@ async function loadOptional(table: 'push_subscriptions' | 'calendar_feeds', colu
 }
 
 async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
+  const withJoin = await supabase
+    .from('events')
+    .select(`${EVENT_SHARED}, households!events_household_id_fkey(name)`)
+    .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
+  if (!withJoin.error) {
+    const formatted = (withJoin.data ?? []).map((row: Record<string, unknown>) => {
+      const hh = row.households as { name?: string } | undefined
+      return {
+        ...row,
+        household_name: hh?.name,
+      }
+    })
+    return { rows: formatted, extras: true }
+  }
+
+  if (!isMissingColumn(withJoin.error)) {
+    const withoutJoin = await supabase
+      .from('events')
+      .select(EVENT_SHARED)
+      .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
+    if (!withoutJoin.error) return { rows: withoutJoin.data ?? [], extras: true }
+  }
+
   const extra = await supabase.from('events').select(EVENT_EXTRA).eq('household_id', householdId)
   if (!extra.error) return { rows: extra.data ?? [], extras: true }
   if (!isMissingColumn(extra.error)) throw extra.error
   const base = await supabase.from('events').select(EVENT_BASE).eq('household_id', householdId)
   if (base.error) throw base.error
   return { rows: base.data ?? [], extras: false }
+}
+
+export async function fetchOtherHouseholds(currentHouseholdId: string): Promise<{ id: string; name: string }[]> {
+  try {
+    const rpc = await supabase.rpc('list_family_households')
+    if (!rpc.error && Array.isArray(rpc.data)) {
+      return rpc.data.filter((h: { id: string }) => h.id !== currentHouseholdId)
+    }
+    const { data, error } = await supabase.from('households').select('id, name').neq('id', currentHouseholdId).order('name')
+    if (!error && Array.isArray(data)) {
+      return data
+    }
+    return []
+  } catch {
+    return []
+  }
 }
 
 async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
@@ -346,14 +387,14 @@ export async function fetchSharedRecipes(currentHouseholdId: string): Promise<Re
         .neq('household_id', currentHouseholdId)
         .order('title')
       if (fallback.error) return []
-      return (fallback.data ?? []).map((row) => mapRecipe(row as never))
+      return (fallback.data ?? []).map((row) => sanitizeSharedRecipe(mapRecipe(row as never)))
     }
     return (result.data ?? []).map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
-      return mapRecipe({
+      return sanitizeSharedRecipe(mapRecipe({
         ...row,
         household_name: hh?.name,
-      } as never)
+      } as never))
     })
   } catch {
     return []
@@ -412,7 +453,7 @@ export async function applyChange(change: Change, householdId: string) {
 }
 
 const EXTRA_KEYS: Record<string, string[]> = {
-  events: ['all_day', 'end_date', 'exception_dates'],
+  events: ['all_day', 'end_date', 'exception_dates', 'share_scope', 'shared_with_household_id'],
   meals: ['dinner_time', 'recipe_id'],
   people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
   recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared'],

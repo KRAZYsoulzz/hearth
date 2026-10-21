@@ -32,6 +32,7 @@ import type {
   RecipeKind,
   Reminder,
   Repeat,
+  ShareScope,
   Status,
 } from '../types.ts'
 
@@ -327,6 +328,8 @@ export type EventInput = {
   allDay: boolean
   endDate: string | null
   exceptionDates: string[]
+  shareScope?: ShareScope
+  sharedWithHouseholdId?: string | null
 }
 
 export function saveEvent(data: Data, input: EventInput): Result {
@@ -337,6 +340,8 @@ export function saveEvent(data: Data, input: EventInput): Result {
   if (input.eventDate && endDate && endDate < input.eventDate) return fail(data, 'The end date is before the start.')
   const days = [...new Set(input.daysOfWeek.filter((day) => day >= 0 && day <= 6))]
   const allDay = input.allDay
+  const shareScope: ShareScope = input.shareScope ?? 'private'
+  const sharedWithHouseholdId = shareScope === 'household' ? (input.sharedWithHouseholdId || null) : null
   const event: CalendarEvent = {
     id: input.id ?? uid(),
     title,
@@ -350,6 +355,8 @@ export function saveEvent(data: Data, input: EventInput): Result {
     allDay,
     endDate,
     exceptionDates: [...new Set(input.exceptionDates)].sort(),
+    shareScope,
+    sharedWithHouseholdId,
   }
   if (input.id) {
     if (!data.events.some((item) => item.id === input.id)) return fail(data, 'That plan is gone.')
@@ -398,6 +405,8 @@ function eventPatch(event: CalendarEvent): Record<string, unknown> {
     all_day: event.allDay,
     end_date: event.endDate,
     exception_dates: event.exceptionDates,
+    share_scope: event.shareScope ?? 'private',
+    shared_with_household_id: event.sharedWithHouseholdId ?? null,
   }
 }
 
