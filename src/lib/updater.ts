@@ -3,7 +3,7 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater'
 
 export const NATIVE_VERSION = '1.0.1'
 export const DEFAULT_BUNDLE_VERSION = '1.0.1'
-export const DEFAULT_MANIFEST_URL = 'https://raw.githubusercontent.com/KRAZYsoulzz/hearth/main/updates/version.json'
+export const DEFAULT_MANIFEST_URL = 'https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/version.json'
 
 export type UpdateManifest = {
   version: string
