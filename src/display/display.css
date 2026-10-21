@@ -691,7 +691,8 @@
 }
 
 .display-full-recipe-bar {
-  height: 64px;
+  min-height: 80px;
+  height: 80px;
   background: #ffffff;
   border-bottom: 2px solid var(--display-line);
   display: flex;
@@ -699,27 +700,40 @@
   justify-content: space-between;
   padding: 0 16px;
   flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 
 .display-back-btn {
-  background: #fff4e8;
-  border: 2px solid #f2a65a;
-  color: #c8553d;
-  border-radius: 14px;
-  font-size: 20px;
+  background: #2b1d16;
+  border: 2px solid #2b1d16;
+  color: #ffffff;
+  border-radius: 16px;
+  font-size: 22px;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 20px;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 24px;
+  min-height: 72px;
+  min-width: 72px;
+  height: 72px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
 }
 
 .display-back-btn:active {
-  background: #f8dfcb;
+  background: #443026;
+  border-color: #443026;
+  transform: scale(0.97);
 }
 
 .display-back-arrow {
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1;
 }
 
@@ -999,7 +1013,7 @@
 }
 
 .display-pip-bar {
-  height: 64px;
+  height: 80px;
   flex: none;
   display: flex;
   align-items: center;
@@ -1047,7 +1061,7 @@
   padding: 10px 20px;
   box-sizing: border-box;
   overflow: hidden;
-  height: calc(600px - 64px);
+  height: calc(600px - 80px);
 }
 
 .display-pip-thread-pane {
@@ -1223,7 +1237,7 @@
 }
 
 .display-pip-quick-btn {
-  min-height: 64px;
+  min-height: 56px;
   background: #ffffff;
   border: 1.5px solid var(--display-line);
   border-radius: 14px;
