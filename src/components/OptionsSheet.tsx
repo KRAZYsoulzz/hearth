@@ -17,6 +17,12 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const api = useHousehold()
   const data = api.data
   const people = data?.people ?? []
+  const household = data?.household
+
+  const [householdName, setHouseholdName] = useState(household?.name ?? 'Our Hearth')
+  const [assistantName, setAssistantName] = useState(household?.assistantName ?? 'House Pip')
+  const [debriefStyle, setDebriefStyle] = useState<'detailed' | 'brief'>(household?.debriefStyle ?? 'detailed')
+  const [includeTomorrow, setIncludeTomorrow] = useState<boolean>(household?.debriefIncludeTomorrow !== false)
 
   const [settings, setSettings] = useState<CalendarSyncSettings>(getCalendarSettings)
   const [calendars, setCalendars] = useState<Calendar[]>([])
@@ -32,13 +38,39 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     setSettings(current)
     setSyncMessage(null)
 
+    if (household) {
+      setHouseholdName(household.name)
+      setAssistantName(household.assistantName ?? 'House Pip')
+      setDebriefStyle(household.debriefStyle ?? 'detailed')
+      setIncludeTomorrow(household.debriefIncludeTomorrow !== false)
+    }
+
     if (isNative) {
       void fetchDeviceCalendars().then((list) => {
         setCalendars(list)
         setHasPermission(list.length > 0)
       })
     }
-  }, [open, isNative])
+  }, [open, isNative, household])
+
+  function handleSaveAssistant() {
+    api.updateHouseholdSettings({
+      name: householdName,
+      assistantName,
+      debriefStyle,
+      debriefIncludeTomorrow: includeTomorrow,
+    })
+  }
+
+  function handleDebriefStyleChange(style: 'detailed' | 'brief') {
+    setDebriefStyle(style)
+    api.updateHouseholdSettings({ debriefStyle: style })
+  }
+
+  function handleIncludeTomorrowChange(val: boolean) {
+    setIncludeTomorrow(val)
+    api.updateHouseholdSettings({ debriefIncludeTomorrow: val })
+  }
 
   function updateSettings(patch: Partial<CalendarSyncSettings>) {
     const next = { ...settings, ...patch }
@@ -86,6 +118,85 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <Sheet open={open} title="Options & Settings" onClose={onClose}>
       <div className="stack" style={{ gap: '18px' }}>
+        {/* Household & Bot Name Section */}
+        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div>
+            <h3>Household & Bot Identity</h3>
+            <p className="meta">Configure your home and AI assistant's name</p>
+          </div>
+          <label>
+            <span className="kicker" style={{ display: 'block', marginBottom: '4px' }}>Hearth Name</span>
+            <input
+              value={householdName}
+              onChange={(e) => setHouseholdName(e.target.value)}
+              onBlur={handleSaveAssistant}
+              placeholder="Our Hearth"
+            />
+          </label>
+          <label>
+            <span className="kicker" style={{ display: 'block', marginBottom: '4px' }}>Assistant Name</span>
+            <input
+              value={assistantName}
+              onChange={(e) => setAssistantName(e.target.value)}
+              onBlur={handleSaveAssistant}
+              placeholder="House Pip"
+            />
+          </label>
+          <p className="hint" style={{ fontSize: '0.82rem' }}>
+            Your Grok Bot / assistant signs morning debriefs and recipe cards with this name.
+          </p>
+        </section>
+
+        {/* Morning Debriefs Section */}
+        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div>
+            <h3>Morning Debriefs</h3>
+            <p className="meta">Preferences for your household's daily morning briefing</p>
+          </div>
+          <div>
+            <p className="kicker" style={{ marginBottom: '6px' }}>Debrief Style</p>
+            <div className="chips" role="group" aria-label="Debrief style">
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={debriefStyle === 'detailed'}
+                onClick={() => handleDebriefStyleChange('detailed')}
+              >
+                Detailed (full breakdown & tips)
+              </button>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={debriefStyle === 'brief'}
+                onClick={() => handleDebriefStyleChange('brief')}
+              >
+                Brief (quick glance)
+              </button>
+            </div>
+          </div>
+          <label className="checkline">
+            <input
+              type="checkbox"
+              checked={includeTomorrow}
+              onChange={(e) => handleIncludeTomorrowChange(e.target.checked)}
+            />
+            <span>Include tomorrow's heads-up in debrief</span>
+          </label>
+        </section>
+
+        {/* Family Recipe Sharing Section */}
+        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div>
+            <h3>Family Recipe Sharing</h3>
+            <p className="meta">
+              {data?.recipes.filter((r) => r.isShared).length ?? 0} recipe{(data?.recipes.filter((r) => r.isShared).length ?? 0) === 1 ? '' : 's'} shared with family hearths
+            </p>
+          </div>
+          <p className="hint" style={{ fontSize: '0.85rem' }}>
+            Share recipes across family hearths! Toggle <strong>"Share with family"</strong> when editing any card in your recipe book, or tap <strong>"Shared Recipes"</strong> in the recipe book to copy recipes from other hearths into yours.
+          </p>
+        </section>
+
         {/* Native Calendar Sync Section */}
         <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div className="section-row">

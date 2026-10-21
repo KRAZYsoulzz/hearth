@@ -153,6 +153,8 @@ export function mapRecipe(row: {
   footer?: string | null
   kind?: string | null
   favorite?: boolean | null
+  is_shared?: boolean | null
+  household_name?: string | null
 }): Recipe {
   const subtitle = row.subtitle ?? ''
   const timingLabel = row.timing_label ?? ''
@@ -178,6 +180,8 @@ export function mapRecipe(row: {
     footer: row.footer ?? '',
     kind,
     favorite: Boolean(row.favorite),
+    isShared: Boolean(row.is_shared),
+    householdName: row.household_name ?? undefined,
   }
 }
 
@@ -342,6 +346,7 @@ export function recipeToRow(recipe: Recipe, householdId: string) {
     footer: recipe.footer,
     kind: recipe.kind,
     favorite: recipe.favorite,
+    is_shared: recipe.isShared ?? false,
   }
 }
 

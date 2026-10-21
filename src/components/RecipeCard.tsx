@@ -42,12 +42,14 @@ export function RecipeCard({ recipe, onEdit }: { recipe: Recipe; onEdit: () => v
 }
 
 export function PipCard({ recipe }: { recipe: Recipe }) {
+  const api = useHousehold()
+  const assistant = api.data?.household.assistantName ?? 'House Pip'
   const prep = prepChip(recipe.prepMinutes)
   const cook = cookChip(recipe.cookMinutes, recipe.timingLabel)
   const portions = servingsChip(recipe.servings, recipe.servingsLabel)
   const protein = proteinChip(recipe.proteinNote)
   const steps = parseCardSteps(recipe.steps)
-  const footer = recipe.footer.trim() || PIP_FOOTER
+  const footer = recipe.footer.trim() || (recipe.footer ? recipe.footer : `Made with love by ${assistant} 🧡`)
   return (
     <article className="pip-card">
       {recipe.emoji && <div className="pip-emoji" aria-hidden="true">{recipe.emoji}</div>}
@@ -77,7 +79,7 @@ export function PipCard({ recipe }: { recipe: Recipe }) {
               <li key={`${step.kind}-${step.body}`} className={step.kind === 'step' ? undefined : 'pip-pull'}>
                 <span className="pip-n">{step.kind === 'tip' ? '✨' : index + 1}</span>
                 <div>
-                  {step.kind === 'pull' && <><b>✋ Pull Dad's portion here!</b><br /></>}
+                  {step.kind === 'pull' && <><b>✋ Special portion pull</b><br /></>}
                   {step.kind === 'tip' && <><b>Fun tip!</b><br /></>}
                   <Rich text={step.body} />
                 </div>
@@ -118,6 +120,7 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
   const [timingLabel, setTimingLabel] = useState(recipe?.timingLabel ?? '')
   const [footer, setFooter] = useState(recipe?.footer ?? '')
   const [sourceUrl, setSourceUrl] = useState(recipe?.sourceUrl ?? '')
+  const [isShared, setIsShared] = useState(recipe?.isShared ?? false)
   const photoPath = recipe?.photoPath ?? ''
   const [preview, setPreview] = useState<string | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -146,6 +149,7 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
     photoPath: preview || photoPath,
     kind,
     favorite: recipe?.favorite ?? false,
+    isShared,
   })
 
   return (
@@ -178,6 +182,7 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
               photoPath: nextPhoto,
               kind,
               favorite: recipe?.favorite ?? false,
+              isShared,
             })
             if (error) {
               setBusy(false)
@@ -247,6 +252,14 @@ export function RecipeSheet({ meal, recipe, onClose }: { meal?: Meal | null; rec
           }} />
         </label>
         {preview ? <img className="pip-original-img" src={preview} alt="" /> : <RecipeImage path={photoPath} alt="" />}
+        <label className="checkline" style={{ marginTop: '4px', marginBottom: '8px' }}>
+          <input
+            type="checkbox"
+            checked={isShared}
+            onChange={(event) => setIsShared(event.target.checked)}
+          />
+          <span>Share recipe with all families on this Hearth</span>
+        </label>
         {note && <p className="recipe-meta">{note}</p>}
         {api.error && <p className="form-error">{api.error}</p>}
         <div className="row-actions">
@@ -284,6 +297,7 @@ function draftRecipe(input: {
   photoPath: string
   kind: RecipeKind
   favorite: boolean
+  isShared?: boolean
 }): Recipe {
   return {
     id: input.id,
@@ -303,6 +317,7 @@ function draftRecipe(input: {
     photoPath: input.photoPath,
     kind: input.kind,
     favorite: input.favorite,
+    isShared: Boolean(input.isShared),
   }
 }
 

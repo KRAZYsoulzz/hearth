@@ -22,6 +22,7 @@ import type {
   CalendarEvent,
   ChoreInstance,
   Data,
+  Household,
   Meal,
   MessageStatus,
   NotifyPrefs,
@@ -39,6 +40,7 @@ export type Change =
   | { type: 'update'; table: TableName; id: string; patch: Record<string, unknown> }
   | { type: 'delete'; table: TableName; id: string }
   | { type: 'rename-household'; name: string }
+  | { type: 'update-household'; patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>> }
   | { type: 'see-assistant' }
 
 export type Result = { data: Data; changes: Change[]; error?: string }
@@ -61,6 +63,30 @@ export function renameHousehold(data: Data, name: string): Result {
   return {
     data: { ...data, household: { ...data.household, name: clean } },
     changes: [{ type: 'rename-household', name: clean }],
+  }
+}
+
+export function updateHouseholdSettings(data: Data, patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>>): Result {
+  const name = patch.name !== undefined ? patch.name.trim() : data.household.name
+  if (!name || name.length > 80) return fail(data, 'Give the hearth a short name.')
+  const assistantName = patch.assistantName !== undefined ? patch.assistantName.trim() : (data.household.assistantName ?? 'House Pip')
+  if (!assistantName || assistantName.length > 60) return fail(data, 'Give the assistant a short name.')
+  const debriefStyle = patch.debriefStyle !== undefined ? patch.debriefStyle : (data.household.debriefStyle ?? 'detailed')
+  const debriefIncludeTomorrow = patch.debriefIncludeTomorrow !== undefined ? patch.debriefIncludeTomorrow : (data.household.debriefIncludeTomorrow ?? true)
+
+  const household: Household = {
+    ...data.household,
+    name,
+    assistantName,
+    debriefStyle,
+    debriefIncludeTomorrow,
+  }
+  return {
+    data: { ...data, household },
+    changes: [{
+      type: 'update-household',
+      patch: { name, assistantName, debriefStyle, debriefIncludeTomorrow },
+    }],
   }
 }
 
@@ -394,6 +420,7 @@ export type RecipeInput = {
   photoPath: string
   kind?: RecipeKind
   favorite?: boolean
+  isShared?: boolean
 }
 
 export function saveRecipe(data: Data, input: RecipeInput): Result {
@@ -418,6 +445,7 @@ export function saveRecipe(data: Data, input: RecipeInput): Result {
   const existing = input.id ? data.recipes.find((recipe) => recipe.id === input.id) : undefined
   const kind: RecipeKind = input.kind ?? existing?.kind ?? 'dinner'
   const favorite = input.favorite ?? existing?.favorite ?? false
+  const isShared = input.isShared ?? existing?.isShared ?? false
   const recipe: Recipe = {
     id: input.id ?? uid(),
     title,
@@ -436,6 +464,7 @@ export function saveRecipe(data: Data, input: RecipeInput): Result {
     photoPath,
     kind,
     favorite,
+    isShared,
   }
   const recipes = existing
     ? data.recipes.map((item) => (item.id === recipe.id ? recipe : item))
@@ -504,6 +533,7 @@ function recipePatch(recipe: Recipe): Record<string, unknown> {
     footer: recipe.footer,
     kind: recipe.kind,
     favorite: recipe.favorite,
+    is_shared: recipe.isShared ?? false,
   }
 }
 

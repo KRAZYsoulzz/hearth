@@ -21,6 +21,7 @@ import {
   removeRecipe,
   removeReminder,
   renameHousehold,
+  updateHouseholdSettings,
   reopenReminder,
   restoreEventDate,
   revokeCalendarFeed,
@@ -48,7 +49,7 @@ import {
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
 import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
-import type { AvatarId, CalendarFeed, Data, MessageStatus, NotifyPrefs, Status } from '../types.ts'
+import type { AvatarId, CalendarFeed, Data, Household, MessageStatus, NotifyPrefs, Status } from '../types.ts'
 
 type State = {
   ready: boolean
@@ -67,6 +68,7 @@ type Api = State & {
   createHousehold: (name: string, passcode: string) => Promise<void>
   joinHousehold: (passcode: string) => Promise<void>
   renameHousehold: (name: string) => void
+  updateHouseholdSettings: (patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>>) => void
   restoreLocal: () => void
   addPerson: (input: { name: string; color: string; avatar: AvatarId }) => void
   updatePerson: (id: string, patch: Partial<{ name: string; color: string; avatar: AvatarId }>) => void
@@ -279,6 +281,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       await adoptHousehold(row.id)
     },
     renameHousehold: (name) => commit((data) => renameHousehold(data, name)),
+    updateHouseholdSettings: (patch) => commit((data) => updateHouseholdSettings(data, patch)),
     restoreLocal: () => {
       const data = resetLocal()
       dataRef.current = data

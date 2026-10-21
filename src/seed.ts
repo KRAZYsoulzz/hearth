@@ -84,7 +84,13 @@ export function createSeed(): Data {
     }),
   ]
   return {
-    household: { id: householdId, name: 'Our Hearth' },
+    household: {
+      id: householdId,
+      name: 'Our Hearth',
+      assistantName: 'House Pip',
+      debriefStyle: 'detailed',
+      debriefIncludeTomorrow: true,
+    },
     people,
     chores,
     instances,
