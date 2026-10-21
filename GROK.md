@@ -279,3 +279,6 @@ When onboarding or getting to know a household, ask the owner about each family 
 - **Mom's Hearth** (Lolly, Pop, Katie, Granny): `b26c69c0-5a09-4a6b-b0aa-df640201524a` (Passcode: `hearth1234`)
 - **Hilltop Hearth** (Gage, Alexa, Lilah): `f81ab9b2-0de0-4451-afc1-ce767859de41`
 - **Supabase API Secret Key**: `REDACTED`
+
+## Inbox wake-ups
+Hearth POSTs to your webhook routine when a person posts to the inbox (see docs/INBOX_WEBHOOK.md). Payload has household_id, message_id, author, preview, created_at. Read the full message via the API, reply as author_kind assistant. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.
