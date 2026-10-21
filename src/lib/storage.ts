@@ -44,7 +44,13 @@ function persist(data: Data): Data {
 
 function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | 'chores' | 'instances'>): Data {
   return {
-    household: { id: stored.household.id, name: stored.household.name || 'Our Hearth' },
+    household: {
+      id: stored.household.id,
+      name: stored.household.name || 'Our Hearth',
+      assistantName: stored.household.assistantName || 'House Pip',
+      debriefStyle: stored.household.debriefStyle === 'brief' ? 'brief' : 'detailed',
+      debriefIncludeTomorrow: stored.household.debriefIncludeTomorrow !== false,
+    },
     people: stored.people.map((person) => ({
       ...person,
       avatar: isAvatar(person.avatar) ? person.avatar : 'sprout',
@@ -118,6 +124,7 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
           proteinNote: recipe.proteinNote ?? '',
         }) ? 'treat' : 'dinner',
       favorite: Boolean(recipe.favorite),
+      isShared: Boolean(recipe.isShared),
     })),
     pushDevices: stored.pushDevices ?? [],
     calendarFeeds: (stored.calendarFeeds ?? []).map((feed) => ({

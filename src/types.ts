@@ -88,6 +88,8 @@ export type Recipe = {
   photoPath: string
   kind: RecipeKind
   favorite: boolean
+  isShared: boolean
+  householdName?: string
 }
 
 export type GroceryItem = {
@@ -159,7 +161,15 @@ export type CalendarFeed = {
   revokedAt: string | null
 }
 
-export type Household = { id: string; name: string }
+export type DebriefStyle = 'detailed' | 'brief'
+
+export type Household = {
+  id: string
+  name: string
+  assistantName?: string
+  debriefStyle?: DebriefStyle
+  debriefIncludeTomorrow?: boolean
+}
 
 export type Data = {
   household: Household

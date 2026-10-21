@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { formatMonthDay, todayISO } from '../dates.ts'
 import { cookChip, prepChip, proteinLabel } from '../recipeStyle.ts'
+import { fetchSharedRecipes } from '../lib/supabase.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
 import { Empty, Sheet } from './bits.tsx'
@@ -16,6 +17,7 @@ export function RecipesView() {
   const [filter, setFilter] = useState<Filter>('all')
   const [protein, setProtein] = useState<string | null>(null)
   const [open, setOpen] = useState<Open | null>(null)
+  const [showShared, setShowShared] = useState(false)
   const [night, setNight] = useState(todayISO)
   const [planned, setPlanned] = useState('')
   if (!data) return null
@@ -27,7 +29,17 @@ export function RecipesView() {
     <div className="stack">
       <div className="section-row">
         <h2>Recipe book</h2>
-        <button className="btn" type="button" onClick={() => setOpen({ id: null, mode: 'edit' })}>Add</button>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => setShowShared(true)}
+            style={{ backgroundColor: 'transparent', color: 'var(--accent)', border: '1px solid var(--accent)' }}
+          >
+            Shared Recipes
+          </button>
+          <button className="btn" type="button" onClick={() => setOpen({ id: null, mode: 'edit' })}>Add</button>
+        </div>
       </div>
       <p className="hint">Every card in the house, including treats that are not on a dinner night yet.</p>
       <label className="sr-only" htmlFor="recipe-search">Search recipes</label>
@@ -81,6 +93,7 @@ export function RecipesView() {
           onClose={() => setOpen(open.id ? { id: open.id, mode: 'read' } : null)}
         />
       )}
+      <SharedRecipesSheet open={showShared} onClose={() => setShowShared(false)} />
     </div>
   )
 }
@@ -101,6 +114,7 @@ function RecipeTile({ recipe, planned, onOpen }: { recipe: Recipe; planned: bool
           <span className="recipe-pills">
             <span>{recipe.kind === 'treat' ? 'Treat' : 'Dinner'}</span>
             {!planned && <span>Not planned</span>}
+            {recipe.isShared && <span>🌐 Shared</span>}
             {times.map((bit) => <span key={bit}>{bit}</span>)}
             {proteinLabel(recipe.proteinNote) && <span>{proteinLabel(recipe.proteinNote)}</span>}
           </span>
@@ -196,7 +210,7 @@ function proteinChoices(recipes: Recipe[]): string[] {
   return [...labels].sort((a, b) => a.localeCompare(b))
 }
 
-function recipeFields(recipe: Recipe, patch: { favorite?: boolean; kind?: RecipeKind }) {
+function recipeFields(recipe: Recipe, patch: { favorite?: boolean; kind?: RecipeKind; isShared?: boolean }) {
   return {
     id: recipe.id,
     title: recipe.title,
@@ -215,5 +229,136 @@ function recipeFields(recipe: Recipe, patch: { favorite?: boolean; kind?: Recipe
     photoPath: recipe.photoPath,
     kind: patch.kind ?? recipe.kind,
     favorite: patch.favorite ?? recipe.favorite,
+    isShared: patch.isShared ?? recipe.isShared,
   }
+}
+
+function SharedRecipesSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const api = useHousehold()
+  const householdId = api.data?.household.id ?? ''
+  const myTitles = useMemo(() => new Set((api.data?.recipes ?? []).map((r) => r.title.toLowerCase())), [api.data?.recipes])
+  const [recipes, setRecipes] = useState<Recipe[]>([])
+  const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState('')
+  const [viewing, setViewing] = useState<Recipe | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open || !householdId) return
+    setLoading(true)
+    setCopiedId(null)
+    setViewing(null)
+    void fetchSharedRecipes(householdId).then((list) => {
+      setRecipes(list)
+      setLoading(false)
+    })
+  }, [open, householdId])
+
+  const filtered = recipes.filter((r) => {
+    const q = query.trim().toLowerCase()
+    if (!q) return true
+    return [r.title, r.subtitle, r.proteinNote, ...r.ingredients].join(' ').toLowerCase().includes(q)
+  })
+
+  function handleCopy(recipe: Recipe) {
+    const error = api.saveRecipe({
+      title: recipe.title,
+      subtitle: recipe.subtitle,
+      emoji: recipe.emoji,
+      ingredients: recipe.ingredients,
+      steps: recipe.steps,
+      prepMinutes: recipe.prepMinutes,
+      cookMinutes: recipe.cookMinutes,
+      servings: recipe.servings,
+      servingsLabel: recipe.servingsLabel,
+      proteinNote: recipe.proteinNote,
+      timingLabel: recipe.timingLabel,
+      footer: recipe.footer,
+      sourceUrl: recipe.sourceUrl,
+      photoPath: '',
+      kind: recipe.kind,
+      favorite: false,
+      isShared: false,
+    })
+    if (!error) {
+      setCopiedId(recipe.id)
+    }
+  }
+
+  return (
+    <Sheet open={open} title="Shared Family Recipes" onClose={onClose}>
+      <div className="stack" style={{ gap: '14px' }}>
+        <p className="hint">
+          Browse public recipe cards shared by other family hearths. You can preview any card and copy it directly to your household&apos;s recipe book!
+        </p>
+
+        {viewing ? (
+          <div className="stack" style={{ gap: '12px' }}>
+            <div className="section-row">
+              <button className="text-btn" type="button" onClick={() => setViewing(null)}>← Back to shared list</button>
+              {viewing.householdName && <span className="meta">From <strong>{viewing.householdName}</strong></span>}
+            </div>
+            <PipCard recipe={viewing} />
+            <div className="row-actions" style={{ marginTop: '8px' }}>
+              <button
+                className="btn"
+                type="button"
+                disabled={copiedId === viewing.id || myTitles.has(viewing.title.toLowerCase())}
+                onClick={() => handleCopy(viewing)}
+              >
+                {copiedId === viewing.id || myTitles.has(viewing.title.toLowerCase()) ? '✓ In your recipe book' : '+ Copy to our Recipe Book'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <label className="sr-only" htmlFor="shared-recipe-search">Search shared recipes</label>
+            <input
+              id="shared-recipe-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search shared recipes..."
+            />
+
+            {loading && <p className="meta">Loading family recipes...</p>}
+
+            {!loading && recipes.length === 0 && (
+              <Empty
+                title="No shared recipes yet"
+                body="When other hearths share their recipes with family, they'll appear here."
+              />
+            )}
+
+            {!loading && recipes.length > 0 && filtered.length === 0 && (
+              <Empty title="No matching recipes" body="Try a different search term." />
+            )}
+
+            <div className="recipe-grid">
+              {filtered.map((recipe) => {
+                const times = timeBits(recipe)
+                const alreadyHave = myTitles.has(recipe.title.toLowerCase())
+                return (
+                  <article key={recipe.id} className="recipe-tile">
+                    <button type="button" className="recipe-open" onClick={() => setViewing(recipe)}>
+                      <span className="recipe-emoji" aria-hidden="true">{recipe.emoji || (recipe.kind === 'treat' ? '🍨' : '🍽')}</span>
+                      <span>
+                        <strong>{recipe.title}</strong>
+                        {recipe.subtitle && <em>{recipe.subtitle}</em>}
+                        <span className="recipe-pills">
+                          <span>{recipe.kind === 'treat' ? 'Treat' : 'Dinner'}</span>
+                          {recipe.householdName && <span>From {recipe.householdName}</span>}
+                          {alreadyHave && <span>✓ In your book</span>}
+                          {times.map((bit) => <span key={bit}>{bit}</span>)}
+                        </span>
+                      </span>
+                    </button>
+                  </article>
+                )
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </Sheet>
+  )
 }

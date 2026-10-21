@@ -17,7 +17,7 @@ import {
   type TableName,
 } from './rows.ts'
 import { clearStoredHousehold, loadLocal } from './storage.ts'
-import type { Data } from '../types.ts'
+import type { Data, Household, Recipe } from '../types.ts'
 
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -181,6 +181,7 @@ const MEAL_MULTI = `${MEAL_EXTRA}, cook_ids`
 const RECIPE_BASE = 'id, title, ingredients, steps, prep_minutes, cook_minutes, servings, source_url, photo_path'
 const RECIPE_EXTRA = `${RECIPE_BASE}, emoji, subtitle, servings_label, protein_note, timing_label, footer`
 const RECIPE_BOOK = `${RECIPE_EXTRA}, kind, favorite`
+const RECIPE_SHARED = `${RECIPE_BOOK}, is_shared`
 
 type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean; signals: boolean }
 let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true, signals: false }
@@ -203,9 +204,36 @@ export function onSchemaChange(listener: () => void): () => void {
   return () => schemaListeners.delete(listener)
 }
 
+async function loadHousehold(householdId: string): Promise<Household> {
+  const full = await supabase
+    .from('households')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow')
+    .eq('id', householdId)
+    .single()
+  if (!full.error && full.data) {
+    return {
+      id: full.data.id as string,
+      name: full.data.name as string,
+      assistantName: (full.data.assistant_name as string) || 'House Pip',
+      debriefStyle: (full.data.debrief_style as 'detailed' | 'brief') || 'detailed',
+      debriefIncludeTomorrow: full.data.debrief_include_tomorrow !== false,
+    }
+  }
+  const base = await supabase.from('households').select('id, name').eq('id', householdId).single()
+  if (base.error) throw base.error
+  if (!base.data) throw new Error('The household row came back empty.')
+  return {
+    id: base.data.id as string,
+    name: base.data.name as string,
+    assistantName: 'House Pip',
+    debriefStyle: 'detailed',
+    debriefIncludeTomorrow: true,
+  }
+}
+
 export async function fetchAll(householdId: string): Promise<Data> {
   const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals] = await Promise.all([
-    supabase.from('households').select('id, name').eq('id', householdId).single(),
+    loadHousehold(householdId),
     loadPeople(householdId),
     supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
     loadInstances(householdId),
@@ -218,12 +246,11 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadRecipes(householdId),
     loadSignals(householdId),
   ])
-  const error = [household, chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
+  const error = [chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
-  if (!household.data) throw new Error('The household row came back empty.')
   noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok, signals: signals.ok })
   return {
-    household: { id: household.data.id as string, name: household.data.name as string },
+    household,
     people: people.rows.map((row) => mapPerson(row as never)),
     chores: (chores.data ?? []).map((row) => mapChore(row as never)),
     instances: instances.rows.map((row) => mapInstance(row as never)),
@@ -294,13 +321,43 @@ async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras
 }
 
 async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
-  for (const columns of [RECIPE_BOOK, RECIPE_EXTRA, RECIPE_BASE]) {
+  for (const columns of [RECIPE_SHARED, RECIPE_BOOK, RECIPE_EXTRA, RECIPE_BASE]) {
     const result = await supabase.from('recipes').select(columns).eq('household_id', householdId)
     if (!result.error) return { rows: result.data ?? [], ok: true }
     if (isMissingRelation(result.error)) return { rows: [], ok: false }
     if (!isMissingColumn(result.error)) throw result.error
   }
   return { rows: [], ok: false }
+}
+
+export async function fetchSharedRecipes(currentHouseholdId: string): Promise<Recipe[]> {
+  try {
+    const result = await supabase
+      .from('recipes')
+      .select(`${RECIPE_SHARED}, households(name)`)
+      .eq('is_shared', true)
+      .neq('household_id', currentHouseholdId)
+      .order('title')
+    if (result.error) {
+      const fallback = await supabase
+        .from('recipes')
+        .select(RECIPE_SHARED)
+        .eq('is_shared', true)
+        .neq('household_id', currentHouseholdId)
+        .order('title')
+      if (fallback.error) return []
+      return (fallback.data ?? []).map((row) => mapRecipe(row as never))
+    }
+    return (result.data ?? []).map((row: Record<string, unknown>) => {
+      const hh = row.households as { name?: string } | undefined
+      return mapRecipe({
+        ...row,
+        household_name: hh?.name,
+      } as never)
+    })
+  } catch {
+    return []
+  }
 }
 
 export async function applyChange(change: Change, householdId: string) {
@@ -327,6 +384,24 @@ export async function applyChange(change: Change, householdId: string) {
     if (error) throw error
     return
   }
+  if (change.type === 'update-household') {
+    const patch: Record<string, unknown> = {}
+    if (change.patch.name !== undefined) patch.name = change.patch.name
+    if (change.patch.assistantName !== undefined) patch.assistant_name = change.patch.assistantName
+    if (change.patch.debriefStyle !== undefined) patch.debrief_style = change.patch.debriefStyle
+    if (change.patch.debriefIncludeTomorrow !== undefined) patch.debrief_include_tomorrow = change.patch.debriefIncludeTomorrow
+    const { error } = await supabase.from('households').update(patch).eq('id', householdId)
+    if (error) {
+      if (isMissingColumn(error)) {
+        if (patch.name !== undefined) {
+          await supabase.from('households').update({ name: patch.name }).eq('id', householdId)
+        }
+        return
+      }
+      throw error
+    }
+    return
+  }
   const { error } = await supabase
     .from('messages')
     .update({ status: 'seen' })
@@ -340,7 +415,7 @@ const EXTRA_KEYS: Record<string, string[]> = {
   events: ['all_day', 'end_date', 'exception_dates'],
   meals: ['dinner_time', 'recipe_id'],
   people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
-  recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer'],
+  recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared'],
 }
 
 function migrationMessage(table: string): string {

@@ -1,0 +1,175 @@
+# Grok Bot (House Assistant) Integration Guide
+
+This guide specifies how Grok Bot (or any AI agent acting as the household assistant) configures, runs, and manages a household inside the Hearth app and Supabase backend.
+
+---
+
+## 1. Architecture & Identity
+
+Hearth is a multi-tenant family operating system. Each family has its own `household_id`. Every table in Supabase (`people`, `chores`, `chore_instances`, `meals`, `recipes`, `events`, `reminders`, `messages`, `assistant_notes`) is partitioned by `household_id`.
+
+### Bot Identity & Custom Name
+Not every Grok Bot is named "Pip". The bot can give itself whatever name the family chooses (e.g., *Barnaby*, *Penny*, *Jeeves*, *Pip*, *Chef Mom*).
+- When initializing, the bot sets `assistant_name` on the `households` table.
+- The Hearth app dynamically adapts all UI labels, inbox replies, and recipe footers to this name.
+
+---
+
+## 2. Bot Initialization Checklist
+
+When a Grok Bot is deployed for a household, it should execute the following setup sequence:
+
+1. **Verify Connection**:
+   - `SUPABASE_URL`: Base REST endpoint (e.g., `https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1`).
+   - Headers required on every request:
+     ```http
+     apikey: <SERVICE_ROLE_KEY>
+     Authorization: Bearer <SERVICE_ROLE_KEY>
+     Content-Type: application/json
+     Prefer: return=representation
+     ```
+2. **Assign Bot Name**:
+   Update `households`:
+   ```http
+   PATCH /rest/v1/households?id=eq.<HOUSEHOLD_ID>
+   Content-Type: application/json
+
+   {
+     "assistant_name": "Barnaby"
+   }
+   ```
+3. **Fetch Household Context**:
+   - `GET /rest/v1/people?household_id=eq.<HOUSEHOLD_ID>&select=id,name,color,avatar`
+     *(Know who lives here: e.g., Lolly, Pop, Katie, Granny).*
+   - `GET /rest/v1/households?id=eq.<HOUSEHOLD_ID>&select=name,assistant_name,debrief_style,debrief_include_tomorrow`
+     *(Read the family's preferred debrief style and preferences).*
+4. **Post Welcome Note (if new)**:
+   Insert an introduction in `assistant_notes`:
+   ```http
+   POST /rest/v1/assistant_notes
+   {
+     "household_id": "<HOUSEHOLD_ID>",
+     "note_type": "debrief",
+     "title": "House Assistant Ready 🏡",
+     "body": "Hi Lolly, Pop, Katie, and Granny! I am your house assistant, Barnaby. Leave me a note in the inbox whenever you want to plan dinners, assign chores, or set reminders.",
+     "note_date": "<CURRENT_YYYY_MM_DD>",
+     "dismissed": false
+   }
+   ```
+
+---
+
+## 3. Core Operational Responsibilities
+
+### A. The Inbox (`messages`)
+Family members communicate with the bot through the app's **Inbox** tab.
+- **Poll for new messages**:
+  ```http
+  GET /rest/v1/messages?household_id=eq.<HOUSEHOLD_ID>&status=eq.new&author_kind=eq.person&order=created_at.asc
+  ```
+- **Process the request**:
+  - If they ask for dinner: create or update a row in `meals` or `recipes`.
+  - If they ask for chores: assign or create rows in `chores` or `chore_instances`.
+  - If they ask for a reminder: create a row in `reminders`.
+  - If they ask for a schedule change: update `events`.
+- **Reply and acknowledge**:
+  ```http
+  POST /rest/v1/messages
+  {
+    "household_id": "<HOUSEHOLD_ID>",
+    "author_kind": "assistant",
+    "person_id": null,
+    "author_label": "<ASSISTANT_NAME>",
+    "body": "I've added Chicken Alfredo to Tuesday's dinner and put Katie on prep!",
+    "status": "handled"
+  }
+  ```
+  And mark the user's message as handled:
+  ```http
+  PATCH /rest/v1/messages?id=eq.<MESSAGE_ID>
+  { "status": "handled" }
+  ```
+
+---
+
+### B. Morning Debriefs (`assistant_notes`)
+Every morning (e.g., 6:00 AM – 7:00 AM), the bot generates a morning note:
+```http
+POST /rest/v1/assistant_notes
+{
+  "household_id": "<HOUSEHOLD_ID>",
+  "note_type": "debrief",
+  "title": "Good morning, Hearth!",
+  "body": "...",
+  "note_date": "<TODAY_YYYY_MM_DD>",
+  "dismissed": false
+}
+```
+
+#### Respecting Debrief Preferences:
+The bot **MUST** check `debrief_style` and `debrief_include_tomorrow` from `households`:
+1. **`debrief_style: 'brief'`**:
+   - Keep to 2–3 warm, conversational sentences.
+   - Example: *"Good morning! Pop has laundry today, and dinner is Lemon Herb Chicken around 6:30pm with Lolly cooking. Have a wonderful Tuesday!"*
+2. **`debrief_style: 'detailed'`**:
+   - Provide a full rundown:
+     - 🧹 **Chores**: Who is on what.
+     - 🍽 **Dinner**: What is cooking, prep notes, dinner time.
+     - 📅 **Schedule**: Today's calendar events and any overlaps.
+3. **`debrief_include_tomorrow: true`**:
+   - Append a brief "Looking ahead to tomorrow" preview at the end of the note so the house is never caught by surprise.
+
+---
+
+## 4. Recipe Card Generation Standard (Strict Styling)
+
+All recipe cards across all hearths must adhere to this consistent format so they render identically and beautifully in the app.
+
+### JSON Structure for `recipes`:
+```json
+{
+  "household_id": "<HOUSEHOLD_ID>",
+  "title": "Creamy Tuscan Garlic Chicken",
+  "subtitle": "Tender chicken breasts in a rich garlic, sun-dried tomato, and spinach cream sauce",
+  "emoji": "🍗",
+  "kind": "dinner",
+  "servings": 4,
+  "servings_label": "4 servings",
+  "prep_minutes": 15,
+  "cook_minutes": 25,
+  "timing_label": "🔥 25 min",
+  "protein_note": "38g protein · Chicken breast",
+  "ingredients": [
+    "2 large boneless skinless chicken breasts, *halved horizontally*",
+    "1 tbsp olive oil",
+    "3 cloves garlic, *finely minced*",
+    "1/2 cup sun-dried tomatoes, *drained and chopped*",
+    "1 cup heavy cream",
+    "2 cups fresh baby spinach",
+    "1/2 cup grated parmesan cheese",
+    "Salt and cracked black pepper to taste"
+  ],
+  "steps": "Season chicken cutlets with salt and pepper.\nHeat olive oil in a skillet over medium-high heat and sear chicken 5-6 min per side until golden; remove and set aside.\nPULL| For sensitive stomachs, set aside half a cutlet before the garlic sauce.\nAdd minced garlic and sun-dried tomatoes to the skillet; sauté for 1 minute until fragrant.\nPour in heavy cream and bring to a gentle simmer, then stir in parmesan until smooth.\nFold in spinach until wilted, return chicken to skillet, and spoon sauce over top.\nTIP| Serve over angel hair pasta or warm crusty sourdough bread.",
+  "footer": "Made with love by Chef Barnaby 🧡",
+  "is_shared": false
+}
+```
+
+### Formatting Rules:
+1. **Emoji**: Always pick an appropriate single food emoji (`emoji`).
+2. **Step Annotations**:
+   - Use standard text for numbered steps.
+   - Use `PULL| <note>` for dietary, kid, or allergy portions (e.g. `PULL| Set aside 1 cup without red pepper flakes`).
+   - Use `TIP| <note>` for chef tricks, beverage pairings, or resting instructions.
+3. **Ingredients**:
+   - Use `*italics*` for prep cues (e.g., `*diced*`, `*room temperature*`).
+4. **Sharing (`is_shared`)**:
+   - Defaults to `false` (private to this household).
+   - Set to `true` when the user asks to share the recipe with the rest of the family / other hearths.
+
+---
+
+## 5. Security & Isolation Rules
+
+- **Zero Cross-Talk**: Never query without `household_id=eq.<HOUSEHOLD_ID>`.
+- **Row-Level Security**: The app's mobile clients are restricted by RLS to their own household. As the bot using the `service_role` key, you have full access across the project—meaning **you are the guardian of household privacy**. Never leak or mention events, notes, or messages from one household into another.
