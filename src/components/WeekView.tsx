@@ -3,7 +3,7 @@ import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, 
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { CalendarEvent, ShareScope } from '../types.ts'
+import type { CalendarEvent, EventSource, ShareScope } from '../types.ts'
 import { Empty, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
@@ -99,6 +99,9 @@ export type Draft = {
   sharedWithHouseholdId: string | null
   ownerHouseholdId?: string
   ownerHouseholdName?: string
+  source?: EventSource
+  externalId?: string | null
+  externalCalendarId?: string | null
 }
 
 function DinnerMark() {
@@ -147,6 +150,9 @@ export function fromEvent(event: CalendarEvent, selected: string): Draft {
     sharedWithHouseholdId: event.sharedWithHouseholdId ?? null,
     ownerHouseholdId: event.ownerHouseholdId,
     ownerHouseholdName: event.ownerHouseholdName,
+    source: event.source,
+    externalId: event.externalId,
+    externalCalendarId: event.externalCalendarId,
   }
 }
 
@@ -205,6 +211,9 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
         exceptionDates: draft.exceptionDates,
         shareScope: draft.shareScope,
         sharedWithHouseholdId: draft.shareScope === 'household' ? draft.sharedWithHouseholdId : null,
+        source: draft.source,
+        externalId: draft.externalId,
+        externalCalendarId: draft.externalCalendarId,
       })
       if (err) {
         setError(err)
@@ -373,7 +382,28 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
         ) : (
           <>
             <button className="btn" type="submit">Save</button>
-            {draft.id && <button className="btn danger" type="button" onClick={() => { api.removeEvent(draft.id!); onClose() }}>Remove</button>}
+            {draft.id && (
+              <button
+                className="btn danger"
+                type="button"
+                onClick={async () => {
+                  setError(null)
+                  const isDeviceEvent = draft.source === 'device' || Boolean(draft.externalId)
+                  if (isDeviceEvent) {
+                    const confirmed = window.confirm("Remove from Hearth? It stays on your phone calendar and won't sync back.")
+                    if (!confirmed) return
+                  }
+                  const res = await api.deleteEventRemote(draft.id!)
+                  if (!res.ok) {
+                    setError(res.error || 'Failed to remove plan.')
+                    return
+                  }
+                  onClose()
+                }}
+              >
+                Remove
+              </button>
+            )}
           </>
         )}
       </div>
