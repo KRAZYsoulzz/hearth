@@ -1,8 +1,8 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip",
-  "releaseNotes": "Today tab plan editing, shared recipe sanitization, and POSIX zip fix",
+  "releaseNotes": "Remove manual recipe editor form and fix bottom sheet scrolling peek",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21",
-  "checksum": "0d2a4dc4b153726aa1245b941ab69ecbe20613a3c62976bb0e1ac9bece5fcc21"
+  "checksum": "38856ddfc58746ee2bce6edbe2ec236a038e75764ad8d1528d350dae60134456"
 }
