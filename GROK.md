@@ -2,6 +2,8 @@
 
 This guide specifies how Grok Bot (or any AI agent acting as the household assistant) configures, runs, and manages a household inside the Hearth app and Supabase backend.
 
+> 📖 **Role & Behavioral Guide**: See **[PIPS_GUIDE.md](PIPS_GUIDE.md)** for the complete guide to what the Pips do: role divisions (House Pip, Chef Pip, Code Pip), dietary profile setup, grocery workflows, daily routines, and family rules.
+
 ---
 
 ## 1. Architecture & Identity
