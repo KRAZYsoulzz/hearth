@@ -177,6 +177,7 @@ const INSTANCE_MULTI = `${INSTANCE_BASE}, assignee_ids`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
 const EVENT_EXTRA = `${EVENT_BASE}, all_day, end_date, exception_dates`
 const EVENT_SHARED = `${EVENT_EXTRA}, share_scope, shared_with_household_id, household_id`
+const EVENT_SYNC = `${EVENT_SHARED}, source, external_id, external_calendar_id`
 const MEAL_BASE = 'id, meal_date, title, notes, recipe_url, cook_id'
 const MEAL_EXTRA = `${MEAL_BASE}, dinner_time, recipe_id`
 const MEAL_MULTI = `${MEAL_EXTRA}, cook_ids`
@@ -234,7 +235,7 @@ async function loadHousehold(householdId: string): Promise<Household> {
 }
 
 export async function fetchAll(householdId: string): Promise<Data> {
-  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals] = await Promise.all([
+  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals, syncIgnores] = await Promise.all([
     loadHousehold(householdId),
     loadPeople(householdId),
     supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
@@ -247,6 +248,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadEvents(householdId),
     loadRecipes(householdId),
     loadSignals(householdId),
+    loadSyncIgnores(householdId),
   ])
   const error = [chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
@@ -265,6 +267,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     recipes: recipes.rows.map((row) => mapRecipe(row as never)),
     pushDevices: signals.devices.map((row) => mapPushDevice(row as never)),
     calendarFeeds: signals.feeds.map((row) => mapCalendarFeed(row as never)),
+    syncIgnores,
   }
 }
 
@@ -294,20 +297,54 @@ async function loadSignals(householdId: string): Promise<{ devices: unknown[]; f
   return { devices: devices.rows, feeds: feeds.rows, ok: devices.ok && feeds.ok }
 }
 
-async function loadOptional(table: 'push_subscriptions' | 'calendar_feeds', columns: string, householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
+async function loadOptional(
+  table: 'push_subscriptions' | 'calendar_feeds' | 'event_sync_ignores',
+  columns: string,
+  householdId: string,
+): Promise<{ rows: unknown[]; ok: boolean }> {
   const result = await supabase.from(table).select(columns).eq('household_id', householdId)
   if (!result.error) return { rows: result.data ?? [], ok: true }
   if (isMissingTable(result.error) || isMissingColumn(result.error)) return { rows: [], ok: false }
   throw result.error
 }
 
+async function loadSyncIgnores(householdId: string): Promise<string[]> {
+  const result = await loadOptional('event_sync_ignores', 'external_id', householdId)
+  return result.rows
+    .map((r) => (r as { external_id?: unknown }).external_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+}
+
 async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
+  const withJoinSync = await supabase
+    .from('events')
+    .select(`${EVENT_SYNC}, households!events_household_id_fkey(name)`)
+    .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
+  if (!withJoinSync.error) {
+    const formatted = ((withJoinSync.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
+      const hh = row.households as { name?: string } | undefined
+      return {
+        ...row,
+        household_name: hh?.name,
+      }
+    })
+    return { rows: formatted, extras: true }
+  }
+
+  if (!isMissingColumn(withJoinSync.error)) {
+    const withoutJoinSync = await supabase
+      .from('events')
+      .select(EVENT_SYNC)
+      .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
+    if (!withoutJoinSync.error) return { rows: withoutJoinSync.data ?? [], extras: true }
+  }
+
   const withJoin = await supabase
     .from('events')
     .select(`${EVENT_SHARED}, households!events_household_id_fkey(name)`)
     .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
   if (!withJoin.error) {
-    const formatted = (withJoin.data ?? []).map((row: Record<string, unknown>) => {
+    const formatted = ((withJoin.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
       return {
         ...row,
@@ -453,7 +490,7 @@ export async function applyChange(change: Change, householdId: string) {
 }
 
 const EXTRA_KEYS: Record<string, string[]> = {
-  events: ['all_day', 'end_date', 'exception_dates', 'share_scope', 'shared_with_household_id'],
+  events: ['all_day', 'end_date', 'exception_dates', 'share_scope', 'shared_with_household_id', 'source', 'external_id', 'external_calendar_id'],
   meals: ['dinner_time', 'recipe_id'],
   people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
   recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared'],
@@ -522,6 +559,8 @@ const MULTI_KEYS: Record<string, string> = {
   meals: 'cook_ids',
 }
 
+const SYNC_KEYS = ['source', 'external_id', 'external_calendar_id']
+
 function relaxRow(table: string, row: Record<string, unknown>, error: QueryError): Record<string, unknown> {
   const multiKey = MULTI_KEYS[table]
   if (multiKey && multiKey in row) {
@@ -529,6 +568,14 @@ function relaxRow(table: string, row: Record<string, unknown>, error: QueryError
     if (column === multiKey || column == null) {
       const next = { ...row }
       delete next[multiKey]
+      return next
+    }
+  }
+  if (table === 'events' && SYNC_KEYS.some((key) => key in row)) {
+    const column = missingColumn(error)
+    if ((column && SYNC_KEYS.includes(column)) || (column == null && !extrasMatter(table, row))) {
+      const next = { ...row }
+      for (const k of SYNC_KEYS) delete next[k]
       return next
     }
   }

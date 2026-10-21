@@ -98,6 +98,9 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       exceptionDates: event.exceptionDates ?? [],
       shareScope: event.shareScope ?? 'private',
       sharedWithHouseholdId: event.sharedWithHouseholdId ?? null,
+      source: event.source ?? 'manual',
+      externalId: event.externalId ?? null,
+      externalCalendarId: event.externalCalendarId ?? null,
     })),
     messages: stored.messages ?? [],
     notes: stored.notes ?? [],
@@ -137,6 +140,7 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       includeMeals: feed.includeMeals ?? true,
       revokedAt: feed.revokedAt ?? null,
     })),
+    syncIgnores: stored.syncIgnores ?? [],
   }
 }
 
