@@ -390,12 +390,12 @@ textarea { min-height: 72px; resize: vertical; }
 .gate { max-width: 460px; margin: 0 auto; min-height: 100dvh; padding: 32px 18px; display: flex; flex-direction: column; gap: 12px; }
 .gate-art { height: 140px; border-radius: 28px; background: linear-gradient(180deg, #c5e7f6, #f3d2be); position: relative; overflow: hidden; }
 .gate-art span { position: absolute; left: 50%; bottom: 18px; width: 92px; height: 70px; transform: translateX(-50%); background: #e07a4c; clip-path: polygon(50% 0, 100% 38%, 100% 100%, 0 100%, 0 38%); }
-.sheet-back { position: fixed; inset: 0; z-index: 30; background: rgba(60, 42, 34, 0.35); display: flex; align-items: flex-end; padding: 0 0 calc(62px + env(safe-area-inset-bottom)); }
-.sheet { width: min(640px, 100%); margin: 0 auto; max-height: min(82dvh, 720px); overflow: hidden; display: flex; flex-direction: column; background: #fff8ef; border-radius: 24px 24px 0 0; padding: 0; }
-.sheet-head { background: #fff8ef; padding: 12px 14px 8px; flex-shrink: 0; z-index: 6; }
-.sheet-head-minimal { justify-content: flex-end; }
-.sheet-body { overflow-y: auto; flex: 1; padding: 4px 14px 16px; }
-.sheet .row-actions { position: sticky; bottom: -16px; margin: 8px -14px -16px; padding: 10px 14px 16px; background: #fff8ef; border-top: 1px solid rgba(90, 62, 43, 0.08); z-index: 5; }
+.sheet-back { position: fixed; inset: 0; z-index: 30; background: rgba(60, 42, 34, 0.35); display: flex; align-items: flex-end; padding: 0; }
+.sheet { width: min(640px, 100%); margin: 0 auto; max-height: min(88dvh, 760px); overflow: hidden; display: flex; flex-direction: column; background: #fff8ef; border-radius: 24px 24px 0 0; padding: 0 0 env(safe-area-inset-bottom); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff8ef; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); flex-shrink: 0; z-index: 6; }
+.sheet-head-minimal { justify-content: flex-end; border-bottom: 0; padding-bottom: 4px; }
+.sheet-body { overflow-y: auto; flex: 1; padding: 12px 16px 20px; }
+.sheet .row-actions { padding-top: 8px; }
 .sheet .row-actions .btn { flex: 1; }
 .form-error { color: #a85a52; font-weight: 800; }
 .meal-card { display: flex; flex-direction: column; gap: 8px; }
