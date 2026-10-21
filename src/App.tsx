@@ -45,7 +45,13 @@ function Shell() {
   const today = todayISO()
   const [tab, setTab] = useState<Tab>(() => {
     const hash = window.location.hash.replace('#', '')
+    if (hash.startsWith('recipes/')) return 'recipes'
     return isTab(hash) ? hash : 'today'
+  })
+  const [recipeIdFromHash, setRecipeIdFromHash] = useState<string | null>(() => {
+    const hash = window.location.hash.replace('#', '')
+    if (hash.startsWith('recipes/')) return hash.replace('recipes/', '')
+    return null
   })
   const [carry, setCarry] = useState(() => window.location.hash === '#carry')
   const [optionsOpen, setOptionsOpen] = useState(false)
@@ -86,7 +92,12 @@ function Shell() {
         return
       }
       setCarry(false)
-      if (isTab(hash)) setTab(hash)
+      if (hash.startsWith('recipes/')) {
+        setRecipeIdFromHash(hash.replace('recipes/', ''))
+        setTab('recipes')
+      } else if (isTab(hash)) {
+        setTab(hash)
+      }
     }
     window.addEventListener('hashchange', onHash)
     window.addEventListener('popstate', onHash)
@@ -257,7 +268,7 @@ function Shell() {
                 {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
                 {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
                 {tab === 'meals' && <MealsView {...weekProps} />}
-                {tab === 'recipes' && <RecipesView />}
+                {tab === 'recipes' && <RecipesView initialRecipeId={recipeIdFromHash} />}
                 {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
                 {tab === 'inbox' && <InboxView active />}
                 {tab === 'family' && <FamilyView />}
