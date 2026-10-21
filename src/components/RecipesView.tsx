@@ -10,13 +10,18 @@ import { PipCard } from './RecipeCard.tsx'
 type Filter = 'all' | 'dinner' | 'treat' | 'protein' | 'favorite'
 type Open = { id: string }
 
-export function RecipesView() {
+export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | null } = {}) {
   const api = useHousehold()
   const data = api.data
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [protein, setProtein] = useState<string | null>(null)
-  const [open, setOpen] = useState<Open | null>(null)
+  const [open, setOpen] = useState<Open | null>(() => (initialRecipeId ? { id: initialRecipeId } : null))
+  const [prevInitialId, setPrevInitialId] = useState(initialRecipeId)
+  if (initialRecipeId !== prevInitialId) {
+    setPrevInitialId(initialRecipeId)
+    setOpen(initialRecipeId ? { id: initialRecipeId } : null)
+  }
   const [showShared, setShowShared] = useState(false)
   const [night, setNight] = useState(todayISO)
   const [planned, setPlanned] = useState('')
