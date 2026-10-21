@@ -9,6 +9,7 @@ import {
   type CalendarSyncSettings,
   type SyncResult,
 } from '../lib/calendarSync.ts'
+import { thisPhoneEndpoint } from '../lib/push.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Calendar } from '@ebarooni/capacitor-calendar'
 import {
@@ -26,11 +27,20 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const people = data?.people ?? []
   const household = data?.household
 
+  // Identity & Debriefs
   const [householdName, setHouseholdName] = useState(household?.name ?? 'Our Hearth')
   const [assistantName, setAssistantName] = useState(household?.assistantName ?? 'House Pip')
   const [debriefStyle, setDebriefStyle] = useState<'detailed' | 'brief'>(household?.debriefStyle ?? 'detailed')
   const [includeTomorrow, setIncludeTomorrow] = useState<boolean>(household?.debriefIncludeTomorrow !== false)
 
+  // Push Notifications State
+  const [endpoint, setEndpoint] = useState<string | null>(null)
+  const [pushPersonId, setPushPersonId] = useState<string | null>(null)
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushStatusMsg, setPushStatusMsg] = useState<string | null>(null)
+  const [notificationPerm, setNotificationPerm] = useState<NotificationPermission | 'unsupported'>('default')
+
+  // Calendar Sync State
   const [settings, setSettings] = useState<CalendarSyncSettings>(getCalendarSettings)
   const [calendars, setCalendars] = useState<Calendar[]>([])
   const [hasPermission, setHasPermission] = useState<boolean | null>(null)
@@ -38,6 +48,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [syncMessage, setSyncMessage] = useState<string | null>(null)
   const isNative = isNativeCalendarSupported()
 
+  // OTA Updates State
   const [updateInfo, setUpdateInfo] = useState<VersionStatus | null>(null)
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [updating, setUpdating] = useState(false)
@@ -45,12 +56,13 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [pendingManifest, setPendingManifest] = useState<UpdateManifest | null>(null)
   const [updateStatusText, setUpdateStatusText] = useState<string | null>(null)
 
-  // Load calendars and permission state when sheet opens
+  // Load state when sheet opens
   useEffect(() => {
     if (!open) return
     const current = getCalendarSettings()
     setSettings(current)
     setSyncMessage(null)
+    setPushStatusMsg(null)
 
     void getCurrentBundleInfo().then(setUpdateInfo)
 
@@ -61,14 +73,133 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
       setIncludeTomorrow(household.debriefIncludeTomorrow !== false)
     }
 
+    if (typeof Notification !== 'undefined') {
+      setNotificationPerm(Notification.permission)
+    } else {
+      setNotificationPerm('unsupported')
+    }
+
+    void thisPhoneEndpoint().then((ep) => {
+      setEndpoint(ep)
+      if (typeof Notification !== 'undefined') {
+        setNotificationPerm(Notification.permission)
+      }
+    })
+
     if (isNative) {
       void fetchDeviceCalendars().then((list) => {
         setCalendars(list)
         setHasPermission(list.length > 0)
       })
     }
-  }, [open, isNative, household])
+  }, [open, isNative, household, data?.pushDevices])
 
+  // Notifications logic
+  const pushDevice = data?.pushDevices.find((item) => item.endpoint === endpoint)
+  const registeredPerson = people.find((p) => p.id === pushDevice?.personId)
+  const chosenPushPersonId = pushPersonId || pushDevice?.personId || people[0]?.id || null
+  const selectedPushPerson = people.find((p) => p.id === chosenPushPersonId)
+
+  async function handleEnablePush() {
+    if (!chosenPushPersonId) return
+    setPushBusy(true)
+    setPushStatusMsg(null)
+    try {
+      const err = await api.enablePush(chosenPushPersonId)
+      if (err) {
+        setPushStatusMsg(`Could not enable: ${err}`)
+      } else {
+        const ep = await thisPhoneEndpoint()
+        setEndpoint(ep)
+        setPushStatusMsg('✓ Notifications enabled on this device!')
+        if (typeof Notification !== 'undefined') {
+          setNotificationPerm(Notification.permission)
+        }
+      }
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
+  async function handleDisablePush() {
+    setPushBusy(true)
+    setPushStatusMsg(null)
+    try {
+      await api.disablePush()
+      setEndpoint(null)
+      setPushStatusMsg('Notifications turned off for this device.')
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
+  // Seamless Calendar Sync logic
+  async function handleConnectCalendar() {
+    setSyncing(true)
+    setSyncMessage(null)
+    const granted = await checkOrRequestCalendarPermission()
+    setHasPermission(granted)
+    if (!granted) {
+      setSyncing(false)
+      setSyncMessage('Calendar access was not granted in Android settings.')
+      return
+    }
+    const list = await fetchDeviceCalendars()
+    setCalendars(list)
+    const next: CalendarSyncSettings = {
+      ...settings,
+      enabled: true,
+      preventDuplicates: true,
+      autoMatchPerson: true,
+      syncOnLaunch: true,
+    }
+    setSettings(next)
+    saveCalendarSettings(next)
+
+    if (data) {
+      const result = await syncDeviceCalendar(data, api.saveEvent, next)
+      if (result.error) {
+        setSyncMessage(`Connected, but sync noted: ${result.error}`)
+      } else {
+        const parts = [`✓ Connected! Synced ${result.syncedCount} event${result.syncedCount === 1 ? '' : 's'}`]
+        if (result.duplicateCount > 0) parts.push(`(${result.duplicateCount} duplicate${result.duplicateCount === 1 ? '' : 's'} skipped)`)
+        setSyncMessage(parts.join(' '))
+      }
+    }
+    setSyncing(false)
+  }
+
+  async function handleDisconnectCalendar() {
+    updateSettings({ enabled: false })
+    setSyncMessage('Calendar sync disconnected.')
+  }
+
+  function updateSettings(patch: Partial<CalendarSyncSettings>) {
+    const next = { ...settings, ...patch }
+    setSettings(next)
+    saveCalendarSettings(next)
+  }
+
+  async function handleSyncNow() {
+    if (!data) return
+    setSyncing(true)
+    setSyncMessage(null)
+    const result: SyncResult = await syncDeviceCalendar(data, api.saveEvent, settings)
+    setSyncing(false)
+    if (result.error) {
+      setSyncMessage(`Error: ${result.error}`)
+    } else if (result.syncedCount === 0 && result.duplicateCount === 0) {
+      setSyncMessage('Up to date. No new calendar events found.')
+    } else {
+      const parts: string[] = []
+      if (result.syncedCount > 0) parts.push(`✓ Synced ${result.syncedCount} new event${result.syncedCount === 1 ? '' : 's'}`)
+      if (result.duplicateCount > 0) parts.push(`${result.duplicateCount} duplicate${result.duplicateCount === 1 ? '' : 's'} skipped`)
+      setSyncMessage(parts.join(' · '))
+    }
+    setSettings(getCalendarSettings())
+  }
+
+  // Update logic
   async function handleCheckUpdate() {
     setCheckingUpdate(true)
     setUpdateStatusText(null)
@@ -122,54 +253,288 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     api.updateHouseholdSettings({ debriefIncludeTomorrow: val })
   }
 
-  function updateSettings(patch: Partial<CalendarSyncSettings>) {
-    const next = { ...settings, ...patch }
-    setSettings(next)
-    saveCalendarSettings(next)
-  }
-
-  async function handleToggleEnabled(enabled: boolean) {
-    if (enabled && isNative && !hasPermission) {
-      const granted = await checkOrRequestCalendarPermission()
-      setHasPermission(granted)
-      if (granted) {
-        const list = await fetchDeviceCalendars()
-        setCalendars(list)
-      } else {
-        setSyncMessage('Calendar access was not granted by Android.')
-        return
-      }
-    }
-    updateSettings({ enabled })
-    if (enabled && data) {
-      void handleSyncNow({ ...settings, enabled: true })
-    }
-  }
-
-  async function handleSyncNow(override?: CalendarSyncSettings) {
-    if (!data) return
-    setSyncing(true)
-    setSyncMessage(null)
-    const result: SyncResult = await syncDeviceCalendar(data, api.saveEvent, override ?? settings)
-    setSyncing(false)
-    if (result.error) {
-      setSyncMessage(`Error: ${result.error}`)
-    } else if (result.syncedCount === 0 && result.duplicateCount === 0) {
-      setSyncMessage('Up to date. No new calendar events found.')
-    } else {
-      const parts: string[] = []
-      if (result.syncedCount > 0) parts.push(`✓ Synced ${result.syncedCount} new event${result.syncedCount === 1 ? '' : 's'}`)
-      if (result.duplicateCount > 0) parts.push(`${result.duplicateCount} duplicate${result.duplicateCount === 1 ? '' : 's'} skipped`)
-      setSyncMessage(parts.join(' · '))
-    }
-    setSettings(getCalendarSettings())
-  }
-
   return (
     <Sheet open={open} title="Options & Settings" onClose={onClose}>
       <div className="stack" style={{ gap: '18px' }}>
-        {/* Household & Bot Name Section */}
-        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        
+        {/* 1. Push Notifications Section */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div>
+            <h3>Push Notifications</h3>
+            <p className="meta">Device alerts for morning debriefs, reminders, and bot messages</p>
+          </div>
+
+          {pushDevice ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', background: '#eaf4ee', border: '1px solid #b7dfca' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '1.2rem' }}>🔔</span>
+                  <div>
+                    <strong style={{ color: '#1b4d32' }}>Notifications Active</strong>
+                    <p className="meta" style={{ color: '#2f6f62' }}>
+                      Alerts sent to this phone for <strong>{registeredPerson?.name ?? 'your family'}</strong>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  className="text-btn danger"
+                  type="button"
+                  disabled={pushBusy}
+                  onClick={handleDisablePush}
+                  style={{ color: '#a85a52', fontSize: '0.85rem' }}
+                >
+                  {pushBusy ? 'Turning off...' : 'Turn Off'}
+                </button>
+              </div>
+
+              {registeredPerson && (
+                <div className="stack" style={{ gap: '6px', marginTop: '4px' }}>
+                  <p className="kicker">Alerts enabled for {registeredPerson.name}:</p>
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={registeredPerson.notify.reminders}
+                      onChange={(e) => api.saveNotifyPrefs(registeredPerson.id, { ...registeredPerson.notify, reminders: e.target.checked })}
+                    />
+                    <span>Reminders when due</span>
+                  </label>
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={registeredPerson.notify.notes}
+                      onChange={(e) => api.saveNotifyPrefs(registeredPerson.id, { ...registeredPerson.notify, notes: e.target.checked })}
+                    />
+                    <span>Morning debriefs & conflict warnings</span>
+                  </label>
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={registeredPerson.notify.inbox}
+                      onChange={(e) => api.saveNotifyPrefs(registeredPerson.id, { ...registeredPerson.notify, inbox: e.target.checked })}
+                    />
+                    <span>Assistant / Pip replies in inbox</span>
+                  </label>
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={registeredPerson.notify.chores}
+                      onChange={(e) => api.saveNotifyPrefs(registeredPerson.id, { ...registeredPerson.notify, chores: e.target.checked })}
+                    />
+                    <span>Chores assigned to {registeredPerson.name}</span>
+                  </label>
+                </div>
+              )}
+            </div>
+          ) : notificationPerm === 'denied' ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '12px', background: '#fdf2f2', border: '1px solid #f2b8b8' }}>
+              <span style={{ fontSize: '1.2rem' }}>🔕</span>
+              <div>
+                <strong style={{ color: '#8a2b2b' }}>Notifications Blocked</strong>
+                <p className="meta" style={{ color: '#683333' }}>
+                  Notifications are blocked in your device settings. Allow notifications in Android Settings ➔ Apps ➔ Hearth ➔ Notifications.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '12px', background: '#f8f8f8', border: '1px solid var(--line)' }}>
+                <span style={{ fontSize: '1.2rem' }}>🔕</span>
+                <div style={{ flex: 1 }}>
+                  <strong>Notifications Not Enabled</strong>
+                  <p className="meta">Receive morning notes, reminders, and bot messages on this phone.</p>
+                </div>
+              </div>
+
+              <div>
+                <p className="kicker" style={{ marginBottom: '6px' }}>Who uses this phone?</p>
+                <PersonChips people={people} value={chosenPushPersonId} onChange={setPushPersonId} />
+              </div>
+
+              <button
+                className="btn"
+                type="button"
+                disabled={!chosenPushPersonId || pushBusy}
+                onClick={handleEnablePush}
+                style={{ alignSelf: 'flex-start', minWidth: '170px' }}
+              >
+                {pushBusy ? 'Requesting Permission...' : `Turn On Alerts${selectedPushPerson ? ` for ${selectedPushPerson.name}` : ''}`}
+              </button>
+            </div>
+          )}
+
+          {pushStatusMsg && (
+            <p className="hint" style={{ fontWeight: 'bold', color: pushStatusMsg.startsWith('Could not') ? '#a85a52' : '#2f6f62' }}>
+              {pushStatusMsg}
+            </p>
+          )}
+        </section>
+
+        {/* 2. Device Calendar Sync Section */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div>
+            <h3>Device Calendar Sync</h3>
+            <p className="meta">Seamlessly import upcoming events from Google & phone calendars</p>
+          </div>
+
+          {!isNative ? (
+            <p className="hint" style={{ fontSize: '0.85rem' }}>
+              ℹ️ Direct device calendar sync is available in the installed native Android app.
+            </p>
+          ) : settings.enabled && hasPermission ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', background: '#eaf4ee', border: '1px solid #b7dfca' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '1.2rem' }}>📅</span>
+                  <div>
+                    <strong style={{ color: '#1b4d32' }}>Calendars Connected</strong>
+                    <p className="meta" style={{ color: '#2f6f62' }}>
+                      Reading {calendars.length > 0 ? `${calendars.length} calendars` : 'device calendars'} · Read-only
+                    </p>
+                  </div>
+                </div>
+                <button
+                  className="text-btn"
+                  type="button"
+                  onClick={handleDisconnectCalendar}
+                  style={{ color: '#777', fontSize: '0.85rem' }}
+                >
+                  Disconnect
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={syncing}
+                  onClick={handleSyncNow}
+                  style={{ minWidth: '130px' }}
+                >
+                  {syncing ? 'Syncing...' : 'Sync Now'}
+                </button>
+                {settings.lastSyncAt && (
+                  <span className="meta" style={{ fontSize: '0.82rem' }}>
+                    Last synced: {new Date(settings.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
+              </div>
+
+              {syncMessage && (
+                <p className="hint" style={{ fontWeight: 'bold', color: syncMessage.startsWith('Error') ? '#a85a52' : '#2f6f62' }}>
+                  {syncMessage}
+                </p>
+              )}
+
+              {/* Optional Collapsible for Advanced Tweaks */}
+              <details style={{ fontSize: '0.85rem', color: '#666', marginTop: '4px' }}>
+                <summary style={{ cursor: 'pointer', fontWeight: 'bold' }}>Customize calendar options & avatars</summary>
+                <div className="stack" style={{ gap: '10px', marginTop: '8px', paddingLeft: '8px' }}>
+                  {calendars.length > 0 && (
+                    <div>
+                      <p className="kicker" style={{ marginBottom: '6px' }}>Filter Calendars</p>
+                      <div className="chips" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="chip"
+                          aria-pressed={settings.selectedCalendarIds.length === 0}
+                          onClick={() => updateSettings({ selectedCalendarIds: [] })}
+                        >
+                          All ({calendars.length})
+                        </button>
+                        {calendars.map((cal) => {
+                          const isSelected = settings.selectedCalendarIds.includes(cal.id)
+                          return (
+                            <button
+                              key={cal.id}
+                              type="button"
+                              className="chip"
+                              aria-pressed={isSelected}
+                              onClick={() => {
+                                const next = isSelected
+                                  ? settings.selectedCalendarIds.filter((id) => id !== cal.id)
+                                  : [...settings.selectedCalendarIds, cal.id]
+                                updateSettings({ selectedCalendarIds: next })
+                              }}
+                            >
+                              <span
+                                style={{
+                                  width: '8px',
+                                  height: '8px',
+                                  borderRadius: '50%',
+                                  backgroundColor: cal.color ?? '#e07a4c',
+                                  display: 'inline-block',
+                                }}
+                              />
+                              {cal.title || cal.accountName || 'Calendar'}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={settings.autoMatchPerson}
+                      onChange={(e) => updateSettings({ autoMatchPerson: e.target.checked })}
+                    />
+                    <span>Auto-assign avatar by matching family names</span>
+                  </label>
+
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={settings.preventDuplicates}
+                      onChange={(e) => updateSettings({ preventDuplicates: e.target.checked })}
+                    />
+                    <span>Prevent duplicate events</span>
+                  </label>
+
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={settings.syncOnLaunch}
+                      onChange={(e) => updateSettings({ syncOnLaunch: e.target.checked })}
+                    />
+                    <span>Auto-sync when app opens</span>
+                  </label>
+                </div>
+              </details>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', padding: '10px 14px', borderRadius: '12px', background: '#f8f8f8', border: '1px solid var(--line)' }}>
+                <span style={{ fontSize: '1.4rem' }}>📅</span>
+                <div style={{ flex: 1 }}>
+                  <strong>Connect Google & Phone Calendars</strong>
+                  <p className="meta" style={{ marginTop: '2px' }}>
+                    Hearth will read your upcoming events and copy them into your family schedule. It never edits or writes to your device calendars.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                className="btn"
+                type="button"
+                disabled={syncing}
+                onClick={handleConnectCalendar}
+                style={{ alignSelf: 'flex-start', minWidth: '190px' }}
+              >
+                {syncing ? 'Requesting Permission...' : 'Connect & Sync Calendars'}
+              </button>
+
+              {syncMessage && (
+                <p className="hint" style={{ fontWeight: 'bold', color: syncMessage.startsWith('Error') ? '#a85a52' : '#2f6f62' }}>
+                  {syncMessage}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* 3. Household & Bot Identity Section */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
             <h3>Household & Bot Identity</h3>
             <p className="meta">Configure your home and AI assistant's name</p>
@@ -197,8 +562,8 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </p>
         </section>
 
-        {/* Morning Debriefs Section */}
-        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {/* 4. Morning Debriefs Section */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
             <h3>Morning Debriefs</h3>
             <p className="meta">Preferences for your household's daily morning briefing</p>
@@ -234,8 +599,8 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </label>
         </section>
 
-        {/* Family Recipe Sharing Section */}
-        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {/* 5. Family Recipe Sharing Section */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div>
             <h3>Family Recipe Sharing</h3>
             <p className="meta">
@@ -247,142 +612,8 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </p>
         </section>
 
-        {/* Native Calendar Sync Section */}
-        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div className="section-row">
-            <div>
-              <h3>Device Calendar Sync</h3>
-              <p className="meta">Pull events from your Google or phone calendars</p>
-            </div>
-            <label className="checkline" style={{ margin: 0 }}>
-              <input
-                type="checkbox"
-                checked={settings.enabled}
-                onChange={(e) => void handleToggleEnabled(e.target.checked)}
-              />
-            </label>
-          </div>
-
-          {!isNative && (
-            <p className="hint" style={{ fontSize: '0.85rem' }}>
-              ℹ️ Direct device calendar sync is enabled in the installed native Android APK.
-            </p>
-          )}
-
-          {settings.enabled && isNative && (
-            <div className="stack" style={{ gap: '12px', marginTop: '6px', borderTop: '1px solid var(--line)', paddingTop: '10px' }}>
-              {calendars.length > 0 && (
-                <div>
-                  <p className="kicker" style={{ marginBottom: '6px' }}>Select Calendars</p>
-                  <div className="chips" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    <button
-                      type="button"
-                      className="chip"
-                      aria-pressed={settings.selectedCalendarIds.length === 0}
-                      onClick={() => updateSettings({ selectedCalendarIds: [] })}
-                    >
-                      All calendars ({calendars.length})
-                    </button>
-                    {calendars.map((cal) => {
-                      const isSelected = settings.selectedCalendarIds.includes(cal.id)
-                      return (
-                        <button
-                          key={cal.id}
-                          type="button"
-                          className="chip"
-                          aria-pressed={isSelected}
-                          onClick={() => {
-                            const next = isSelected
-                              ? settings.selectedCalendarIds.filter((id) => id !== cal.id)
-                              : [...settings.selectedCalendarIds, cal.id]
-                            updateSettings({ selectedCalendarIds: next })
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '50%',
-                              backgroundColor: cal.color ?? '#e07a4c',
-                              display: 'inline-block',
-                            }}
-                          />
-                          {cal.title || cal.accountName || 'Calendar'}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <p className="kicker" style={{ marginBottom: '6px' }}>Who gets imported events?</p>
-                <label className="checkline" style={{ marginBottom: '8px' }}>
-                  <input
-                    type="checkbox"
-                    checked={settings.autoMatchPerson}
-                    onChange={(e) => updateSettings({ autoMatchPerson: e.target.checked })}
-                  />
-                  <span>Auto-detect avatar from calendar or event name (e.g. Alexa, Gage)</span>
-                </label>
-                <p className="hint" style={{ fontSize: '0.82rem', marginBottom: '4px' }}>Fallback avatar if no name matches:</p>
-                <PersonChips
-                  people={people}
-                  value={settings.defaultPersonId}
-                  onChange={(id) => updateSettings({ defaultPersonId: id })}
-                  allowClear
-                  emptyLabel="Everyone"
-                />
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <label className="checkline">
-                  <input
-                    type="checkbox"
-                    checked={settings.preventDuplicates}
-                    onChange={(e) => updateSettings({ preventDuplicates: e.target.checked })}
-                  />
-                  <span>Prevent duplicate events (ignore events already on Hearth)</span>
-                </label>
-
-                <label className="checkline">
-                  <input
-                    type="checkbox"
-                    checked={settings.syncOnLaunch}
-                    onChange={(e) => updateSettings({ syncOnLaunch: e.target.checked })}
-                  />
-                  <span>Auto-sync when Hearth opens</span>
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-                <button
-                  className="btn"
-                  type="button"
-                  disabled={syncing}
-                  onClick={() => void handleSyncNow()}
-                  style={{ minWidth: '130px' }}
-                >
-                  {syncing ? 'Syncing...' : 'Sync Now'}
-                </button>
-                {settings.lastSyncAt && (
-                  <span className="meta" style={{ fontSize: '0.8rem' }}>
-                    Last synced: {new Date(settings.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                )}
-              </div>
-
-              {syncMessage && (
-                <p className="hint" style={{ fontWeight: 'bold', color: syncMessage.startsWith('Error') ? '#a85a52' : '#2f6f62' }}>
-                  {syncMessage}
-                </p>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* Over-The-Air (OTA) Updates Section */}
-        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {/* 6. Over-The-Air (OTA) Updates Section */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
             <h3>Over-The-Air (OTA) Updates</h3>
             <p className="meta">Receive immediate UI and feature updates without downloading an APK</p>
@@ -390,7 +621,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.85rem' }}>
             <span className="meta">
-              Current Bundle: <strong>v{updateInfo?.bundleVersion ?? '1.0.1'}</strong> · Native Engine: <strong>v{updateInfo?.nativeVersion ?? '1.0.1'}</strong>
+              Current Bundle: <strong>v{updateInfo?.bundleVersion ?? '1.0.2'}</strong> · Native Engine: <strong>v{updateInfo?.nativeVersion ?? '1.0.1'}</strong>
             </span>
           </div>
 
@@ -400,7 +631,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 className="btn"
                 type="button"
                 disabled={updating}
-                onClick={() => void handleInstallUpdate()}
+                onClick={handleInstallUpdate}
                 style={{ backgroundColor: '#2f6f62' }}
               >
                 {updating ? 'Downloading update...' : `Install Update v${pendingManifest.version}`}
@@ -410,7 +641,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 className="btn"
                 type="button"
                 disabled={checkingUpdate || updating}
-                onClick={() => void handleCheckUpdate()}
+                onClick={handleCheckUpdate}
               >
                 {checkingUpdate ? 'Checking for updates...' : 'Check for Updates'}
               </button>
@@ -428,14 +659,14 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </p>
         </section>
 
-        {/* Household Info & App Details */}
-        <section className="card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {/* 7. Household Info & Passcode */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <h3>About Hearth</h3>
           <p className="meta">
             Household: <strong>{data?.household.name ?? 'Our Hearth'}</strong> · {api.mode === 'local' ? 'On this phone' : 'Synced with Cloud'}
           </p>
           <p className="meta" style={{ fontSize: '0.82rem' }}>
-            Version: <strong>Hearth Native Android v1.0.1</strong>
+            Household ID: <code>{data?.household.id}</code>
           </p>
         </section>
 

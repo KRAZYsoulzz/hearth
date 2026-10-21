@@ -1,4 +1,5 @@
-export const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
+const DEFAULT_VAPID_PUBLIC_KEY = 'BHatmveIVGM8SqM7dmxt-YHQFNbcJKt3Mj6cX3Ygt6QpTiZDsoUFEv-4dp9jf7roBHquY1rOvRx5-esO3Jia1xg'
+export const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC_KEY
 
 export type PushKeys = { endpoint: string; p256dh: string; authKey: string }
 
