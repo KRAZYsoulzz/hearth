@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, weekdayIndex } from '../dates.ts'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
-import { canSkipDate, describeDays, eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
+import { eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarEvent, ShareScope } from '../types.ts'
 import { Empty, PersonChips, Sheet } from './bits.tsx'
@@ -55,7 +55,6 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       <ul className="events">
         {events.map((event) => {
           const person = data.people.find((item) => item.id === event.personId)
-          const isOwner = !event.ownerHouseholdId || event.ownerHouseholdId === data.household.id
           return (
             <li key={event.id} className="event-block">
               <button className="event-open" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
@@ -63,20 +62,17 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
                 <div>
                   <strong>{event.title}</strong>
                   <span>
-                    {formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}
+                    {formatSpan(event)} · {person?.name ?? 'Everyone'}
                     {event.shareScope === 'global' && ' · 🌐 Global'}
                     {event.shareScope === 'household' && (event.ownerHouseholdName ? ` · 👥 From ${event.ownerHouseholdName}` : ' · 👥 Shared')}
                   </span>
                 </div>
               </button>
-              {canSkipDate(event) && isOwner && (
-                <button className="text-btn event-skip" type="button" onClick={() => api.skipEventDate(event.id, selected)}>Skip this day</button>
-              )}
             </li>
           )
         })}
       </ul>
-      <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates, and Skip this day leaves the rest in place.</p>
+      <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates.</p>
       <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
       <Sheet open={Boolean(draft)} title={draft?.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id ? 'Shared plan' : draft?.id ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}

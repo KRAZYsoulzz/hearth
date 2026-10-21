@@ -1,6 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Face } from '../components/Face.tsx'
-import type { AvatarId, Chore, ChoreInstance, Person } from '../types.ts'
+import type { Chore, ChoreInstance, Person } from '../types.ts'
 
 type SceneProps = {
   people: Person[]
@@ -23,10 +23,22 @@ const IMAGE_ASPECT = IMAGE_W / IMAGE_H
 const FEET = 0.76
 const GAGE_HEIGHT = 0.46
 
-const FULL_BODY: Partial<Record<AvatarId, { src: string; inches: number; aspect: number }>> = {
+const FULL_BODY: Record<string, { src: string; inches: number; aspect: number }> = {
+  man: { src: '/avatars/man-full.png', inches: 71, aspect: 320 / 980 },
+  woman: { src: '/avatars/woman-full.png', inches: 64, aspect: 258 / 910 },
+  boy: { src: '/avatars/boy-full.png', inches: 50, aspect: 376 / 950 },
+  girl: { src: '/avatars/girl-full.png', inches: 48, aspect: 263 / 680 },
+  bear: { src: '/avatars/bear-full.png', inches: 46, aspect: 647 / 918 },
+  dog: { src: '/avatars/dog-full.png', inches: 36, aspect: 687 / 862 },
+  cat: { src: '/avatars/cat-full.png', inches: 30, aspect: 699 / 843 },
+  bunny: { src: '/avatars/bunny-full.png', inches: 28, aspect: 647 / 863 },
   gage: { src: '/avatars/gage-full.png', inches: 71, aspect: 320 / 980 },
   alexa: { src: '/avatars/alexa-full.png', inches: 64, aspect: 258 / 910 },
   lilah: { src: '/avatars/lilah-full.png', inches: 48, aspect: 263 / 680 },
+  sun: { src: '/avatars/man-full.png', inches: 71, aspect: 320 / 980 },
+  flower: { src: '/avatars/woman-full.png', inches: 64, aspect: 258 / 910 },
+  star: { src: '/avatars/girl-full.png', inches: 48, aspect: 263 / 680 },
+  sprout: { src: '/avatars/boy-full.png', inches: 50, aspect: 376 / 950 },
 }
 
 export function CottageScene(props: SceneProps) {

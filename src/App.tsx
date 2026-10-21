@@ -260,7 +260,7 @@ function Shell() {
                 {tab === 'recipes' && <RecipesView />}
                 {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
                 {tab === 'inbox' && <InboxView active />}
-                {tab === 'family' && <FamilyView onOpenCarry={openCarry} onOpenOptions={() => setOptionsOpen(true)} />}
+                {tab === 'family' && <FamilyView />}
               </>
             )}
           </div>
