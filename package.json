@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "build:ota": "node scripts/pack-ota.js",
+    "serve:apk": "node scripts/serve-apk.js",
     "build:apk": "npm run build && npx cap sync && cd android && gradlew.bat assembleDebug",
     "cap:sync": "npm run build && npx cap sync",
     "lint": "oxlint",

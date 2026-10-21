@@ -1,7 +1,7 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "bundleUrl": "https://raw.githubusercontent.com/KRAZYsoulzz/hearth/main/updates/dist.zip",
-  "releaseNotes": "Over-the-air update",
+  "releaseNotes": "Global Calendar and family event sharing",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-21"
 }

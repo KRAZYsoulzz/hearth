@@ -14,6 +14,7 @@ import type {
   PushDevice,
   Recipe,
   Reminder,
+  ShareScope,
   Status,
 } from '../types.ts'
 
@@ -118,7 +119,13 @@ export function mapEvent(row: {
   all_day?: boolean | null
   end_date?: string | null
   exception_dates?: unknown
+  share_scope?: string | null
+  shared_with_household_id?: string | null
+  shared_with_household_name?: string | null
+  household_id?: string | null
+  household_name?: string | null
 }): CalendarEvent {
+  const shareScope: ShareScope = row.share_scope === 'global' || row.share_scope === 'household' ? row.share_scope : 'private'
   return {
     id: row.id,
     title: row.title,
@@ -132,6 +139,11 @@ export function mapEvent(row: {
     allDay: Boolean(row.all_day),
     endDate: row.end_date ? row.end_date.slice(0, 10) : null,
     exceptionDates: asDates(row.exception_dates),
+    shareScope,
+    sharedWithHouseholdId: row.shared_with_household_id ?? null,
+    sharedWithHouseholdName: row.shared_with_household_name ?? null,
+    ownerHouseholdId: row.household_id ?? undefined,
+    ownerHouseholdName: row.household_name ?? undefined,
   }
 }
 
@@ -323,6 +335,8 @@ export function eventToRow(event: CalendarEvent, householdId: string) {
     all_day: event.allDay,
     end_date: event.endDate,
     exception_dates: event.exceptionDates,
+    share_scope: event.shareScope ?? 'private',
+    shared_with_household_id: event.sharedWithHouseholdId ?? null,
   }
 }
 

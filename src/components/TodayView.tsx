@@ -118,16 +118,21 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
         <ul className="events">
           {events.map((event) => {
             const person = data.people.find((item) => item.id === event.personId)
+            const isOwner = !event.ownerHouseholdId || event.ownerHouseholdId === data.household.id
             return (
               <li key={event.id} className="event-block">
                 <div className="event-open">
                   <PersonMark person={person} size={34} />
                   <div>
                     <strong>{event.title}</strong>
-                    <span>{formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}</span>
+                    <span>
+                      {formatSpan(event)} · {person?.name ?? 'Everyone'} · {describeDays(event)}
+                      {event.shareScope === 'global' && ' · 🌐 Global'}
+                      {event.shareScope === 'household' && (event.ownerHouseholdName ? ` · 👥 From ${event.ownerHouseholdName}` : ' · 👥 Shared')}
+                    </span>
                   </div>
                 </div>
-                {canSkipDate(event) && (
+                {canSkipDate(event) && isOwner && (
                   <button className="text-btn event-skip" type="button" onClick={() => api.skipEventDate(event.id, today)}>Skip this day</button>
                 )}
               </li>

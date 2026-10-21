@@ -99,6 +99,8 @@ export type GroceryItem = {
   sortOrder: number
 }
 
+export type ShareScope = 'private' | 'global' | 'household'
+
 export type CalendarEvent = {
   id: string
   title: string
@@ -112,6 +114,11 @@ export type CalendarEvent = {
   allDay: boolean
   endDate: string | null
   exceptionDates: string[]
+  shareScope?: ShareScope
+  sharedWithHouseholdId?: string | null
+  sharedWithHouseholdName?: string | null
+  ownerHouseholdId?: string
+  ownerHouseholdName?: string
 }
 
 export type Message = {
