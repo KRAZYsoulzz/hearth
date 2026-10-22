@@ -67,7 +67,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
               <input type="number" min={1} max={14} value={draft.times} onChange={(event) => setDraft({ ...draft, times: Number(event.target.value) })} />
             </label>
             <label>Minutes
-              <input type="number" min={1} max={480} step={5} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
+              <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
             </label>
           </div>
           <button className="btn" type="submit">Add chore</button>
@@ -92,7 +92,7 @@ function ChoreEditor({ id, name, times, minutes }: { id: string; name: string; t
           <input type="number" min={1} max={14} value={draft.times} onChange={(event) => setDraft({ ...draft, times: Number(event.target.value) })} />
         </label>
         <label>Minutes
-          <input type="number" min={1} max={480} step={5} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
+          <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
         </label>
       </div>
       <div className="row-actions">

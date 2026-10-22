@@ -20,13 +20,24 @@ export function canSkipDate(event: CalendarEvent): boolean {
   return isRepeating(event) || Boolean(event.eventDate && event.endDate && event.endDate > event.eventDate)
 }
 
+export function normalizeEventTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}]/gu, '')
+    .replace(/[\s\-_.:,;!?()]/g, '')
+    .trim()
+}
+
 export function eventsOnDate(events: CalendarEvent[], iso: string): CalendarEvent[] {
   const matching = events.filter((event) => occursOn(event, iso))
   matching.sort((a, b) => (b.eventDate ? 1 : 0) - (a.eventDate ? 1 : 0))
   const seen = new Set<string>()
   const deduped: CalendarEvent[] = []
   for (const event of matching) {
-    const key = `${event.personId ?? 'all'}:${event.title.trim().toLowerCase()}:${event.allDay ? 'all' : event.startTime ?? ''}`
+    const normTitle = normalizeEventTitle(event.title)
+    const key = normTitle
+      ? `${normTitle}:${event.allDay ? 'all' : event.startTime ?? 'none'}`
+      : `${event.title.trim().toLowerCase()}:${event.startTime ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     deduped.push(event)

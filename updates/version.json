@@ -1,8 +1,8 @@
 {
-  "version": "1.1.3",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.3",
-  "releaseNotes": "Keep top bar clear of the phone status bar",
+  "version": "1.1.4",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.4",
+  "releaseNotes": "Prevent cross-calendar duplicate events and allow 1-minute chore precision",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-10-21",
-  "checksum": "7aa1e51f7aeb1beabeb968a6babb8cf850298bbd6a178d6e1d55e6e43e3df9c7"
+  "releasedAt": "2026-10-22",
+  "checksum": "cd517f0d5f901991baaa2d2bd8d33f0839429eaed3d1e67207557d5ec8b16025"
 }

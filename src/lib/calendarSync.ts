@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 import { CapacitorCalendar, type Calendar, type CalendarEvent as DeviceCalendarEvent } from '@ebarooni/capacitor-calendar'
 import type { Data, Person } from '../types.ts'
 import type { EventInput } from './mutate.ts'
+import { normalizeEventTitle } from '../schedule.ts'
 
 export type CalendarSyncSettings = {
   enabled: boolean
@@ -268,9 +269,13 @@ export async function syncDeviceCalendar(
 
       // Deduplication check: Keep the preventDuplicates check only for events without external ids
       if (settings.preventDuplicates) {
+        const normDevTitle = normalizeEventTitle(eventTitle)
         const isDuplicate = workingEvents.some((existing) => {
           if (existing.externalId) return false
-          const sameTitle = existing.title.trim().toLowerCase() === eventTitle.toLowerCase()
+          const normExistingTitle = normalizeEventTitle(existing.title)
+          const sameTitle = normDevTitle && normExistingTitle
+            ? normDevTitle === normExistingTitle
+            : existing.title.trim().toLowerCase() === eventTitle.toLowerCase()
           if (!sameTitle) return false
 
           // Match by exact single-day date
