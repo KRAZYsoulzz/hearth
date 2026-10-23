@@ -11,6 +11,7 @@
     "build:apk": "npm run build && npx cap sync && cd android && gradlew.bat assembleDebug",
     "cap:sync": "npm run build && npx cap sync",
     "lint": "oxlint",
+    "test": "vitest run",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -42,6 +43,7 @@
     "oxlint": "^1.81.0",
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.12"
   }
 }
