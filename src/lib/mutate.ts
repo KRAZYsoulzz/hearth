@@ -383,8 +383,7 @@ export function saveEvent(data: Data, input: EventInput): Result {
     externalId,
     externalCalendarId,
   }
-  if (input.id) {
-    if (!data.events.some((item) => item.id === input.id)) return fail(data, 'That plan is gone.')
+  if (existing) {
     return {
       data: { ...data, events: data.events.map((item) => (item.id === event.id ? event : item)) },
       changes: [{ type: 'update', table: 'events', id: event.id, patch: eventPatch(event) }],

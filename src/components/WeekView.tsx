@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, weekdayIndex } from '../dates.ts'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref } from '../lib/storage.ts'
@@ -159,7 +159,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       </ul>
       <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates.</p>
       <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
-      <Sheet open={Boolean(draft)} title={draft?.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id ? 'Shared plan' : draft?.id ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
+      <Sheet open={Boolean(draft)} title={draft?.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>
     </div>
@@ -168,6 +168,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
 
 export type Draft = {
   id?: string
+  isNew?: boolean
   title: string
   personId: string | null
   startTime: string
@@ -200,6 +201,8 @@ function DinnerMark() {
 
 export function blank(selected: string): Draft {
   return {
+    id: crypto.randomUUID(),
+    isNew: true,
     title: '',
     personId: null,
     startTime: '09:00',
@@ -220,6 +223,7 @@ export function blank(selected: string): Draft {
 export function fromEvent(event: CalendarEvent, selected: string): Draft {
   return {
     id: event.id,
+    isNew: false,
     title: event.title,
     personId: event.personId,
     startTime: event.startTime ?? '',
@@ -247,7 +251,9 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
   const api = useHousehold()
   const people = api.data?.people ?? []
   const myHouseholdId = api.data?.household.id
-  const [draft, setDraft] = useState<Draft>(initial)
+  const [draft, setDraft] = useState<Draft>(() => (initial.id ? initial : { ...initial, id: crypto.randomUUID() }))
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [otherHouseholds, setOtherHouseholds] = useState<Array<{ id: string; name: string }>>([])
   const isRepeatingEvent = !draft.justThisDate && draft.days.length > 0
@@ -271,8 +277,9 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
   }, [myHouseholdId])
 
   return (
-    <form className="stack" onSubmit={(event) => {
+    <form className="stack" onSubmit={async (event) => {
       event.preventDefault()
+      if (savingRef.current) return
       if (isSharedFromOther) {
         onClose()
         return
@@ -294,30 +301,40 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
         setError('Please select a family to share this plan with.')
         return
       }
-      const err = api.saveEvent({
-        id: draft.id,
-        title,
-        personId: draft.personId,
-        startTime: draft.allDay ? null : draft.startTime || null,
-        endTime: draft.allDay ? null : draft.endTime || null,
-        leaveTime: draft.allDay ? null : draft.leaveTime || null,
-        notes: draft.notes,
-        daysOfWeek: draft.justThisDate ? [] : draft.days,
-        eventDate: draft.justThisDate ? draft.startDate || selected : null,
-        allDay: draft.allDay,
-        endDate: draft.endDate || null,
-        exceptionDates: draft.exceptionDates,
-        shareScope: draft.shareScope,
-        sharedWithHouseholdId: draft.shareScope === 'household' ? draft.sharedWithHouseholdId : null,
-        source: draft.source,
-        externalId: draft.externalId,
-        externalCalendarId: draft.externalCalendarId,
-      })
-      if (err) {
-        setError(err)
-        return
+      savingRef.current = true
+      setSaving(true)
+      try {
+        const err = await api.saveEvent({
+          id: draft.id,
+          title,
+          personId: draft.personId,
+          startTime: draft.allDay ? null : draft.startTime || null,
+          endTime: draft.allDay ? null : draft.endTime || null,
+          leaveTime: draft.allDay ? null : draft.leaveTime || null,
+          notes: draft.notes,
+          daysOfWeek: draft.justThisDate ? [] : draft.days,
+          eventDate: draft.justThisDate ? draft.startDate || selected : null,
+          allDay: draft.allDay,
+          endDate: draft.endDate || null,
+          exceptionDates: draft.exceptionDates,
+          shareScope: draft.shareScope,
+          sharedWithHouseholdId: draft.shareScope === 'household' ? draft.sharedWithHouseholdId : null,
+          source: draft.source,
+          externalId: draft.externalId,
+          externalCalendarId: draft.externalCalendarId,
+        })
+        if (err) {
+          setError(err)
+          savingRef.current = false
+          setSaving(false)
+          return
+        }
+        onClose()
+      } catch (e) {
+        savingRef.current = false
+        setSaving(false)
+        throw e
       }
-      onClose()
     }}>
       {isSharedFromOther && (
         <div className="banner alert">
@@ -337,7 +354,7 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
         onChange={(personId) => {
           if (isSharedFromOther) return
           const nextDraft: Draft = { ...draft, personId }
-          if (!draft.id && personId) {
+          if (draft.isNew && personId) {
             const pref = getPersonSyncPref(personId)
             if (pref.enabled && pref.householdIds.length > 0) {
               setSyncEnabled(true)
@@ -483,11 +500,12 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
           <button className="btn" type="button" onClick={onClose}>Close</button>
         ) : (
           <>
-            <button className="btn" type="submit">Save</button>
-            {draft.id && (
+            <button className="btn" type="submit" disabled={saving}>Save</button>
+            {!draft.isNew && draft.id && (
               <button
                 className="btn danger"
                 type="button"
+                disabled={saving}
                 onClick={async () => {
                   setError(null)
                   const isDeviceEvent = draft.source === 'device' || Boolean(draft.externalId)
