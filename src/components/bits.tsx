@@ -191,3 +191,157 @@ export function Empty({ title, body }: { title: string; body: string }) {
     </div>
   )
 }
+
+export function FamilySharePicker({
+  enabled,
+  onToggleEnabled,
+  selectedHouseholdIds,
+  onChangeSelectedHouseholdIds,
+  otherHouseholds,
+  isRepeating = false,
+  label = 'Sync events with other families',
+}: {
+  enabled: boolean
+  onToggleEnabled: (enabled: boolean) => void
+  selectedHouseholdIds: string[]
+  onChangeSelectedHouseholdIds: (ids: string[]) => void
+  otherHouseholds: Array<{ id: string; name: string }>
+  isRepeating?: boolean
+  label?: string
+}) {
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+
+  const summary =
+    selectedHouseholdIds.length === 0
+      ? 'Select families...'
+      : selectedHouseholdIds.length === otherHouseholds.length && otherHouseholds.length > 1
+      ? `All other families (${selectedHouseholdIds.length})`
+      : otherHouseholds
+          .filter((h) => selectedHouseholdIds.includes(h.id))
+          .map((h) => h.name)
+          .join(', ') || 'Select families...'
+
+  return (
+    <div className="stack" style={{ gap: '8px' }}>
+      <label className="checkline" style={{ fontWeight: 600, cursor: 'pointer' }}>
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => {
+            const isNow = e.target.checked
+            onToggleEnabled(isNow)
+            if (isNow && selectedHouseholdIds.length === 0 && otherHouseholds.length > 0) {
+              onChangeSelectedHouseholdIds([otherHouseholds[0].id])
+            }
+          }}
+        />
+        {label}
+      </label>
+
+      {enabled && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginLeft: '26px' }}>
+          <div style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setDropdownOpen(!dropdownOpen)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '8px 12px',
+                borderRadius: '8px',
+                border: '1px solid var(--border, #ccc)',
+                background: 'var(--card, #fff)',
+                fontSize: '0.88rem',
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+              aria-expanded={dropdownOpen}
+            >
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: '8px' }}>
+                👥 {summary}
+              </span>
+              <span style={{ fontSize: '0.75rem', opacity: 0.65 }}>{dropdownOpen ? '▲' : '▼'}</span>
+            </button>
+
+            {dropdownOpen && (
+              <div
+                style={{
+                  marginTop: '4px',
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--border, #ccc)',
+                  background: 'var(--card, #fff)',
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '6px',
+                  zIndex: 20,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '4px', borderBottom: '1px solid var(--line, #eee)' }}>
+                  <span className="kicker" style={{ margin: 0, fontSize: '0.75rem' }}>Families checklist</span>
+                  {otherHouseholds.length > 1 && (
+                    <button
+                      type="button"
+                      className="text-btn"
+                      style={{ fontSize: '0.75rem', padding: '0 4px' }}
+                      onClick={() => {
+                        if (selectedHouseholdIds.length === otherHouseholds.length) {
+                          onChangeSelectedHouseholdIds([])
+                        } else {
+                          onChangeSelectedHouseholdIds(otherHouseholds.map((h) => h.id))
+                        }
+                      }}
+                    >
+                      {selectedHouseholdIds.length === otherHouseholds.length ? 'Uncheck all' : 'Check all'}
+                    </button>
+                  )}
+                </div>
+
+                {otherHouseholds.length === 0 ? (
+                  <p className="hint" style={{ margin: '4px 0', fontSize: '0.8rem' }}>No other family hearths connected yet.</p>
+                ) : (
+                  otherHouseholds.map((h) => {
+                    const isChecked = selectedHouseholdIds.includes(h.id)
+                    return (
+                      <label
+                        key={h.id}
+                        className="checkline"
+                        style={{
+                          fontSize: '0.88rem',
+                          cursor: 'pointer',
+                          padding: '4px 0',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {
+                            if (isChecked) {
+                              onChangeSelectedHouseholdIds(selectedHouseholdIds.filter((id) => id !== h.id))
+                            } else {
+                              onChangeSelectedHouseholdIds([...selectedHouseholdIds, h.id])
+                            }
+                          }}
+                        />
+                        <span>{h.name}</span>
+                      </label>
+                    )
+                  })
+                )}
+              </div>
+            )}
+          </div>
+
+          {isRepeating && (
+            <p className="hint" style={{ margin: 0, fontSize: '0.8rem' }}>
+              🔁 All future dates for this repeating plan will show for the selected families until toggled off.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -318,14 +318,16 @@ async function loadSyncIgnores(householdId: string): Promise<string[]> {
 async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
   const withJoinSync = await supabase
     .from('events')
-    .select(`${EVENT_SYNC}, households!events_household_id_fkey(name)`)
+    .select(`${EVENT_SYNC}, households!events_household_id_fkey(name), people(name)`)
     .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
   if (!withJoinSync.error) {
     const formatted = ((withJoinSync.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
+      const p = row.people as { name?: string } | undefined
       return {
         ...row,
         household_name: hh?.name,
+        person_name: p?.name,
       }
     })
     return { rows: formatted, extras: true }
