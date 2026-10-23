@@ -1,5 +1,28 @@
 export const PICKER_AVATARS = ['man', 'woman', 'boy', 'girl', 'bear', 'dog', 'cat', 'bunny'] as const
-export const ALL_AVATARS = ['man', 'woman', 'boy', 'girl', 'bear', 'dog', 'cat', 'bunny', 'gage', 'alexa', 'lilah', 'star', 'flower', 'sun', 'sprout'] as const
+export const ALL_AVATARS = [
+  'man',
+  'woman',
+  'boy',
+  'girl',
+  'bear',
+  'dog',
+  'cat',
+  'bunny',
+  'gage',
+  'alexa',
+  'lilah',
+  'star',
+  'flower',
+  'sun',
+  'sprout',
+  'katie',
+  'pop',
+  'lolly',
+  'granny',
+  'elby',
+  'bart',
+  'sassy',
+] as const
 export const AVATARS = ALL_AVATARS
 export type AvatarId = (typeof ALL_AVATARS)[number]
 
@@ -21,6 +44,13 @@ export const AVATAR_LABELS: Record<AvatarId, string> = {
   flower: 'Flower',
   sun: 'Sun',
   sprout: 'Sprout',
+  katie: 'Girl',
+  pop: 'Man',
+  lolly: 'Woman',
+  granny: 'Woman',
+  elby: 'Dog',
+  bart: 'Cat',
+  sassy: 'Dog',
 }
 
 export type Status = 'todo' | 'in_progress' | 'done'

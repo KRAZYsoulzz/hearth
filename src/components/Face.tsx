@@ -20,6 +20,13 @@ const PORTRAIT_PNG: Partial<Record<FaceId, string>> = {
   flower: '/avatars/woman.png',
   star: '/avatars/girl.png',
   sprout: '/avatars/boy.png',
+  katie: '/avatars/katie.png',
+  pop: '/avatars/pop.png',
+  lolly: '/avatars/lolly.png',
+  granny: '/avatars/granny.png',
+  elby: '/avatars/elby.png',
+  bart: '/avatars/bart.png',
+  sassy: '/avatars/sassy.png',
 }
 
 const SKIN: Record<FaceId, string> = {
@@ -38,6 +45,13 @@ const SKIN: Record<FaceId, string> = {
   flower: '#f0c8b0',
   sun: '#f0c8b0',
   sprout: '#f0c8b0',
+  katie: '#f7d5c4',
+  pop: '#e0c2a0',
+  lolly: '#f4d0bc',
+  granny: '#f4d0bc',
+  elby: '#f0c8b0',
+  bart: '#f0c8b0',
+  sassy: '#f0c8b0',
   pip: '#e8895a',
   hearth: '#e7c3a4',
 }
@@ -58,6 +72,13 @@ const IRIS: Record<FaceId, string> = {
   flower: '#5c4034',
   sun: '#5c4034',
   sprout: '#5c4034',
+  katie: '#5c4034',
+  pop: '#5c4034',
+  lolly: '#5c4034',
+  granny: '#5c4034',
+  elby: '#5c4034',
+  bart: '#5c4034',
+  sassy: '#5c4034',
   pip: '#5a3a32',
   hearth: '#5a3a32',
 }
