@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { recipePhotoUrl } from '../lib/supabase.ts'
-import { cookChip, parseCardSteps, prepChip, proteinChip, richParts, servingsChip, type RichPart } from '../recipeStyle.ts'
+import { getRecipeScale, setRecipeScale, type RecipeScaleRecord } from '../lib/storage.ts'
+import { cookChip, parseCardSteps, prepChip, proteinChip, richParts, scaleIngredient, servingsChip, type RichPart } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Recipe } from '../types.ts'
@@ -28,9 +29,10 @@ export function RecipeCard({ recipe }: { recipe: Recipe; onEdit?: () => void }) 
   const api = useHousehold()
   const source = safeHttpUrl(recipe.sourceUrl)
   const [note, setNote] = useState<string | null>(null)
+  const [scale, setScale] = useState(() => getRecipeScale(recipe.id)?.scale ?? 1)
   return (
     <div className="pip-wrap">
-      <PipCard recipe={recipe} />
+      <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />
       <RecipeImage path={recipe.photoPath} alt={`${recipe.title} original card`} />
       {recipe.photoPath && <p className="pip-original-label">Original card</p>}
       {source && <a href={source} target="_blank" rel="noreferrer">Source</a>}
@@ -48,23 +50,53 @@ export function RecipeCard({ recipe }: { recipe: Recipe; onEdit?: () => void }) 
           className="text-btn"
           type="button"
           onClick={() => {
-            api.addIngredientsToGroceries(recipe.id)
-            setNote('Ingredients went on the grocery list.')
+            api.addIngredientsToGroceries(recipe.id, scale)
+            setRecipeScale(recipe.id, scale)
+            setNote(scale === 1 ? 'Ingredients went on the grocery list.' : `Added ingredients (${scale}× scale) to groceries.`)
           }}
         >
-          Add ingredients
+          {scale === 1 ? 'Add ingredients' : `Add ingredients (${scale}×)`}
         </button>
       </div>
     </div>
   )
 }
 
-export function PipCard({ recipe }: { recipe: Recipe }) {
+const SCALE_OPTIONS = [0.5, 1, 1.5, 2, 3] as const
+
+export function PipCard({
+  recipe,
+  scale: externalScale,
+  onScaleChange,
+}: {
+  recipe: Recipe
+  scale?: number
+  onScaleChange?: (scale: number) => void
+}) {
   const api = useHousehold()
   const assistant = api.data?.household.assistantName ?? 'House Pip'
+  const [savedScaleRecord, setSavedScaleRecord] = useState<RecipeScaleRecord | null>(() => getRecipeScale(recipe.id))
+  const [internalScale, setInternalScale] = useState(() => externalScale ?? savedScaleRecord?.scale ?? 1)
+  const [groceryNote, setGroceryNote] = useState<string | null>(null)
+
+  const activeScale = externalScale ?? internalScale
+
+  const handleScaleSelect = (newScale: number) => {
+    setInternalScale(newScale)
+    onScaleChange?.(newScale)
+  }
+
   const prep = prepChip(recipe.prepMinutes)
   const cook = cookChip(recipe.cookMinutes, recipe.timingLabel)
-  const portions = servingsChip(recipe.servings, recipe.servingsLabel)
+
+  const scaledServings = recipe.servings ? Math.round(recipe.servings * activeScale * 10) / 10 : null
+  const portions = servingsChip(
+    scaledServings,
+    recipe.servingsLabel
+      ? (activeScale !== 1 ? `${recipe.servingsLabel} (${activeScale}×)` : recipe.servingsLabel)
+      : (activeScale !== 1 && scaledServings ? `${scaledServings} servings (${activeScale}×)` : '')
+  )
+
   const protein = proteinChip(recipe.proteinNote)
   const steps = parseCardSteps(recipe.steps)
   const footer = recipe.footer.trim() || (recipe.footer ? recipe.footer : `Made with love by ${assistant} 🧡`)
@@ -137,6 +169,43 @@ export function PipCard({ recipe }: { recipe: Recipe }) {
       {recipe.emoji && <div className="pip-emoji" aria-hidden="true">{recipe.emoji}</div>}
       <h3 className="pip-title">{recipe.title}</h3>
       {recipe.subtitle && <p className="pip-sub">{recipe.subtitle}</p>}
+      {savedScaleRecord && savedScaleRecord.scale !== 1 && (
+        <div
+          style={{
+            background: 'rgba(224, 122, 76, 0.12)',
+            border: '1px solid var(--accent, #e07a4c)',
+            borderRadius: '8px',
+            padding: '8px 12px',
+            margin: '6px 0 10px',
+            fontSize: '0.84rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div>
+            <span style={{ fontWeight: 700 }}>🛒 Scaled when ordered: </span>
+            <span>
+              When you added this recipe to groceries, you scaled it to <strong>{savedScaleRecord.scale}×</strong>.
+              {activeScale === savedScaleRecord.scale
+                ? ' Cooking mode is adjusted to match!'
+                : ` Currently viewing at ${activeScale}×.`}
+            </span>
+          </div>
+          {activeScale !== savedScaleRecord.scale && (
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => handleScaleSelect(savedScaleRecord.scale)}
+              style={{ fontSize: '0.8rem', padding: '2px 6px', fontWeight: 600 }}
+            >
+              Use {savedScaleRecord.scale}×
+            </button>
+          )}
+        </div>
+      )}
       {(prep || cook || portions || protein) && (
         <div className="pip-chips">
           {prep && <span className="pip-chip">{prep}</span>}
@@ -178,13 +247,36 @@ export function PipCard({ recipe }: { recipe: Recipe }) {
       </div>
       {recipe.ingredients.length > 0 && (
         <section className="pip-panel">
-          <div className="section-row" style={{ margin: '0 0 6px' }}>
+          <div className="section-row" style={{ margin: '0 0 6px', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
             <h4 style={{ margin: 0 }}>🛒 Ingredients</h4>
-            <span className="meta" style={{ fontSize: '0.75rem' }}>Tap to check off</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span style={{ fontSize: '0.75rem', opacity: 0.65, marginRight: '2px' }}>Scale:</span>
+              {SCALE_OPTIONS.map((opt) => (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={activeScale === opt}
+                  onClick={() => handleScaleSelect(opt)}
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '999px',
+                    fontSize: '0.75rem',
+                    fontWeight: activeScale === opt ? 700 : 500,
+                    border: activeScale === opt ? '1px solid var(--accent, #e07a4c)' : '1px solid var(--border, #ccc)',
+                    background: activeScale === opt ? 'var(--accent, #e07a4c)' : 'transparent',
+                    color: activeScale === opt ? '#fff' : 'inherit',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {opt}×
+                </button>
+              ))}
+            </div>
           </div>
           <ul className="pip-ings" style={{ listStyle: 'none', paddingLeft: 0 }}>
             {recipe.ingredients.map((item, index) => {
               const isChecked = checkedIngredients.has(index)
+              const displayText = activeScale !== 1 ? scaleIngredient(item, activeScale) : item
               return (
                 <li
                   key={item}
@@ -211,11 +303,34 @@ export function PipCard({ recipe }: { recipe: Recipe }) {
                   >
                     {isChecked ? '✓' : '○'}
                   </span>
-                  <span><Rich text={item} /></span>
+                  <span><Rich text={displayText} /></span>
                 </li>
               )
             })}
           </ul>
+          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => {
+                api.addIngredientsToGroceries(recipe.id, activeScale)
+                setRecipeScale(recipe.id, activeScale)
+                setSavedScaleRecord({ scale: activeScale, updatedAt: new Date().toISOString() })
+                setGroceryNote(activeScale === 1 ? '✓ Added to groceries' : `✓ Added (${activeScale}×) to groceries`)
+                setTimeout(() => setGroceryNote(null), 3500)
+              }}
+              style={{ fontSize: '0.8rem', padding: '3px 8px' }}
+            >
+              {activeScale === 1 ? '🛒 Add to groceries' : `🛒 Add (${activeScale}×) to groceries`}
+            </button>
+            {groceryNote ? (
+              <span style={{ fontSize: '0.78rem', color: 'var(--accent, #e07a4c)', fontWeight: 600 }}>
+                {groceryNote}
+              </span>
+            ) : (
+              <span className="meta" style={{ fontSize: '0.75rem' }}>Tap ingredient to check off</span>
+            )}
+          </div>
         </section>
       )}
       {steps.length > 0 && (
@@ -278,6 +393,7 @@ function RichBit({ part }: { part: RichPart }) {
 export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: Recipe | null; onClose: () => void }) {
   const api = useHousehold()
   const [note, setNote] = useState<string | null>(null)
+  const [scale, setScale] = useState(() => (recipe ? getRecipeScale(recipe.id)?.scale ?? 1 : 1))
   if (!recipe) return null
   const source = safeHttpUrl(recipe.sourceUrl)
 
@@ -321,7 +437,7 @@ export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: R
             Portion pulls and person-specific ingredient notes are automatically stripped for other hearths. Family favorite tips remain intact!
           </p>
         )}
-        <PipCard recipe={recipe} />
+        <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />
         <RecipeImage path={recipe.photoPath} alt={`${recipe.title} original card`} />
         {recipe.photoPath && <p className="pip-original-label">Original card</p>}
         {source && <a href={source} target="_blank" rel="noreferrer">Source</a>}
@@ -331,11 +447,12 @@ export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: R
             className="btn"
             type="button"
             onClick={() => {
-              api.addIngredientsToGroceries(recipe.id)
-              setNote('Ingredients went on the grocery list.')
+              api.addIngredientsToGroceries(recipe.id, scale)
+              setRecipeScale(recipe.id, scale)
+              setNote(scale === 1 ? 'Ingredients went on the grocery list.' : `Added ingredients (${scale}× scale) to groceries.`)
             }}
           >
-            Add ingredients to groceries
+            {scale === 1 ? 'Add ingredients to groceries' : `Add ingredients (${scale}×) to groceries`}
           </button>
           <button className="text-btn" type="button" onClick={onClose}>Done</button>
         </div>

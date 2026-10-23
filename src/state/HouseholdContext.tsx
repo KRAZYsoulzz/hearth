@@ -97,7 +97,7 @@ type Api = State & {
   saveRecipe: (input: RecipeInput) => string | undefined
   planRecipe: (recipeId: string, date: string) => string | undefined
   removeRecipe: (id: string) => void
-  addIngredientsToGroceries: (recipeId: string) => void
+  addIngredientsToGroceries: (recipeId: string, scale?: number) => void
   uploadRecipePhoto: (recipeId: string, file: File) => Promise<string>
   sendMessage: (personId: string, text: string, addressee?: MessageAddressee) => void
   setMessageStatus: (id: string, status: MessageStatus) => void
@@ -388,7 +388,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     saveRecipe: (input) => commit((data) => saveRecipe(data, input)),
     planRecipe: (recipeId, date) => commit((data) => planRecipe(data, recipeId, date)),
     removeRecipe: (id) => commit((data) => removeRecipe(data, id)),
-    addIngredientsToGroceries: (recipeId) => commit((data) => addIngredientsToGroceries(data, recipeId)),
+    addIngredientsToGroceries: (recipeId, scale = 1) => commit((data) => addIngredientsToGroceries(data, recipeId, scale)),
     uploadRecipePhoto: async (recipeId, file) => {
       if (file.size > 5 * 1024 * 1024) {
         const message = 'Photos need to be 5 MB or smaller.'

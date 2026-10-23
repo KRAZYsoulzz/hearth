@@ -1,6 +1,7 @@
 import { useMemo, useState, useEffect } from 'react'
 import { formatMonthDay, todayISO } from '../dates.ts'
 import { cookChip, prepChip, proteinLabel } from '../recipeStyle.ts'
+import { getRecipeScale, setRecipeScale } from '../lib/storage.ts'
 import { fetchSharedRecipes } from '../lib/supabase.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
@@ -147,6 +148,8 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onPlan }: {
 }) {
   const api = useHousehold()
   const [confirm, setConfirm] = useState(false)
+  const [scale, setScale] = useState(() => getRecipeScale(recipe.id)?.scale ?? 1)
+  const [groceryNote, setGroceryNote] = useState<string | null>(null)
   const uniqueNights = useMemo(() => [...new Set(nights)], [nights])
   return (
     <div className="stack">
@@ -176,7 +179,7 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onPlan }: {
           </button>
         </div>
       </div>
-      <PipCard recipe={recipe} />
+      <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />
       {uniqueNights.length > 0 && <p className="meta">On the plan: {uniqueNights.map((date) => formatMonthDay(date)).join(', ')}</p>}
       <form className="stack" onSubmit={(event) => { event.preventDefault(); onPlan() }}>
         <label>Plan this for a night
@@ -185,7 +188,18 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onPlan }: {
         <button className="btn" type="submit">Plan this for a night</button>
         {planned && <p className="hint">Added to {formatMonthDay(planned)}.</p>}
       </form>
-      <button className="text-btn" type="button" onClick={() => api.addIngredientsToGroceries(recipe.id)}>Add ingredients to groceries</button>
+      <button
+        className="text-btn"
+        type="button"
+        onClick={() => {
+          api.addIngredientsToGroceries(recipe.id, scale)
+          setRecipeScale(recipe.id, scale)
+          setGroceryNote(scale === 1 ? 'Added ingredients to groceries.' : `Added ingredients (${scale}× scale) to groceries!`)
+        }}
+      >
+        {scale === 1 ? 'Add ingredients to groceries' : `Add ingredients (${scale}×) to groceries`}
+      </button>
+      {groceryNote && <p className="hint">{groceryNote}</p>}
       {confirm ? (
         <div className="row-actions">
           <button className="btn danger" type="button" onClick={() => api.removeRecipe(recipe.id)}>Delete recipe</button>

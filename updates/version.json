@@ -1,8 +1,8 @@
 {
-  "version": "1.2.3",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.3",
-  "releaseNotes": "Fix avatar bubble clipping in Us tab, atomic chore rollover, and cute celebration confetti rain on completed chores & reminders",
+  "version": "1.2.4",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.4",
+  "releaseNotes": "Month calendar overview for Alexa, recipe portion scaler with grocery & cooking memory, and clean event tags",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-23",
-  "checksum": "f3b5d5a56adbcbb7cd80dad8b58859f422ffe0f502bd637debc4db4aef55a0ad"
+  "checksum": "f30fc06728574b1d22899316ff2ad1974d2050c2766d9b381197f216942ce648"
 }

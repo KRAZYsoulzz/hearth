@@ -89,6 +89,41 @@ export function formatMonthDay(iso: string): string {
   return parseISODate(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+export function formatMonthYear(date: Date): string {
+  return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+}
+
+export function monthGridDays(year: number, month: number): Array<{ iso: string; currentMonth: boolean; dayNum: number }> {
+  const firstDay = new Date(year, month, 1)
+  const startDayOfWeek = firstDay.getDay()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const daysInPrevMonth = new Date(year, month, 0).getDate()
+
+  const result: Array<{ iso: string; currentMonth: boolean; dayNum: number }> = []
+
+  // Preceding month trailing days
+  for (let i = startDayOfWeek - 1; i >= 0; i--) {
+    const d = daysInPrevMonth - i
+    const prevDate = new Date(year, month - 1, d)
+    result.push({ iso: localDateISO(prevDate), currentMonth: false, dayNum: d })
+  }
+
+  // Current month days
+  for (let d = 1; d <= daysInMonth; d++) {
+    const curDate = new Date(year, month, d)
+    result.push({ iso: localDateISO(curDate), currentMonth: true, dayNum: d })
+  }
+
+  // Trailing next month days to complete 7-day grid rows
+  const remaining = (7 - (result.length % 7)) % 7
+  for (let d = 1; d <= remaining; d++) {
+    const nextDate = new Date(year, month + 1, d)
+    result.push({ iso: localDateISO(nextDate), currentMonth: false, dayNum: d })
+  }
+
+  return result
+}
+
 export function formatClock(value: string | null): string | null {
   if (!value) return null
   const [hRaw, mRaw] = value.slice(0, 5).split(':')
