@@ -124,6 +124,7 @@ export function mapEvent(row: {
   shared_with_household_name?: string | null
   household_id?: string | null
   household_name?: string | null
+  person_name?: string | null
   source?: string | null
   external_id?: string | null
   external_calendar_id?: string | null
@@ -148,6 +149,7 @@ export function mapEvent(row: {
     sharedWithHouseholdName: row.shared_with_household_name ?? null,
     ownerHouseholdId: row.household_id ?? undefined,
     ownerHouseholdName: row.household_name ?? undefined,
+    personName: row.person_name ?? undefined,
     source,
     externalId: row.external_id ?? null,
     externalCalendarId: row.external_calendar_id ?? null,

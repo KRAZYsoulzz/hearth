@@ -416,6 +416,37 @@ export function restoreEventDate(data: Data, id: string, date: string): Result {
   }
 }
 
+export function syncPersonEvents(data: Data, personId: string, shareScope: ShareScope, sharedWithHouseholdId: string | null): Result {
+  const eventsToUpdate = data.events.filter(
+    (e) => e.personId === personId && (!e.ownerHouseholdId || e.ownerHouseholdId === data.household.id)
+  )
+  if (eventsToUpdate.length === 0) return { data, changes: [] }
+
+  const nextEvents = data.events.map((e) => {
+    if (e.personId !== personId || (e.ownerHouseholdId && e.ownerHouseholdId !== data.household.id)) return e
+    return {
+      ...e,
+      shareScope,
+      sharedWithHouseholdId: shareScope === 'household' ? sharedWithHouseholdId : null,
+    }
+  })
+
+  const changes: Change[] = eventsToUpdate.map((e) => ({
+    type: 'update',
+    table: 'events',
+    id: e.id,
+    patch: {
+      share_scope: shareScope,
+      shared_with_household_id: shareScope === 'household' ? sharedWithHouseholdId : null,
+    },
+  }))
+
+  return {
+    data: { ...data, events: nextEvents },
+    changes,
+  }
+}
+
 function eventPatch(event: CalendarEvent): Record<string, unknown> {
   return {
     title: event.title,

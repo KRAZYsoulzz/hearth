@@ -33,6 +33,7 @@ import {
   saveRecipe,
   saveReminder,
   skipEventDate,
+  syncPersonEvents,
   sendMessage,
   setInstance,
   setMessageStatus,
@@ -49,7 +50,7 @@ import {
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
 import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
-import type { AvatarId, CalendarFeed, Data, Household, MessageAddressee, MessageStatus, NotifyPrefs, Status } from '../types.ts'
+import type { AvatarId, CalendarFeed, Data, Household, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
 
 type State = {
   ready: boolean
@@ -89,6 +90,7 @@ type Api = State & {
   saveEvent: (input: EventInput) => string | undefined
   skipEventDate: (id: string, date: string) => void
   restoreEventDate: (id: string, date: string) => void
+  syncPersonEvents: (personId: string, shareScope: ShareScope, sharedWithHouseholdId: string | null) => void
   removeEvent: (id: string) => void
   deleteEventRemote: (id: string) => Promise<{ ok: boolean; error?: string }>
   removeEventAsync: (id: string) => Promise<{ ok: boolean; error?: string }>
@@ -379,6 +381,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     saveEvent: (input) => commit((data) => saveEvent(data, input)),
     skipEventDate: (id, date) => commit((data) => skipEventDate(data, id, date)),
     restoreEventDate: (id, date) => commit((data) => restoreEventDate(data, id, date)),
+    syncPersonEvents: (personId, shareScope, sharedWithHouseholdId) => commit((data) => syncPersonEvents(data, personId, shareScope, sharedWithHouseholdId)),
     removeEvent: (id) => commit((data) => removeEvent(data, id)),
     deleteEventRemote,
     removeEventAsync: deleteEventRemote,

@@ -129,6 +129,7 @@ export type CalendarEvent = {
   sharedWithHouseholdName?: string | null
   ownerHouseholdId?: string
   ownerHouseholdName?: string
+  personName?: string
   source?: EventSource
   externalId?: string | null
   externalCalendarId?: string | null

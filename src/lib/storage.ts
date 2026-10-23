@@ -98,6 +98,7 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       exceptionDates: event.exceptionDates ?? [],
       shareScope: event.shareScope ?? 'private',
       sharedWithHouseholdId: event.sharedWithHouseholdId ?? null,
+      personName: event.personName,
       source: event.source ?? 'manual',
       externalId: event.externalId ?? null,
       externalCalendarId: event.externalCalendarId ?? null,
@@ -147,4 +148,23 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
 function validStatus(status: string): Status {
   if (status === 'in_progress' || status === 'done') return status
   return 'todo'
+}
+
+export type PersonSyncPref = {
+  enabled: boolean
+  householdIds: string[]
+}
+
+export function getPersonSyncPref(personId: string): PersonSyncPref {
+  try {
+    const raw = localStorage.getItem(`hearth.person_sync.${personId}`)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  return { enabled: false, householdIds: [] }
+}
+
+export function setPersonSyncPref(personId: string, pref: PersonSyncPref) {
+  try {
+    localStorage.setItem(`hearth.person_sync.${personId}`, JSON.stringify(pref))
+  } catch {}
 }

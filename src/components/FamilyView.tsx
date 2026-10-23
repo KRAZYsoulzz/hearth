@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AVATAR_LABELS, PICKER_AVATARS, COLORS, type AvatarId } from '../types.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
+import { fetchOtherHouseholds } from '../lib/supabase.ts'
+import { getPersonSyncPref, setPersonSyncPref } from '../lib/storage.ts'
+import { FamilySharePicker } from './bits.tsx'
 import { Face } from './Face.tsx'
 
 export function FamilyView() {
@@ -277,9 +280,42 @@ export function FamilyView() {
 function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
   const api = useHousehold()
   const person = api.data?.people.find((item) => item.id === id)
+  const myHouseholdId = api.data?.household.id
   const [name, setName] = useState(person?.name ?? '')
   const [confirm, setConfirm] = useState(false)
+  const [otherHouseholds, setOtherHouseholds] = useState<Array<{ id: string; name: string }>>([])
+  const [syncPref, setSyncPref] = useState(() => getPersonSyncPref(id))
+
+  useEffect(() => {
+    if (myHouseholdId) {
+      fetchOtherHouseholds(myHouseholdId).then(setOtherHouseholds).catch(() => {})
+    }
+  }, [myHouseholdId])
+
   if (!person) return null
+
+  function handleToggleSync(enabled: boolean) {
+    const nextIds =
+      enabled && syncPref.householdIds.length === 0 && otherHouseholds.length > 0
+        ? [otherHouseholds[0].id]
+        : syncPref.householdIds
+    const nextPref = { enabled, householdIds: nextIds }
+    setSyncPref(nextPref)
+    setPersonSyncPref(id, nextPref)
+    const scope = enabled ? (nextIds.length > 1 ? 'global' : 'household') : 'private'
+    const targetId = enabled && nextIds.length === 1 ? nextIds[0] : null
+    api.syncPersonEvents(id, scope, targetId)
+  }
+
+  function handleChangeHouseholdIds(householdIds: string[]) {
+    const nextPref = { enabled: syncPref.enabled && householdIds.length > 0, householdIds }
+    setSyncPref(nextPref)
+    setPersonSyncPref(id, nextPref)
+    const scope = nextPref.enabled ? (householdIds.length > 1 ? 'global' : 'household') : 'private'
+    const targetId = nextPref.enabled && householdIds.length === 1 ? householdIds[0] : null
+    api.syncPersonEvents(id, scope, targetId)
+  }
+
   return (
     <article className="card stack">
       <div className="section-row">
@@ -304,6 +340,20 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
         onChange={(avatar) => api.updatePerson(id, { avatar })}
       />
       <ColorPicker color={person.color} onChange={(color) => api.updatePerson(id, { color })} />
+      <div className="card stack" style={{ padding: '12px 14px', background: '#fffdfa', border: '1px solid var(--line)' }}>
+        <p className="kicker" style={{ margin: 0 }}>Calendar Sync</p>
+        <FamilySharePicker
+          enabled={syncPref.enabled}
+          onToggleEnabled={handleToggleSync}
+          selectedHouseholdIds={syncPref.householdIds}
+          onChangeSelectedHouseholdIds={handleChangeHouseholdIds}
+          otherHouseholds={otherHouseholds}
+          label={`Sync ${person.name}'s events with other families`}
+        />
+        <p className="hint" style={{ margin: '4px 0 0', fontSize: '0.8rem' }}>
+          When enabled, all plans for {person.name} automatically sync with the selected families.
+        </p>
+      </div>
       {confirm ? (
         <div className="row-actions">
           <button

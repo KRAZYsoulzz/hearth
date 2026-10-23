@@ -1,8 +1,8 @@
 {
-  "version": "1.2.1",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.1",
-  "releaseNotes": "Smarter groceries with aisle categorization, person filter on Today & Week, chore carry-over & quick handoff, cooking mode with screen wake lock & progress checks, inline reminder creation & snooze",
+  "version": "1.2.2",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.2",
+  "releaseNotes": "Sync events with other families per profile and when editing repeating events",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-23",
-  "checksum": "de6511651cac4ab5cf7fb78191c7bdc19c766e18120b807a1fcc7eb2980d49bb"
+  "checksum": "13a1d93ac77d43ce4dcf803b0038b3ea67af659dda020e1eb97142605e9b0ef5"
 }
