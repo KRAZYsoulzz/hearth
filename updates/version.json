@@ -1,8 +1,8 @@
 {
-  "version": "1.1.9",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.9",
-  "releaseNotes": "Show all shared family recipes with a toggle to hide your own hearth's shared recipes",
+  "version": "1.2.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.0",
+  "releaseNotes": "Format plain-text section headers and bold prefixes in morning notes across all hearths",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-23",
-  "checksum": "747087a3f213619ceed8bef72cc235d233b7c25ce3c62b62223926035325dc3a"
+  "checksum": "49f9b35f87b1d7d427320c902837561788e4208ad9cbb44432b9d964aeeb3361"
 }
