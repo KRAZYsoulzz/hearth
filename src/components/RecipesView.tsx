@@ -258,6 +258,7 @@ function SharedRecipesSheet({ open, onClose }: { open: boolean; onClose: () => v
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState('')
+  const [hideMine, setHideMine] = useState(false)
   const [viewing, setViewing] = useState<Recipe | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -273,6 +274,7 @@ function SharedRecipesSheet({ open, onClose }: { open: boolean; onClose: () => v
   }, [open, householdId])
 
   const filtered = recipes.filter((r) => {
+    if (hideMine && r.householdId === householdId) return false
     const q = query.trim().toLowerCase()
     if (!q) return true
     return [r.title, r.subtitle, r.proteinNote, ...r.ingredients].join(' ').toLowerCase().includes(q)
@@ -307,25 +309,33 @@ function SharedRecipesSheet({ open, onClose }: { open: boolean; onClose: () => v
     <Sheet open={open} title="Shared Family Recipes" onClose={onClose}>
       <div className="stack" style={{ gap: '14px' }}>
         <p className="hint">
-          Browse public recipe cards shared by other family hearths. You can preview any card and copy it directly to your household&apos;s recipe book!
+          Browse public recipe cards shared across family hearths. You can preview any card and copy it directly to your household&apos;s recipe book!
         </p>
 
         {viewing ? (
           <div className="stack" style={{ gap: '12px' }}>
             <div className="section-row">
               <button className="text-btn" type="button" onClick={() => setViewing(null)}>← Back to shared list</button>
-              {viewing.householdName && <span className="meta">From <strong>{viewing.householdName}</strong></span>}
+              {viewing.householdId === householdId ? (
+                <span className="meta">Shared by <strong>your hearth</strong></span>
+              ) : (
+                viewing.householdName && <span className="meta">From <strong>{viewing.householdName}</strong></span>
+              )}
             </div>
             <PipCard recipe={viewing} />
             <div className="row-actions" style={{ marginTop: '8px' }}>
-              <button
-                className="btn"
-                type="button"
-                disabled={copiedId === viewing.id || myTitles.has(viewing.title.toLowerCase())}
-                onClick={() => handleCopy(viewing)}
-              >
-                {copiedId === viewing.id || myTitles.has(viewing.title.toLowerCase()) ? '✓ In your recipe book' : '+ Copy to our Recipe Book'}
-              </button>
+              {viewing.householdId === householdId ? (
+                <span className="pill">✓ Shared by your hearth</span>
+              ) : (
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={copiedId === viewing.id || myTitles.has(viewing.title.toLowerCase())}
+                  onClick={() => handleCopy(viewing)}
+                >
+                  {copiedId === viewing.id || myTitles.has(viewing.title.toLowerCase()) ? '✓ In your recipe book' : '+ Copy to our Recipe Book'}
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -338,22 +348,35 @@ function SharedRecipesSheet({ open, onClose }: { open: boolean; onClose: () => v
               placeholder="Search shared recipes..."
             />
 
+            <label className="checkline" style={{ marginTop: '-4px' }}>
+              <input
+                type="checkbox"
+                checked={hideMine}
+                onChange={(e) => setHideMine(e.target.checked)}
+              />
+              <span>Hide recipes shared by our hearth</span>
+            </label>
+
             {loading && <p className="meta">Loading family recipes...</p>}
 
             {!loading && recipes.length === 0 && (
               <Empty
                 title="No shared recipes yet"
-                body="When other hearths share their recipes with family, they'll appear here."
+                body="When hearths share their recipes with family, they'll appear here."
               />
             )}
 
             {!loading && recipes.length > 0 && filtered.length === 0 && (
-              <Empty title="No matching recipes" body="Try a different search term." />
+              <Empty
+                title={hideMine ? 'No recipes from other hearths yet' : 'No matching recipes'}
+                body={hideMine ? 'Uncheck "Hide recipes shared by our hearth" to view your shared cards, or wait for other hearths to share.' : 'Try a different search term.'}
+              />
             )}
 
             <div className="recipe-grid">
               {filtered.map((recipe) => {
                 const times = timeBits(recipe)
+                const isMine = recipe.householdId === householdId
                 const alreadyHave = myTitles.has(recipe.title.toLowerCase())
                 return (
                   <article key={recipe.id} className="recipe-tile">
@@ -364,8 +387,12 @@ function SharedRecipesSheet({ open, onClose }: { open: boolean; onClose: () => v
                         {recipe.subtitle && <em>{recipe.subtitle}</em>}
                         <span className="recipe-pills">
                           <span>{recipe.kind === 'treat' ? 'Treat' : 'Dinner'}</span>
-                          {recipe.householdName && <span>From {recipe.householdName}</span>}
-                          {alreadyHave && <span>✓ In your book</span>}
+                          {isMine ? (
+                            <span>Shared by us</span>
+                          ) : (
+                            recipe.householdName && <span>From {recipe.householdName}</span>
+                          )}
+                          {!isMine && alreadyHave && <span>✓ In your book</span>}
                           {times.map((bit) => <span key={bit}>{bit}</span>)}
                         </span>
                       </span>

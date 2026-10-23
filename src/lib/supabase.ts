@@ -408,30 +408,46 @@ async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: 
   return { rows: [], ok: false }
 }
 
-export async function fetchSharedRecipes(currentHouseholdId: string): Promise<Recipe[]> {
+export async function fetchSharedRecipes(_currentHouseholdId?: string): Promise<Recipe[]> {
   try {
+    const hhNames = new Map<string, string>()
+    const rpc = await supabase.rpc('list_family_households')
+    if (!rpc.error && Array.isArray(rpc.data)) {
+      for (const h of rpc.data as { id: string; name: string }[]) {
+        hhNames.set(h.id, h.name)
+      }
+    }
+
     const result = await supabase
       .from('recipes')
-      .select(`${RECIPE_SHARED}, households(name)`)
+      .select(`${RECIPE_SHARED}, household_id, households(name)`)
       .eq('is_shared', true)
-      .neq('household_id', currentHouseholdId)
       .order('title')
     if (result.error) {
       const fallback = await supabase
         .from('recipes')
-        .select(RECIPE_SHARED)
+        .select(`${RECIPE_SHARED}, household_id`)
         .eq('is_shared', true)
-        .neq('household_id', currentHouseholdId)
         .order('title')
       if (fallback.error) return []
-      return (fallback.data ?? []).map((row) => sanitizeSharedRecipe(mapRecipe(row as never)))
+      return (fallback.data ?? []).map((row: Record<string, unknown>) =>
+        sanitizeSharedRecipe(
+          mapRecipe({
+            ...row,
+            household_name: hhNames.get(String(row.household_id ?? '')),
+          } as never)
+        )
+      )
     }
     return (result.data ?? []).map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
-      return sanitizeSharedRecipe(mapRecipe({
-        ...row,
-        household_name: hh?.name,
-      } as never))
+      const hhId = String(row.household_id ?? '')
+      return sanitizeSharedRecipe(
+        mapRecipe({
+          ...row,
+          household_name: hh?.name || hhNames.get(hhId),
+        } as never)
+      )
     })
   } catch {
     return []
