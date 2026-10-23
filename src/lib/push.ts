@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { PushNotifications } from '@capacitor/push-notifications'
+import { supabase } from './supabase.ts'
 
 const PUSH_FUNCTION_URL = 'https://hilltophearth.netlify.app/.netlify/functions/push'
 
@@ -173,11 +174,18 @@ export async function thisPhoneEndpoint(): Promise<string | null> {
 
 export async function sendTestPushNotification(endpoint: string, personName?: string): Promise<{ ok: boolean; error?: string }> {
   try {
+    const { data: { session } } = await supabase.auth.getSession()
+    const token = session?.access_token
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`
+    }
+
     const res = await fetch(PUSH_FUNCTION_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         test: true,
         endpoint,
@@ -194,14 +202,6 @@ export async function sendTestPushNotification(endpoint: string, personName?: st
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Network error' }
   }
-}
-
-export function triggerPushSweep() {
-  void fetch(PUSH_FUNCTION_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sweep: true }),
-  }).catch(() => {})
 }
 
 function decodeKey(value: string): Uint8Array<ArrayBuffer> {
