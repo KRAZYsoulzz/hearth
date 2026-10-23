@@ -184,12 +184,13 @@ export function removeChore(data: Data, id: string): Result {
   }
 }
 
-export function addInstance(data: Data, choreId: string, date: string): Result {
+export function addInstance(data: Data, choreId: string, date: string, assigneeIds: string[] = []): Result {
   if (!data.chores.some((chore) => chore.id === choreId)) return fail(data, 'Pick a chore.')
   if (data.instances.some((item) => item.choreId === choreId && item.date === date)) {
     return fail(data, 'That chore is already on this day.')
   }
-  const instance: ChoreInstance = { id: uid(), choreId, date, assigneeId: null, assigneeIds: [], status: 'todo' }
+  const cleanIds = assigneeIds.filter((id) => data.people.some((p) => p.id === id))
+  const instance: ChoreInstance = { id: uid(), choreId, date, assigneeId: cleanIds[0] ?? null, assigneeIds: cleanIds, status: 'todo' }
   return {
     data: { ...data, instances: [...data.instances, instance] },
     changes: [{ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) }],

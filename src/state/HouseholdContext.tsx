@@ -77,7 +77,7 @@ type Api = State & {
   addChore: (input: { name: string; timesPerWeek: number; durationMinutes: number }) => void
   updateChore: (id: string, input: { name: string; timesPerWeek: number; durationMinutes: number }) => void
   removeChore: (id: string) => void
-  addInstance: (choreId: string, date: string) => void
+  addInstance: (choreId: string, date: string, assigneeIds?: string[]) => void
   setInstance: (id: string, patch: { assigneeId?: string | null; assigneeIds?: string[]; status?: Status }) => void
   removeInstance: (id: string) => void
   planWeek: (weekStart: string) => void
@@ -368,7 +368,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     addChore: (input) => commit((data) => addChore(data, input)),
     updateChore: (id, input) => commit((data) => updateChore(data, id, input)),
     removeChore: (id) => commit((data) => removeChore(data, id)),
-    addInstance: (choreId, date) => commit((data) => addInstance(data, choreId, date)),
+    addInstance: (choreId, date, assigneeIds) => commit((data) => addInstance(data, choreId, date, assigneeIds)),
     setInstance: (id, patch) => commit((data) => setInstance(data, id, patch)),
     removeInstance: (id) => commit((data) => removeInstance(data, id)),
     planWeek: (weekStart) => commit((data) => planWeek(data, weekStart)),

@@ -3,6 +3,7 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { CarryView } from './components/CarryView.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
+import { ConfettiRain } from './components/Confetti.tsx'
 import { FamilyView } from './components/FamilyView.tsx'
 import { Gate, HouseholdWait, Loading } from './components/Gate.tsx'
 import { InstallButton } from './components/InstallButton.tsx'
@@ -57,6 +58,7 @@ function Shell() {
   const [weekStart, setWeekStart] = useState(() => saturdayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
   const [announce, setAnnounce] = useState('')
+  const [celebrateCount, setCelebrateCount] = useState(0)
 
   useEffect(() => {
     setupNativePushListeners((hash) => {
@@ -179,6 +181,7 @@ function Shell() {
   function celebrate(name: string) {
     setAnnounce(`${name} is done.`)
     navigator.vibrate?.(16)
+    setCelebrateCount((c) => c + 1)
   }
 
   const data = api.data
@@ -245,6 +248,7 @@ function Shell() {
         </div>
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />
+        <ConfettiRain trigger={celebrateCount} />
       </div>
     </div>
   )

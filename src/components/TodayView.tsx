@@ -66,15 +66,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
 
   function handleMoveChoreToToday(yesterdayInstanceId: string, choreId: string, assigneeIds: string[]) {
     api.removeInstance(yesterdayInstanceId)
-    api.addInstance(choreId, today)
-    if (assigneeIds.length > 0) {
-      setTimeout(() => {
-        const fresh = api.data?.instances.find((i) => i.choreId === choreId && i.date === today)
-        if (fresh) {
-          api.setInstance(fresh.id, { assigneeIds })
-        }
-      }, 60)
-    }
+    api.addInstance(choreId, today, assigneeIds)
   }
 
   function handleSnoozeReminder(reminder: Reminder, mode: '1h' | 'tomorrow') {
@@ -226,7 +218,16 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
                   <h3>{reminder.body}</h3>
                   <p className="meta face-line">{formatDue(reminder.dueAt)}{person ? <><PersonMark person={person} size={22} />{person.name}</> : null}</p>
                 </div>
-                <button className="btn" type="button" onClick={() => { api.completeReminder(reminder.id); api.setStatus(`${reminder.body} is done.`) }}>Done</button>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    api.completeReminder(reminder.id)
+                    onCelebrate(reminder.body)
+                  }}
+                >
+                  Done
+                </button>
               </div>
               <div className="row-actions" style={{ justifyContent: 'flex-start', gap: '8px', borderTop: '1px solid var(--line)', paddingTop: '8px' }}>
                 <span className="kicker" style={{ marginRight: '4px' }}>Snooze:</span>
