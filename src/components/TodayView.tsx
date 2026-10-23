@@ -1,35 +1,142 @@
 import { useState } from 'react'
-import { formatClock, formatDue, formatLong } from '../dates.ts'
+import { addDays, formatClock, formatDue, formatLong } from '../dates.ts'
 import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Meal, Tab } from '../types.ts'
-import { ChoreCard, CooksLine, Empty, Sheet } from './bits.tsx'
+import type { Meal, Reminder, Repeat, Tab } from '../types.ts'
+import { ChoreCard, CooksLine, Empty, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
 import { blank, EventForm, fromEvent, type Draft } from './WeekView.tsx'
+
+function defaultDueLocal(): string {
+  const d = new Date()
+  d.setHours(d.getHours() + 1, 0, 0, 0)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
 
 export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: Tab) => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
   const data = api.data
   const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   const [draftEvent, setDraftEvent] = useState<Draft | null>(null)
+  const [filterPersonId, setFilterPersonId] = useState<string | null>(null)
+  const [addingReminder, setAddingReminder] = useState(false)
+  const [remBody, setRemBody] = useState('')
+  const [remDue, setRemDue] = useState(() => defaultDueLocal())
+  const [remPersonId, setRemPersonId] = useState<string | null>(null)
+  const [remRepeat, setRemRepeat] = useState<Repeat>('none')
+
   if (!data) return null
-  const notes = visibleNotes(data.notes, today)
-  const chores = data.instances.filter((item) => item.date === today)
-  const done = chores.filter((item) => item.status === 'done').length
-  const meals = data.meals.filter((meal) => meal.date === today)
-  const events = eventsOnDate(data.events, today)
-  const reminders = dueReminders(data.reminders, today)
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
+  const activePerson = filterPersonId ? people.find((p) => p.id === filterPersonId) ?? null : null
+
+  const notes = visibleNotes(data.notes, today)
+  const allChores = data.instances.filter((item) => item.date === today)
+  const chores = filterPersonId
+    ? allChores.filter((item) => item.assigneeIds.length === 0 || item.assigneeIds.includes(filterPersonId))
+    : allChores
+  const done = chores.filter((item) => item.status === 'done').length
+
+  const yesterday = addDays(today, -1)
+  const todayChoreIds = new Set(allChores.map((item) => item.choreId))
+  const carriedChores = data.instances.filter(
+    (item) =>
+      item.date === yesterday &&
+      item.status !== 'done' &&
+      !todayChoreIds.has(item.choreId) &&
+      (!filterPersonId || item.assigneeIds.length === 0 || item.assigneeIds.includes(filterPersonId))
+  )
+
+  const allMeals = data.meals.filter((meal) => meal.date === today)
+  const meals = filterPersonId
+    ? allMeals.filter((meal) => meal.cookIds.length === 0 || meal.cookIds.includes(filterPersonId))
+    : allMeals
+
+  const allEvents = eventsOnDate(data.events, today)
+  const events = filterPersonId
+    ? allEvents.filter((event) => !event.personId || event.personId === filterPersonId)
+    : allEvents
+
+  const allReminders = dueReminders(data.reminders, today)
+  const reminders = filterPersonId
+    ? allReminders.filter((rem) => !rem.personId || rem.personId === filterPersonId)
+    : allReminders
+
+  function handleMoveChoreToToday(yesterdayInstanceId: string, choreId: string, assigneeIds: string[]) {
+    api.removeInstance(yesterdayInstanceId)
+    api.addInstance(choreId, today)
+    if (assigneeIds.length > 0) {
+      setTimeout(() => {
+        const fresh = api.data?.instances.find((i) => i.choreId === choreId && i.date === today)
+        if (fresh) {
+          api.setInstance(fresh.id, { assigneeIds })
+        }
+      }, 60)
+    }
+  }
+
+  function handleSnoozeReminder(reminder: Reminder, mode: '1h' | 'tomorrow') {
+    let nextDue: Date
+    if (mode === '1h') {
+      nextDue = new Date(Date.now() + 60 * 60 * 1000)
+    } else {
+      const tomorrowIso = addDays(today, 1)
+      nextDue = new Date(`${tomorrowIso}T08:00:00`)
+    }
+    api.saveReminder({
+      id: reminder.id,
+      body: reminder.body,
+      dueAt: nextDue.toISOString(),
+      personId: reminder.personId,
+      repeat: reminder.repeat,
+    })
+  }
+
   return (
     <div className="stack">
       {people.length > 0 && (
-        <ul className="legend" style={{ padding: '0 0 6px', margin: 0 }}>
-          {people.map((person) => (
-            <li key={person.id}><PersonMark person={person} size={36} bob />{person.name}</li>
-          ))}
-        </ul>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <ul className="legend" style={{ padding: '0 0 2px', margin: 0 }}>
+            {people.map((person) => {
+              const selected = filterPersonId === person.id
+              return (
+                <li key={person.id}>
+                  <button
+                    type="button"
+                    onClick={() => setFilterPersonId(selected ? null : person.id)}
+                    aria-pressed={selected}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 10px 4px 5px',
+                      borderRadius: '999px',
+                      border: selected ? `2px solid ${person.color}` : '1px solid transparent',
+                      background: selected ? '#fff6df' : 'transparent',
+                      fontWeight: selected ? 800 : 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <PersonMark person={person} size={34} bob={selected} />
+                    <span>{person.name}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {activePerson && (
+            <div className="section-row" style={{ padding: '2px 4px' }}>
+              <span className="meta">
+                Showing <strong>{activePerson.name}&apos;s</strong> schedule &amp; tasks
+              </span>
+              <button className="text-btn" type="button" onClick={() => setFilterPersonId(null)}>
+                Show everyone
+              </button>
+            </div>
+          )}
+        </div>
       )}
       <p className="date-line">{formatLong(today)}</p>
       <section>
@@ -47,20 +154,89 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
       <section>
         <div className="section-row">
           <h2>Reminders</h2>
-          <button className="text-btn" type="button" onClick={() => onOpen('inbox')}>Board</button>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <button
+              className="text-btn"
+              type="button"
+              onClick={() => {
+                setRemDue(defaultDueLocal())
+                setRemPersonId(filterPersonId)
+                setAddingReminder((v) => !v)
+              }}
+            >
+              {addingReminder ? 'Cancel' : '+ Reminder'}
+            </button>
+            <button className="text-btn" type="button" onClick={() => onOpen('inbox')}>Board</button>
+          </div>
         </div>
-        {reminders.length === 0 && <p className="quiet">Nothing due today.</p>}
+        {addingReminder && (
+          <form
+            className="card stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!remBody.trim()) return
+              api.saveReminder({
+                body: remBody.trim(),
+                dueAt: new Date(remDue).toISOString(),
+                personId: remPersonId,
+                repeat: remRepeat,
+              })
+              setRemBody('')
+              setAddingReminder(false)
+            }}
+          >
+            <label>
+              What to remember
+              <input
+                value={remBody}
+                onChange={(e) => setRemBody(e.target.value)}
+                placeholder="Take out the trash, call dentist..."
+                autoFocus
+                required
+              />
+            </label>
+            <div className="split-fields">
+              <label>
+                When
+                <input type="datetime-local" value={remDue} onChange={(e) => setRemDue(e.target.value)} required />
+              </label>
+              <label>
+                Repeat
+                <select value={remRepeat} onChange={(e) => setRemRepeat(e.target.value as Repeat)}>
+                  <option value="none">Once</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </label>
+            </div>
+            <p className="kicker">For who?</p>
+            <PersonChips people={people} value={remPersonId} onChange={setRemPersonId} allowClear emptyLabel="Everyone" />
+            <button className="btn" type="submit">Save reminder</button>
+          </form>
+        )}
+        {reminders.length === 0 && !addingReminder && <p className="quiet">Nothing due today.</p>}
         {reminders.map((reminder) => {
           const person = data.people.find((item) => item.id === reminder.personId)
           const overdue = new Date(reminder.dueAt).getTime() < Date.now()
           return (
-            <article key={reminder.id} className={`card reminder ${overdue ? 'is-overdue' : ''}`}>
-              <div>
-                <p className="kicker">{overdue ? 'Overdue' : repeatLabel(reminder.repeat)}</p>
-                <h3>{reminder.body}</h3>
-                <p className="meta face-line">{formatDue(reminder.dueAt)}{person ? <><PersonMark person={person} size={22} />{person.name}</> : null}</p>
+            <article key={reminder.id} className={`card reminder ${overdue ? 'is-overdue' : ''}`} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                <div>
+                  <p className="kicker">{overdue ? 'Overdue' : repeatLabel(reminder.repeat)}</p>
+                  <h3>{reminder.body}</h3>
+                  <p className="meta face-line">{formatDue(reminder.dueAt)}{person ? <><PersonMark person={person} size={22} />{person.name}</> : null}</p>
+                </div>
+                <button className="btn" type="button" onClick={() => { api.completeReminder(reminder.id); api.setStatus(`${reminder.body} is done.`) }}>Done</button>
               </div>
-              <button className="btn" type="button" onClick={() => { api.completeReminder(reminder.id); api.setStatus(`${reminder.body} is done.`) }}>Done</button>
+              <div className="row-actions" style={{ justifyContent: 'flex-start', gap: '8px', borderTop: '1px solid var(--line)', paddingTop: '8px' }}>
+                <span className="kicker" style={{ marginRight: '4px' }}>Snooze:</span>
+                <button className="chip" type="button" onClick={() => handleSnoozeReminder(reminder, '1h')} style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+                  +1 hr
+                </button>
+                <button className="chip" type="button" onClick={() => handleSnoozeReminder(reminder, 'tomorrow')} style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+                  Tomorrow 8am
+                </button>
+              </div>
             </article>
           )
         })}
@@ -70,7 +246,50 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
           <h2>Chores</h2>
           <span>{chores.length === 0 ? '' : `${done} of ${chores.length}`}</span>
         </div>
-        {chores.length === 0 && <Empty title="Nothing to clean today" body="A clear day, or a good one for catch-up." />}
+        {carriedChores.length > 0 && (
+          <div className="card stack" style={{ background: '#fff8eb', border: '1px solid rgba(230, 180, 110, 0.4)' }}>
+            <p className="kicker">Carried over from yesterday</p>
+            {carriedChores.map((inst) => {
+              const chore = data.chores.find((c) => c.id === inst.choreId)
+              if (!chore) return null
+              const assignees = inst.assigneeIds
+                .map((id) => data.people.find((p) => p.id === id))
+                .filter(Boolean)
+              return (
+                <div key={inst.id} className="section-row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+                  <div>
+                    <strong>{chore.name}</strong>
+                    <span className="meta" style={{ marginLeft: '6px' }}>
+                      ({chore.durationMinutes} min{assignees.length > 0 ? ` · ${assignees.map((p) => p!.name).join(', ')}` : ''})
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      className="chip"
+                      type="button"
+                      onClick={() => handleMoveChoreToToday(inst.id, inst.choreId, inst.assigneeIds)}
+                      style={{ padding: '5px 10px', fontSize: '0.82rem', fontWeight: 700 }}
+                    >
+                      Move to Today
+                    </button>
+                    <button
+                      className="chip"
+                      type="button"
+                      onClick={() => {
+                        api.setInstance(inst.id, { status: 'done' })
+                        onCelebrate(chore.name)
+                      }}
+                      style={{ padding: '5px 10px', fontSize: '0.82rem' }}
+                    >
+                      ✓ Done
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        {chores.length === 0 && carriedChores.length === 0 && <Empty title="Nothing to clean today" body="A clear day, or a good one for catch-up." />}
         {chores.map((instance) => {
           const chore = data.chores.find((item) => item.id === instance.choreId)
           if (!chore) return null
