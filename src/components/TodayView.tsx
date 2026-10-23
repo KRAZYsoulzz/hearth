@@ -33,7 +33,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
       )}
       <p className="date-line">{formatLong(today)}</p>
       <section>
-        <h2>From House Pip</h2>
+        <h2>From {data.household.assistantName || 'House Pip'}</h2>
         {notes.length === 0 && <Empty title="No morning note yet" body="When the house is connected, Pip can leave a debrief or a heads-up if the day bumps into itself." />}
         {notes.map((note) => (
           <article key={note.id} className={`note note-${note.noteType}`}>

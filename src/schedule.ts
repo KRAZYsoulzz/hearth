@@ -99,10 +99,13 @@ export function formatSpan(event: CalendarEvent): string {
 
 export function visibleNotes(notes: AssistantNote[], today: string): AssistantNote[] {
   const start = addDays(today, -3)
+  const yesterday = addDays(today, -1)
+  const hasTodayDebrief = notes.some((n) => !n.dismissed && n.noteType === 'debrief' && n.noteDate === today)
   return notes
     .filter((note) => {
       if (note.dismissed) return false
       if (note.noteDate === today) return true
+      if (!hasTodayDebrief && note.noteType === 'debrief' && note.noteDate === yesterday) return true
       return note.noteType === 'conflict' && note.noteDate >= start && note.noteDate <= today
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))

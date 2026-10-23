@@ -7,8 +7,32 @@ export interface NoteBlock {
 }
 
 const SECTION_EMOJIS = [
-  '📅', '🗓️', '🍽️', '🧹', '⚠️', '💡', '🔮', '⭐', '🔔', '📌', '☀️', '☕', '🌅', '🌙', '🍳', '🥗', '🧺'
+  '📅', '🗓️', '🍽️', '🍽', '🧹', '⚠️', '💡', '🔮', '⭐', '🔔', '📌', '☀️', '☕', '🌅', '🌙', '🍳', '🥗', '🧺', '👀', '⏰'
 ]
+
+const KNOWN_SECTION_PATTERNS: { regex: RegExp; emoji: string }[] = [
+  { regex: /^(?:today'?s\s+)?(?:schedule|plans?|events?|calendar|agenda)(?:\b.*)?$/i, emoji: '📅' },
+  { regex: /^(?:today'?s\s+)?chores?(?:\b.*)?$/i, emoji: '🧹' },
+  { regex: /^(?:dinner(?:\s+tonight)?|meals?|tonight'?s\s+dinner|on\s+the\s+menu)(?:\b.*)?$/i, emoji: '🍽️' },
+  { regex: /^(?:looking\s+ahead(?:\s+to\s+tomorrow)?|tomorrow(?:'?s\s+preview)?|heads[- ]?up(?:\s+for\s+tomorrow)?)(?:\b.*)?$/i, emoji: '👀' },
+  { regex: /^(?:reminders?|don'?t\s+forget)(?:\b.*)?$/i, emoji: '⏰' },
+  { regex: /^(?:conflicts?|overlaps?)(?:\b.*)?$/i, emoji: '⚠️' },
+]
+
+function matchKnownSection(line: string): string | null {
+  const cleaned = line
+    .replace(/^#+\s*/, '')
+    .replace(/^\*\*|\*\*$/g, '')
+    .replace(/:$/, '')
+    .trim()
+  if (!cleaned || cleaned.length > 75 || /[.!?]$/.test(cleaned)) return null
+  for (const item of KNOWN_SECTION_PATTERNS) {
+    if (item.regex.test(cleaned)) {
+      return `${item.emoji} ${cleaned}`
+    }
+  }
+  return null
+}
 
 export function parseNoteBody(raw: string, title?: string): NoteBlock[] {
   if (!raw || typeof raw !== 'string') return []
@@ -21,11 +45,20 @@ export function parseNoteBody(raw: string, title?: string): NoteBlock[] {
     text = text.replace(regex, '\n\n$1')
   }
 
-  // Ensure newlines before bullet items: •, -, *, or checkboxes: ☐, ☑, ✓, [ ]
-  text = text.replace(/(?<=\S)\s*([•*]|-\s|[☐☑✓]|\[\s?\])/gu, '\n$1')
+  // Ensure newlines before plain-text section headers if glued after punctuation
+  text = text.replace(
+    /(?<=[.!?])\s+(?=(?:Schedule|Today'?s Plans?|Chores|Dinner(?:\s+Tonight)?|Looking ahead to tomorrow|Heads[- ]?Up(?:\s+for\s+Tomorrow)?)\b)/gi,
+    '\n\n'
+  )
+
+  // Ensure newlines before bullet items: •, *, or checkboxes: ☐, ☑, ✓, [ ]
+  text = text.replace(/(?<=\S)\s*([•*]|[☐☑✓]|\[\s?\])/gu, '\n$1')
 
   // If a closing parenthesis is followed by concluding sentences like "No conflicts today."
-  text = text.replace(/(?<=\))\s+(?=(?:No conflicts|Conflicts?|Note:|Looking ahead|[A-Z][a-z]+ [a-z]+))/g, '\n\n')
+  text = text.replace(
+    /(?<=\))\s+(?=(?:No conflicts|No overlaps|Conflicts?|Heads up:|Note:|Looking ahead|[A-Z][a-z]+ [a-z]+))/g,
+    '\n\n'
+  )
 
   const rawLines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
 
@@ -48,7 +81,7 @@ export function parseNoteBody(raw: string, title?: string): NoteBlock[] {
     }
 
     // Check if line is a bullet item: •, -, *, 1., etc.
-    const bulletMatch = line.match(/^([•*\-]|\d+\.)\s*(.*)$/)
+    const bulletMatch = line.match(/^([•*\-]|\d+\.)\s+(.*)$/) || line.match(/^([•])\s*(.*)$/)
     if (bulletMatch) {
       currentCheckList = null
       if (!currentBulletList) {
@@ -63,20 +96,22 @@ export function parseNoteBody(raw: string, title?: string): NoteBlock[] {
     currentCheckList = null
 
     const isEmojiHeader = new RegExp(`^(?:${SECTION_EMOJIS.join('|')}|##|###|\\*\\*)`, 'u').test(line)
-    const isColonHeader = line.endsWith(':') && line.length < 80
+    const knownSection = !isEmojiHeader ? matchKnownSection(line) : null
+    const isColonHeader = !isEmojiHeader && !knownSection && line.endsWith(':') && line.length < 55
 
-    if (isEmojiHeader || isColonHeader) {
-      const cleanHeader = line
-        .replace(/^#+\s*/, '')
-        .replace(/^\*\*|\*\*$/g, '')
-        .trim()
+    if (isEmojiHeader || knownSection || isColonHeader) {
+      const cleanHeader =
+        knownSection ||
+        line
+          .replace(/^#+\s*/, '')
+          .replace(/^\*\*|\*\*$/g, '')
+          .trim()
 
       const headerNormalized = cleanHeader.replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase()
       const isRedundantPlanHeader = /^(?:today'?s\s+plans?|todays\s+plans?)$/i.test(headerNormalized)
       const matchesTitle = title && title.toLowerCase().includes(headerNormalized)
 
       if (isRedundantPlanHeader || matchesTitle) {
-        // Skip redundant sub-heading
         continue
       }
 
@@ -89,9 +124,8 @@ export function parseNoteBody(raw: string, title?: string): NoteBlock[] {
   return blocks
 }
 
-function renderInlineFormatting(text: string): React.ReactNode {
+function renderBoldParts(text: string): React.ReactNode {
   if (!text.includes('**')) return text
-
   const parts = text.split(/(\*\*[^*]+\*\*)/g)
   return parts.map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**')) {
@@ -99,6 +133,21 @@ function renderInlineFormatting(text: string): React.ReactNode {
     }
     return part
   })
+}
+
+function renderInlineFormatting(text: string, allowLeadLabel = false): React.ReactNode {
+  if (allowLeadLabel && !text.includes('**')) {
+    // Match leading label like "8:30–9:30 AM: ...", "Lolly: ...", "Everyone (Lolly, Granny, Katie): ...", "Heads up: ..."
+    const colonMatch = text.match(/^([A-Z0-9][^:]{1,42}:)\s+(.+)$/)
+    if (colonMatch) {
+      return (
+        <>
+          <strong>{colonMatch[1]}</strong> {colonMatch[2]}
+        </>
+      )
+    }
+  }
+  return renderBoldParts(text)
 }
 
 export function FormattedNote({ body, title }: { body: string; title?: string }) {
@@ -114,7 +163,7 @@ export function FormattedNote({ body, title }: { body: string; title?: string })
         if (block.type === 'header') {
           return (
             <h4 key={idx} className="note-section-heading">
-              {renderInlineFormatting(block.text ?? '')}
+              {renderInlineFormatting(block.text ?? '', false)}
             </h4>
           )
         }
@@ -122,7 +171,7 @@ export function FormattedNote({ body, title }: { body: string; title?: string })
           return (
             <ul key={idx} className="note-bullet-list">
               {(block.items as string[]).map((item, itemIdx) => (
-                <li key={itemIdx}>{renderInlineFormatting(item)}</li>
+                <li key={itemIdx}>{renderInlineFormatting(item, true)}</li>
               ))}
             </ul>
           )
@@ -135,7 +184,7 @@ export function FormattedNote({ body, title }: { body: string; title?: string })
                   <span className="note-check-icon" aria-hidden="true">
                     {item.checked ? '☑' : '☐'}
                   </span>
-                  <span>{renderInlineFormatting(item.text)}</span>
+                  <span>{renderInlineFormatting(item.text, true)}</span>
                 </li>
               ))}
             </ul>
@@ -143,7 +192,7 @@ export function FormattedNote({ body, title }: { body: string; title?: string })
         }
         return (
           <p key={idx} className="note-paragraph">
-            {renderInlineFormatting(block.text ?? '')}
+            {renderInlineFormatting(block.text ?? '', true)}
           </p>
         )
       })}
