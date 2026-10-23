@@ -42,12 +42,28 @@ export function classifyAisle(name: string): Aisle {
 
 export function parseItemQuantity(raw: string): { baseName: string; key: string; count: number } {
   const trimmed = raw.trim()
-  const suffixMatch = trimmed.match(/^(.*?)\s*\((?:x|×)(\d+)\)$/i)
-  if (suffixMatch) {
-    const baseName = suffixMatch[1].trim()
-    const count = Math.max(1, parseInt(suffixMatch[2], 10) || 1)
+
+  const parenMatch = trimmed.match(/^(.*?)\s*\((?:x|×)\s*(\d+)\)$/i)
+  if (parenMatch && parenMatch[1].trim()) {
+    const baseName = parenMatch[1].trim()
+    const count = Math.max(1, parseInt(parenMatch[2], 10) || 1)
     return { baseName, key: normalizeKey(baseName), count }
   }
+
+  const trailingMatch = trimmed.match(/^(.*?)\s+(?:x|×)\s*(\d+)$/i)
+  if (trailingMatch && trailingMatch[1].trim()) {
+    const baseName = trailingMatch[1].trim()
+    const count = Math.max(1, parseInt(trailingMatch[2], 10) || 1)
+    return { baseName, key: normalizeKey(baseName), count }
+  }
+
+  const leadingMatch = trimmed.match(/^(\d+)\s*(?:x|×)\s+(.+)$/i)
+  if (leadingMatch && leadingMatch[2].trim()) {
+    const baseName = leadingMatch[2].trim()
+    const count = Math.max(1, parseInt(leadingMatch[1], 10) || 1)
+    return { baseName, key: normalizeKey(baseName), count }
+  }
+
   return { baseName: trimmed, key: normalizeKey(trimmed), count: 1 }
 }
 
