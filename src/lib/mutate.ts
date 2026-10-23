@@ -43,7 +43,7 @@ import type {
 export type Change =
   | { type: 'insert'; table: TableName; row: Record<string, unknown> }
   | { type: 'update'; table: TableName; id: string; patch: Record<string, unknown> }
-  | { type: 'delete'; table: TableName; id: string }
+  | { type: 'delete'; table: TableName; id: string; eventId?: string; householdId?: string; match?: Record<string, unknown> }
   | { type: 'rename-household'; name: string }
   | { type: 'update-household'; patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>> }
   | { type: 'see-assistant' }
@@ -345,6 +345,7 @@ export type EventInput = {
   exceptionDates: string[]
   shareScope?: ShareScope
   sharedWithHouseholdId?: string | null
+  sharedWithHouseholdIds?: string[]
   source?: EventSource
   externalId?: string | null
   externalCalendarId?: string | null
@@ -358,14 +359,49 @@ export function saveEvent(data: Data, input: EventInput): Result {
   if (input.eventDate && endDate && endDate < input.eventDate) return fail(data, 'The end date is before the start.')
   const days = [...new Set(input.daysOfWeek.filter((day) => day >= 0 && day <= 6))]
   const allDay = input.allDay
-  const shareScope: ShareScope = input.shareScope ?? 'private'
-  const sharedWithHouseholdId = shareScope === 'household' ? (input.sharedWithHouseholdId || null) : null
+
+  const rawScope = input.shareScope === 'global' ? 'multi' : (input.shareScope ?? 'private')
+  let shareScope: ShareScope = rawScope
+  let sharedWithHouseholdId: string | null = null
+  let sharedWithHouseholdIds: string[] = []
+
+  if (input.sharedWithHouseholdIds && input.sharedWithHouseholdIds.length > 0) {
+    const uniqueIds = [...new Set(input.sharedWithHouseholdIds)]
+    if (uniqueIds.length > 1) {
+      shareScope = 'multi'
+      sharedWithHouseholdIds = uniqueIds
+      sharedWithHouseholdId = null
+    } else if (uniqueIds.length === 1) {
+      shareScope = 'household'
+      sharedWithHouseholdId = uniqueIds[0]
+      sharedWithHouseholdIds = []
+    } else {
+      shareScope = 'private'
+      sharedWithHouseholdId = null
+      sharedWithHouseholdIds = []
+    }
+  } else if (rawScope === 'household') {
+    shareScope = 'household'
+    sharedWithHouseholdId = input.sharedWithHouseholdId || null
+    sharedWithHouseholdIds = []
+  } else if (rawScope === 'multi') {
+    shareScope = 'multi'
+    sharedWithHouseholdId = null
+    sharedWithHouseholdIds = []
+  } else {
+    shareScope = 'private'
+    sharedWithHouseholdId = null
+    sharedWithHouseholdIds = []
+  }
+
   const existing = input.id ? data.events.find((item) => item.id === input.id) : undefined
   const source: EventSource = input.source ?? existing?.source ?? 'manual'
   const externalId = input.externalId !== undefined ? input.externalId : (existing?.externalId ?? null)
   const externalCalendarId = input.externalCalendarId !== undefined ? input.externalCalendarId : (existing?.externalCalendarId ?? null)
+  const eventId = input.id ?? uid()
+
   const event: CalendarEvent = {
-    id: input.id ?? uid(),
+    id: eventId,
     title,
     personId: input.personId,
     startTime: allDay ? null : emptyTime(input.startTime),
@@ -379,19 +415,48 @@ export function saveEvent(data: Data, input: EventInput): Result {
     exceptionDates: [...new Set(input.exceptionDates)].sort(),
     shareScope,
     sharedWithHouseholdId,
+    sharedWithHouseholdIds,
     source,
     externalId,
     externalCalendarId,
   }
+
+  const oldShares = existing?.sharedWithHouseholdIds ?? []
+  const newShares = shareScope === 'multi' ? sharedWithHouseholdIds : []
+  const toAdd = newShares.filter((hid) => !oldShares.includes(hid))
+  const toRemove = oldShares.filter((hid) => !newShares.includes(hid))
+
+  const shareChanges: Change[] = [
+    ...toRemove.map((hid): Change => ({
+      type: 'delete',
+      table: 'event_shares',
+      id: `${eventId}:${hid}`,
+      eventId,
+      householdId: hid,
+      match: { event_id: eventId, household_id: hid },
+    })),
+    ...toAdd.map((hid): Change => ({
+      type: 'insert',
+      table: 'event_shares',
+      row: { event_id: eventId, household_id: hid },
+    })),
+  ]
+
   if (existing) {
     return {
       data: { ...data, events: data.events.map((item) => (item.id === event.id ? event : item)) },
-      changes: [{ type: 'update', table: 'events', id: event.id, patch: eventPatch(event) }],
+      changes: [
+        { type: 'update', table: 'events', id: event.id, patch: eventPatch(event) },
+        ...shareChanges,
+      ],
     }
   }
   return {
     data: { ...data, events: [...data.events, event] },
-    changes: [{ type: 'insert', table: 'events', row: eventToRow(event, data.household.id) }],
+    changes: [
+      { type: 'insert', table: 'events', row: eventToRow(event, data.household.id) },
+      ...shareChanges,
+    ],
   }
 }
 
@@ -416,30 +481,68 @@ export function restoreEventDate(data: Data, id: string, date: string): Result {
   }
 }
 
-export function syncPersonEvents(data: Data, personId: string, shareScope: ShareScope, sharedWithHouseholdId: string | null): Result {
+export function syncPersonEvents(
+  data: Data,
+  personId: string,
+  shareScope: ShareScope,
+  sharedWithHouseholdId: string | null,
+  sharedWithHouseholdIds?: string[],
+): Result {
   const eventsToUpdate = data.events.filter(
     (e) => e.personId === personId && (!e.ownerHouseholdId || e.ownerHouseholdId === data.household.id)
   )
   if (eventsToUpdate.length === 0) return { data, changes: [] }
 
+  const effectiveScope: ShareScope = shareScope === 'global' ? 'multi' : shareScope
+  const targetShareIds = effectiveScope === 'multi'
+    ? [...new Set(sharedWithHouseholdIds ?? [])]
+    : []
+
   const nextEvents = data.events.map((e) => {
     if (e.personId !== personId || (e.ownerHouseholdId && e.ownerHouseholdId !== data.household.id)) return e
     return {
       ...e,
-      shareScope,
-      sharedWithHouseholdId: shareScope === 'household' ? sharedWithHouseholdId : null,
+      shareScope: effectiveScope,
+      sharedWithHouseholdId: effectiveScope === 'household' ? sharedWithHouseholdId : null,
+      sharedWithHouseholdIds: effectiveScope === 'multi' ? targetShareIds : [],
     }
   })
 
-  const changes: Change[] = eventsToUpdate.map((e) => ({
-    type: 'update',
-    table: 'events',
-    id: e.id,
-    patch: {
-      share_scope: shareScope,
-      shared_with_household_id: shareScope === 'household' ? sharedWithHouseholdId : null,
-    },
-  }))
+  const changes: Change[] = []
+
+  for (const e of eventsToUpdate) {
+    changes.push({
+      type: 'update',
+      table: 'events',
+      id: e.id,
+      patch: {
+        share_scope: effectiveScope,
+        shared_with_household_id: effectiveScope === 'household' ? sharedWithHouseholdId : null,
+      },
+    })
+
+    const oldShares = e.sharedWithHouseholdIds ?? []
+    const toAdd = targetShareIds.filter((hid) => !oldShares.includes(hid))
+    const toRemove = oldShares.filter((hid) => !targetShareIds.includes(hid))
+
+    for (const hid of toRemove) {
+      changes.push({
+        type: 'delete',
+        table: 'event_shares',
+        id: `${e.id}:${hid}`,
+        eventId: e.id,
+        householdId: hid,
+        match: { event_id: e.id, household_id: hid },
+      })
+    }
+    for (const hid of toAdd) {
+      changes.push({
+        type: 'insert',
+        table: 'event_shares',
+        row: { event_id: e.id, household_id: hid },
+      })
+    }
+  }
 
   return {
     data: { ...data, events: nextEvents },
@@ -448,6 +551,7 @@ export function syncPersonEvents(data: Data, personId: string, shareScope: Share
 }
 
 function eventPatch(event: CalendarEvent): Record<string, unknown> {
+  const shareScope = event.shareScope === 'global' ? 'multi' : (event.shareScope ?? 'private')
   return {
     title: event.title,
     person_id: event.personId,
@@ -460,8 +564,8 @@ function eventPatch(event: CalendarEvent): Record<string, unknown> {
     all_day: event.allDay,
     end_date: event.endDate,
     exception_dates: event.exceptionDates,
-    share_scope: event.shareScope ?? 'private',
-    shared_with_household_id: event.sharedWithHouseholdId ?? null,
+    share_scope: shareScope,
+    shared_with_household_id: shareScope === 'household' ? (event.sharedWithHouseholdId ?? null) : null,
     source: event.source ?? 'manual',
     external_id: event.externalId ?? null,
     external_calendar_id: event.externalCalendarId ?? null,

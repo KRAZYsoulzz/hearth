@@ -315,20 +315,56 @@ async function loadSyncIgnores(householdId: string): Promise<string[]> {
     .filter((id): id is string => typeof id === 'string' && id.length > 0)
 }
 
+async function loadEventShares(): Promise<{ event_id: string; household_id: string }[]> {
+  try {
+    const result = await supabase.from('event_shares').select('event_id, household_id')
+    if (result.error || !Array.isArray(result.data)) return []
+    return result.data as { event_id: string; household_id: string }[]
+  } catch {
+    return []
+  }
+}
+
 async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
+  const shares = await loadEventShares()
+  const sharedWithMeEventIds = shares
+    .filter((s) => s.household_id === householdId)
+    .map((s) => s.event_id)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+
+  const filter = sharedWithMeEventIds.length > 0
+    ? `household_id.eq.${householdId},and(share_scope.eq.household,shared_with_household_id.eq.${householdId}),id.in.(${sharedWithMeEventIds.join(',')})`
+    : `household_id.eq.${householdId},and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`
+
+  const sharesByEvent = new Map<string, string[]>()
+  for (const s of shares) {
+    if (!s.event_id || !s.household_id) continue
+    const list = sharesByEvent.get(s.event_id)
+    if (list) {
+      list.push(s.household_id)
+    } else {
+      sharesByEvent.set(s.event_id, [s.household_id])
+    }
+  }
+
+  const attachShares = (row: Record<string, unknown>) => ({
+    ...row,
+    shared_with_household_ids: sharesByEvent.get(row.id as string) ?? [],
+  })
+
   const withJoinSync = await supabase
     .from('events')
     .select(`${EVENT_SYNC}, households!events_household_id_fkey(name), people(name)`)
-    .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
+    .or(filter)
   if (!withJoinSync.error) {
     const formatted = ((withJoinSync.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
       const p = row.people as { name?: string } | undefined
-      return {
+      return attachShares({
         ...row,
         household_name: hh?.name,
         person_name: p?.name,
-      }
+      })
     })
     return { rows: formatted, extras: true }
   }
@@ -337,21 +373,24 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
     const withoutJoinSync = await supabase
       .from('events')
       .select(EVENT_SYNC)
-      .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
-    if (!withoutJoinSync.error) return { rows: withoutJoinSync.data ?? [], extras: true }
+      .or(filter)
+    if (!withoutJoinSync.error) {
+      const formatted = ((withoutJoinSync.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
+      return { rows: formatted, extras: true }
+    }
   }
 
   const withJoin = await supabase
     .from('events')
     .select(`${EVENT_SHARED}, households!events_household_id_fkey(name)`)
-    .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
+    .or(filter)
   if (!withJoin.error) {
     const formatted = ((withJoin.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
-      return {
+      return attachShares({
         ...row,
         household_name: hh?.name,
-      }
+      })
     })
     return { rows: formatted, extras: true }
   }
@@ -360,16 +399,23 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
     const withoutJoin = await supabase
       .from('events')
       .select(EVENT_SHARED)
-      .or(`household_id.eq.${householdId},share_scope.eq.global,and(share_scope.eq.household,shared_with_household_id.eq.${householdId})`)
-    if (!withoutJoin.error) return { rows: withoutJoin.data ?? [], extras: true }
+      .or(filter)
+    if (!withoutJoin.error) {
+      const formatted = ((withoutJoin.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
+      return { rows: formatted, extras: true }
+    }
   }
 
   const extra = await supabase.from('events').select(EVENT_EXTRA).eq('household_id', householdId)
-  if (!extra.error) return { rows: extra.data ?? [], extras: true }
+  if (!extra.error) {
+    const formatted = ((extra.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
+    return { rows: formatted, extras: true }
+  }
   if (!isMissingColumn(extra.error)) throw extra.error
   const base = await supabase.from('events').select(EVENT_BASE).eq('household_id', householdId)
   if (base.error) throw base.error
-  return { rows: base.data ?? [], extras: false }
+  const formatted = ((base.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
+  return { rows: formatted, extras: false }
 }
 
 export async function fetchOtherHouseholds(currentHouseholdId: string): Promise<{ id: string; name: string }[]> {
@@ -466,6 +512,24 @@ export async function applyChange(change: Change, householdId: string) {
     return
   }
   if (change.type === 'delete') {
+    if (change.table === 'event_shares') {
+      let query = supabase.from('event_shares').delete()
+      if (change.match) {
+        query = query.match(change.match)
+      } else if (change.eventId && change.householdId) {
+        query = query.eq('event_id', change.eventId).eq('household_id', change.householdId)
+      } else if (change.eventId) {
+        query = query.eq('event_id', change.eventId)
+      } else if (change.id && change.id.includes(':')) {
+        const [eid, hid] = change.id.split(':')
+        query = query.eq('event_id', eid).eq('household_id', hid)
+      } else if (change.id) {
+        query = query.eq('event_id', change.id)
+      }
+      const { error } = await query
+      if (error && !isMissingTable(error) && !isMissingRelation(error)) throw error
+      return
+    }
     const { error } = await supabase.from(change.table).delete().eq('id', change.id)
     if (error) {
       if ((change.table === 'recipes' || change.table === 'push_subscriptions' || change.table === 'calendar_feeds') && (isMissingTable(error) || isMissingColumn(error))) {
@@ -669,7 +733,7 @@ export async function recipePhotoUrl(path: string): Promise<string | null> {
   return signed.data.signedUrl
 }
 
-const realtimeTables = ['people', 'chores', 'chore_instances', 'meals', 'grocery_items', 'events', 'messages', 'assistant_notes', 'reminders'] as const
+const realtimeTables = ['people', 'chores', 'chore_instances', 'meals', 'grocery_items', 'events', 'messages', 'assistant_notes', 'reminders', 'event_shares'] as const
 
 export function subscribe(householdId: string, onChange: () => void): () => void {
   let timer = 0
