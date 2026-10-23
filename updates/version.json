@@ -1,8 +1,8 @@
 {
-  "version": "1.1.8",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.8",
-  "releaseNotes": "Clean up Us tab with avatar bubbles, + add button, and pencil edit for household name",
+  "version": "1.1.9",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.9",
+  "releaseNotes": "Show all shared family recipes with a toggle to hide your own hearth's shared recipes",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-23",
-  "checksum": "22a0ed5a9b2b8a9d891ec89ea8a85363354b5f3e9bb6af330faa89c53570d226"
+  "checksum": "747087a3f213619ceed8bef72cc235d233b7c25ce3c62b62223926035325dc3a"
 }

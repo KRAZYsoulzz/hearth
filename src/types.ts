@@ -97,6 +97,7 @@ export type Recipe = {
   kind: RecipeKind
   favorite: boolean
   isShared: boolean
+  householdId?: string
   householdName?: string
 }
 

@@ -173,6 +173,7 @@ export function mapRecipe(row: {
   kind?: string | null
   favorite?: boolean | null
   is_shared?: boolean | null
+  household_id?: string | null
   household_name?: string | null
 }): Recipe {
   const subtitle = row.subtitle ?? ''
@@ -200,6 +201,7 @@ export function mapRecipe(row: {
     kind,
     favorite: Boolean(row.favorite),
     isShared: Boolean(row.is_shared),
+    householdId: row.household_id ?? undefined,
     householdName: row.household_name ?? undefined,
   }
 }
