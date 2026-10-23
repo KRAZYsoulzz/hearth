@@ -39,7 +39,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
           <article key={note.id} className={`note note-${note.noteType}`}>
             <p className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</p>
             <h3>{note.title}</h3>
-            <FormattedNote body={note.body} />
+            <FormattedNote body={note.body} title={note.title} />
             <button className="text-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
           </article>
         ))}

@@ -127,6 +127,7 @@ The bot **MUST** check `debrief_style` and `debrief_include_tomorrow` from `hous
    - Example: *"Good morning! Pop has laundry today, and dinner is Lemon Herb Chicken around 6:30pm with Lolly cooking. Have a wonderful Tuesday!"*
 2. **`debrief_style: 'detailed'`**:
    - Provide a full rundown:
+     - **No Redundant Subheadings**: When the note title is ☀️ Today's Plan – [Date], do NOT start the body with a redundant 📅 Today's Plans header; list the schedule bullets directly.
      - 🧹 **Chores**: Who is on what.
      - 🍽 **Dinner**: What is cooking, prep notes, dinner time.
      - 📅 **Schedule**: Today's calendar events and any overlaps.
