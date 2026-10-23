@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { addDays, formatClock, formatDayHeading } from '../dates.ts'
+import { AISLE_LABELS, AISLE_ORDER, classifyAisle, QUICK_STAPLES, type Aisle } from '../lib/groceries.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Meal } from '../types.ts'
+import type { GroceryItem, Meal } from '../types.ts'
 import { CooksLine, Empty, PersonMultiChips } from './bits.tsx'
 import { RecipeCard } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
@@ -13,6 +14,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const [pane, setPane] = useState<'dinner' | 'groceries'>('dinner')
   const [editing, setEditing] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [groupByAisle, setGroupByAisle] = useState(true)
   if (!data) return null
   const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
@@ -22,12 +24,27 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   }
   const meals = data.meals.filter((meal) => meal.date === selected)
   const groceries = [...data.groceries].sort((a, b) => Number(a.done) - Number(b.done) || a.sortOrder - b.sortOrder)
+  const uncheckedGroceries = groceries.filter((item) => !item.done)
+  const doneGroceries = groceries.filter((item) => item.done)
+
+  const byAisle = new Map<Aisle, GroceryItem[]>()
+  if (groupByAisle) {
+    for (const item of uncheckedGroceries) {
+      const aisle = classifyAisle(item.name)
+      const list = byAisle.get(aisle) ?? []
+      list.push(item)
+      byAisle.set(aisle, list)
+    }
+  }
+
   return (
     <div className="stack">
       <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
       <div className="seg">
         <button type="button" aria-pressed={pane === 'dinner'} onClick={() => setPane('dinner')}>Dinners</button>
-        <button type="button" aria-pressed={pane === 'groceries'} onClick={() => setPane('groceries')}>Groceries</button>
+        <button type="button" aria-pressed={pane === 'groceries'} onClick={() => setPane('groceries')}>
+          Groceries{uncheckedGroceries.length > 0 ? ` (${uncheckedGroceries.length})` : ''}
+        </button>
       </div>
       {pane === 'dinner' && (
         <>
@@ -63,22 +80,125 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
       {pane === 'groceries' && (
         <>
           <GroceryAdd />
-          {groceries.length === 0 && <Empty title="The list is empty" body="Add milk, or whatever dinner needs." />}
-          <ul className="checks">
-            {groceries.map((item) => (
-              <li key={item.id}>
-                <label>
-                  <input type="checkbox" checked={item.done} onChange={() => api.toggleGrocery(item.id)} />
-                  <span className={item.done ? 'struck' : ''}>{item.name}</span>
-                </label>
-                <button className="text-btn" type="button" onClick={() => api.removeGrocery(item.id)} aria-label={`Remove ${item.name}`}>Remove</button>
-              </li>
-            ))}
-          </ul>
-          {groceries.some((item) => item.done) && <button className="btn secondary" type="button" onClick={() => api.clearDoneGroceries()}>Clear done</button>}
+          <div>
+            <p className="kicker" style={{ marginBottom: '6px' }}>Quick staples</p>
+            <div className="chips" role="group" aria-label="Quick add staples">
+              {QUICK_STAPLES.map((staple) => (
+                <button
+                  key={staple}
+                  type="button"
+                  className="chip"
+                  onClick={() => api.addGrocery(staple)}
+                  style={{ padding: '5px 11px', fontSize: '0.84rem' }}
+                >
+                  + {staple}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {groceries.length > 0 && (
+            <div className="section-row">
+              <p className="meta">
+                {uncheckedGroceries.length === 0
+                  ? 'All items checked off!'
+                  : `${uncheckedGroceries.length} to grab`}
+              </p>
+              <button
+                className="text-btn"
+                type="button"
+                onClick={() => setGroupByAisle((v) => !v)}
+              >
+                {groupByAisle ? 'Simple list' : 'Group by aisle'}
+              </button>
+            </div>
+          )}
+
+          {groceries.length === 0 && <Empty title="The list is empty" body="Add milk, tap a quick staple above, or add ingredients from a recipe card." />}
+
+          {groupByAisle ? (
+            <div className="stack" style={{ gap: '12px' }}>
+              {AISLE_ORDER.map((aisle) => {
+                const items = byAisle.get(aisle)
+                if (!items || items.length === 0) return null
+                return (
+                  <section key={aisle} className="stack" style={{ gap: '6px' }}>
+                    <h3 style={{ fontSize: '0.95rem', color: 'var(--soft)', margin: '2px 0 0' }}>
+                      {AISLE_LABELS[aisle]}
+                    </h3>
+                    <ul className="checks">
+                      {items.map((item) => (
+                        <GroceryRow
+                          key={item.id}
+                          item={item}
+                          onToggle={() => api.toggleGrocery(item.id)}
+                          onRemove={() => api.removeGrocery(item.id)}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                )
+              })}
+
+              {doneGroceries.length > 0 && (
+                <section className="stack" style={{ gap: '6px' }}>
+                  <div className="section-row">
+                    <h3 style={{ fontSize: '0.95rem', color: 'var(--soft)', margin: 0 }}>
+                      ✓ In the cart ({doneGroceries.length})
+                    </h3>
+                    <button className="text-btn" type="button" onClick={() => api.clearDoneGroceries()}>
+                      Clear done
+                    </button>
+                  </div>
+                  <ul className="checks">
+                    {doneGroceries.map((item) => (
+                      <GroceryRow
+                        key={item.id}
+                        item={item}
+                        onToggle={() => api.toggleGrocery(item.id)}
+                        onRemove={() => api.removeGrocery(item.id)}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          ) : (
+            <>
+              <ul className="checks">
+                {groceries.map((item) => (
+                  <GroceryRow
+                    key={item.id}
+                    item={item}
+                    onToggle={() => api.toggleGrocery(item.id)}
+                    onRemove={() => api.removeGrocery(item.id)}
+                  />
+                ))}
+              </ul>
+              {doneGroceries.length > 0 && (
+                <button className="btn secondary" type="button" onClick={() => api.clearDoneGroceries()}>
+                  Clear done
+                </button>
+              )}
+            </>
+          )}
         </>
       )}
     </div>
+  )
+}
+
+function GroceryRow({ item, onToggle, onRemove }: { item: GroceryItem; onToggle: () => void; onRemove: () => void }) {
+  return (
+    <li>
+      <label>
+        <input type="checkbox" checked={item.done} onChange={onToggle} />
+        <span className={item.done ? 'struck' : ''}>{item.name}</span>
+      </label>
+      <button className="text-btn" type="button" onClick={onRemove} aria-label={`Remove ${item.name}`}>
+        Remove
+      </button>
+    </li>
   )
 }
 
@@ -124,7 +244,7 @@ function GroceryAdd() {
   const [name, setName] = useState('')
   return (
     <form className="composer" onSubmit={(event) => { event.preventDefault(); api.addGrocery(name); setName('') }}>
-      <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Add an item" aria-label="Grocery item" />
+      <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Add an item (merges duplicates)" aria-label="Grocery item" />
       <button className="btn" type="submit">Add</button>
     </form>
   )

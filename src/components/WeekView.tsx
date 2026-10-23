@@ -12,19 +12,69 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const api = useHousehold()
   const data = api.data
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [filterPersonId, setFilterPersonId] = useState<string | null>(null)
   const closeDraft = useCallback(() => setDraft(null), [])
   if (!data) return null
+  const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
+  const activePerson = filterPersonId ? people.find((p) => p.id === filterPersonId) ?? null : null
+
   const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
+  const filteredEventsAll = filterPersonId
+    ? data.events.filter((e) => !e.personId || e.personId === filterPersonId)
+    : data.events
+
   const marks: Record<string, DayMark> = {}
   for (const day of days) {
-    const count = eventsOnDate(data.events, day).length
+    const count = eventsOnDate(filteredEventsAll, day).length
     marks[day] = { count, done: false }
   }
-  const events = eventsOnDate(data.events, selected)
-  const dinners = data.meals.filter((meal) => meal.date === selected)
-  const waiting = unscheduledEvents(data.events)
+  const events = eventsOnDate(filteredEventsAll, selected)
+  const dinners = data.meals.filter((meal) => meal.date === selected && (!filterPersonId || meal.cookIds.length === 0 || meal.cookIds.includes(filterPersonId)))
+  const waiting = unscheduledEvents(filteredEventsAll)
   return (
     <div className="stack">
+      {people.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <ul className="legend" style={{ padding: '0 0 2px', margin: 0 }}>
+            {people.map((person) => {
+              const selectedPerson = filterPersonId === person.id
+              return (
+                <li key={person.id}>
+                  <button
+                    type="button"
+                    onClick={() => setFilterPersonId(selectedPerson ? null : person.id)}
+                    aria-pressed={selectedPerson}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '4px 10px 4px 5px',
+                      borderRadius: '999px',
+                      border: selectedPerson ? `2px solid ${person.color}` : '1px solid transparent',
+                      background: selectedPerson ? '#fff6df' : 'transparent',
+                      fontWeight: selectedPerson ? 800 : 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <PersonMark person={person} size={34} bob={selectedPerson} />
+                    <span>{person.name}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {activePerson && (
+            <div className="section-row" style={{ padding: '2px 4px' }}>
+              <span className="meta">
+                Showing <strong>{activePerson.name}&apos;s</strong> plans &amp; dinners
+              </span>
+              <button className="text-btn" type="button" onClick={() => setFilterPersonId(null)}>
+                Show everyone
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
       {waiting.map((event) => {
         const person = data.people.find((item) => item.id === event.personId)

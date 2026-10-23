@@ -1,4 +1,5 @@
 import { addDays, advanceDue, spreadDays } from '../dates.ts'
+import { findMatchingGrocery } from './groceries.ts'
 import {
   choreToRow,
   eventToRow,
@@ -286,6 +287,16 @@ export function removeMeal(data: Data, id: string): Result {
 export function addGrocery(data: Data, name: string): Result {
   const clean = name.trim()
   if (!clean || clean.length > 80) return fail(data, 'Add an item.')
+  const found = findMatchingGrocery(data.groceries, clean)
+  if (found) {
+    return {
+      data: {
+        ...data,
+        groceries: data.groceries.map((g) => (g.id === found.match.id ? { ...g, name: found.mergedName } : g)),
+      },
+      changes: [{ type: 'update', table: 'grocery_items', id: found.match.id, patch: { name: found.mergedName } }],
+    }
+  }
   const item = { id: uid(), name: clean, done: false, sortOrder: nextOrder(data.groceries) }
   return {
     data: { ...data, groceries: [...data.groceries, item] },
@@ -525,13 +536,20 @@ export function removeRecipe(data: Data, id: string): Result {
 export function addIngredientsToGroceries(data: Data, recipeId: string): Result {
   const recipe = data.recipes.find((item) => item.id === recipeId)
   if (!recipe) return fail(data, 'That recipe is gone.')
-  const existing = new Set(data.groceries.map((item) => item.name.toLowerCase()))
   const groceries = [...data.groceries]
   const changes: Change[] = []
   for (const name of recipe.ingredients) {
     const clean = plainIngredient(name).slice(0, 80)
-    if (!clean || existing.has(clean.toLowerCase())) continue
-    existing.add(clean.toLowerCase())
+    if (!clean) continue
+    const found = findMatchingGrocery(groceries, clean)
+    if (found) {
+      const idx = groceries.findIndex((g) => g.id === found.match.id)
+      if (idx !== -1) {
+        groceries[idx] = { ...groceries[idx], name: found.mergedName }
+        changes.push({ type: 'update', table: 'grocery_items', id: found.match.id, patch: { name: found.mergedName } })
+      }
+      continue
+    }
     const item = { id: uid(), name: clean, done: false, sortOrder: nextOrder(groceries) }
     groceries.push(item)
     changes.push({ type: 'insert', table: 'grocery_items', row: groceryToRow(item, data.household.id) })

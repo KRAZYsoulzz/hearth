@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { frequencyLabel } from '../dates.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
@@ -124,6 +124,11 @@ const STATUS_LABEL: Record<Status, string> = { todo: 'To do', in_progress: 'Doin
 
 export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemove }: { chore: Chore; instance: ChoreInstance; people: Person[]; onAssign: (ids: string[]) => void; onStatus: (status: Status) => void; onRemove?: () => void }) {
   const isDone = instance.status === 'done'
+  const [swapping, setSwapping] = useState(false)
+  const assignedPeople = instance.assigneeIds
+    .map((id) => people.find((p) => p.id === id))
+    .filter((p): p is Person => Boolean(p))
+
   return (
     <article className={`card ${isDone ? 'is-done' : ''}`}>
       <header className="card-head">
@@ -133,8 +138,33 @@ export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemov
         </div>
         <p>{chore.durationMinutes} min · {frequencyLabel(chore.timesPerWeek)}</p>
       </header>
-      <p className="kicker">Who's on it?</p>
-      <PersonMultiChips people={people} value={instance.assigneeIds} onChange={onAssign} />
+      {assignedPeople.length > 0 && !swapping ? (
+        <div className="section-row" style={{ margin: '2px 0 6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            {assignedPeople.map((person) => (
+              <span key={person.id} className="chip" style={{ padding: '4px 10px' }}>
+                <PersonMark person={person} size={24} />
+                {person.name}
+              </span>
+            ))}
+          </div>
+          <button className="text-btn" type="button" onClick={() => setSwapping(true)}>
+            Swap
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="section-row">
+            <p className="kicker">Who's on it?</p>
+            {assignedPeople.length > 0 && (
+              <button className="text-btn" type="button" onClick={() => setSwapping(false)}>
+                Done
+              </button>
+            )}
+          </div>
+          <PersonMultiChips people={people} value={instance.assigneeIds} onChange={onAssign} />
+        </>
+      )}
       <div className="seg" role="group" aria-label={`Status for ${chore.name}`}>
         {(['todo', 'in_progress', 'done'] as const).map((status) => (
           <button
