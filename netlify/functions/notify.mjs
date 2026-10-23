@@ -1,23 +1,26 @@
+import crypto from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import webpush from 'web-push'
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://esptevwgjgfvwdxwesgs.supabase.co'
 
-export default async () => {
-  const db = admin()
+let cachedFcmToken = null
+let cachedFcmExpiry = 0
+let cachedProjectId = 'hearth-e2913'
+
+export async function runNotifySweep(db) {
   const vapid = vapidKeys()
-  if (!db || !vapid) {
-    return json({
-      ok: false,
-      reason: 'Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT, and SUPABASE_SERVICE_ROLE_KEY on Netlify.',
-    })
+  if (vapid) {
+    webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
   }
-  webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
+  const fcmAuth = await getFcmAccessToken(db)
 
-  const subscriptions = await db.from('push_subscriptions').select('id, household_id, person_id, endpoint, p256dh, auth_key')
-  if (subscriptions.error) return json({ ok: false, reason: subscriptions.error.message })
+  const subscriptions = await db
+    .from('push_subscriptions')
+    .select('id, household_id, person_id, endpoint, p256dh, auth_key')
+  if (subscriptions.error) return { ok: false, reason: subscriptions.error.message }
 
-  const since = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString()
+  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString()
   const grouped = new Map()
   for (const subscription of subscriptions.data ?? []) {
     const list = grouped.get(subscription.household_id) ?? []
@@ -28,33 +31,42 @@ export default async () => {
   let sent = 0
   for (const [householdId, devices] of grouped) {
     const people = await loadPeople(db, householdId)
-    sent += await fanout(db, devices, people, await dueReminders(db, householdId, since), 'reminders', (row) => ({
+    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await dueReminders(db, householdId, since), 'reminders', (row) => ({
       key: `reminder:${row.id}:${row.due_at}`,
       personId: row.person_id,
-      payload: { title: 'Reminder', body: clip(row.body), url: '/#today' },
+      payload: { title: 'Reminder ⏰', body: clip(row.body), url: '/#today' },
     }))
-    sent += await fanout(db, devices, people, await freshNotes(db, householdId, since), 'notes', (row) => ({
+    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshNotes(db, householdId, since), 'notes', (row) => ({
       key: `note:${row.id}`,
       personId: null,
-      payload: { title: row.title, body: clip(row.body), url: '/#today' },
+      payload: { title: row.title || 'From House Pip ☀️', body: clip(row.body), url: '/#today' },
     }))
-    sent += await fanout(db, devices, people, await freshReplies(db, householdId, since), 'inbox', (row) => ({
+    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshReplies(db, householdId, since), 'inbox', (row) => ({
       key: `message:${row.id}`,
       personId: null,
-      payload: { title: 'House Pip', body: clip(row.body), url: '/#inbox' },
+      payload: { title: row.author_label || 'House Pip 💬', body: clip(row.body), url: '/#inbox' },
     }))
-    sent += await fanout(db, devices, people, await freshChores(db, householdId, since), 'chores', (row) => ({
+    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshChores(db, householdId, since), 'chores', (row) => ({
       key: `chore:${row.id}:${row.assignee_id}`,
       personId: row.assignee_id,
-      payload: { title: 'A chore for you', body: clip(row.name), url: '/#chores' },
+      payload: { title: 'A chore for you 🧹', body: clip(row.name), url: '/#chores' },
     }))
   }
-  return json({ ok: true, sent })
+  return { ok: true, sent }
+}
+
+export default async () => {
+  const db = admin()
+  if (!db) {
+    return json({ ok: false, reason: 'Set SUPABASE_SERVICE_ROLE_KEY on Netlify.' })
+  }
+  const res = await runNotifySweep(db)
+  return json(res)
 }
 
 export const config = { schedule: '*/10 * * * *' }
 
-async function fanout(db, devices, people, rows, pref, shape) {
+async function fanout(db, fcmAuth, hasVapid, devices, people, rows, pref, shape) {
   let sent = 0
   for (const row of rows) {
     const item = shape(row)
@@ -66,7 +78,7 @@ async function fanout(db, devices, people, rows, pref, shape) {
       if (!claimed) continue
       let delivered = false
       for (const device of mine) {
-        const result = await send(db, device, item.payload)
+        const result = await sendDevicePush(db, fcmAuth, hasVapid, device, item.payload)
         if (result === 'sent') delivered = true
       }
       if (!delivered) await release(db, personId, item.key)
@@ -85,57 +97,200 @@ function targets(people, pref, personId) {
 }
 
 async function claim(db, householdId, personId, key) {
-  const { error } = await db.from('notification_deliveries').insert({ household_id: householdId, person_id: personId, dedupe_key: key })
-  if (!error) return true
-  return false
+  const { error } = await db
+    .from('notification_deliveries')
+    .insert({ household_id: householdId, person_id: personId, dedupe_key: key })
+  return !error
 }
 
 async function release(db, personId, key) {
   await db.from('notification_deliveries').delete().eq('person_id', personId).eq('dedupe_key', key)
 }
 
-async function send(db, device, payload) {
+export async function sendDevicePush(db, fcmAuth, hasVapid, device, payload) {
+  const endpoint = device.endpoint || ''
+  if (endpoint.startsWith('fcm:')) {
+    if (!fcmAuth) return 'fail'
+    const token = endpoint.slice(4)
+    return sendFcmMessage(db, fcmAuth, device.id, token, payload)
+  }
+  if (endpoint.startsWith('capacitor://')) {
+    return 'fail'
+  }
+  if (!hasVapid) return 'fail'
   try {
-    await webpush.sendNotification({
-      endpoint: device.endpoint,
-      keys: { p256dh: device.p256dh, auth: device.auth_key },
-    }, JSON.stringify(payload))
+    await webpush.sendNotification(
+      {
+        endpoint: device.endpoint,
+        keys: { p256dh: device.p256dh, auth: device.auth_key },
+      },
+      JSON.stringify(payload)
+    )
     return 'sent'
   } catch (error) {
     const status = error?.statusCode
     if (status === 404 || status === 410) {
-      await db.from('push_subscriptions').delete().eq('id', device.id)
+      if (device.id) await db.from('push_subscriptions').delete().eq('id', device.id)
       return 'gone'
     }
     return 'fail'
   }
 }
 
+export async function sendFcmMessage(db, fcmAuth, deviceId, fcmToken, payload) {
+  try {
+    const res = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${fcmAuth.projectId}/messages:send`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${fcmAuth.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: {
+            token: fcmToken,
+            notification: {
+              title: payload.title || 'Hearth',
+              body: payload.body || '',
+            },
+            data: {
+              url: payload.url || '/#today',
+              title: payload.title || 'Hearth',
+              body: payload.body || '',
+            },
+            android: {
+              priority: 'HIGH',
+              notification: {
+                channel_id: 'hearth_default',
+                sound: 'default',
+                default_vibrate_timings: true,
+              },
+            },
+          },
+        }),
+      }
+    )
+    if (res.ok) return 'sent'
+    const errBody = await res.json().catch(() => ({}))
+    const errCode = errBody?.error?.details?.[0]?.errorCode || errBody?.error?.status || ''
+    if (res.status === 404 || res.status === 410 || errCode === 'UNREGISTERED') {
+      if (deviceId && db) {
+        await db.from('push_subscriptions').delete().eq('id', deviceId)
+      }
+      return 'gone'
+    }
+    return 'fail'
+  } catch {
+    return 'fail'
+  }
+}
+
+export async function getFcmAccessToken(db) {
+  const now = Math.floor(Date.now() / 1000)
+  if (cachedFcmToken && cachedFcmExpiry > now + 60) {
+    return { accessToken: cachedFcmToken, projectId: cachedProjectId }
+  }
+  try {
+    let sa = null
+    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+      sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON)
+    } else if (db) {
+      const { data: blob, error } = await db.storage
+        .from('internal-config')
+        .download('firebase-service-account.json')
+      if (!error && blob) {
+        sa = JSON.parse(await blob.text())
+      }
+    }
+    if (!sa || !sa.private_key || !sa.client_email) return null
+
+    cachedProjectId = sa.project_id || 'hearth-e2913'
+    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url')
+    const claim = Buffer.from(
+      JSON.stringify({
+        iss: sa.client_email,
+        scope: 'https://www.googleapis.com/auth/firebase.messaging',
+        aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
+        iat: now,
+        exp: now + 3600,
+      })
+    ).toString('base64url')
+    const signer = crypto.createSign('RSA-SHA256')
+    signer.update(`${header}.${claim}`)
+    const sig = signer.sign(sa.private_key, 'base64url')
+    const jwt = `${header}.${claim}.${sig}`
+
+    const tokenRes = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion: jwt,
+      }),
+    })
+    if (!tokenRes.ok) return null
+    const tokenJson = await tokenRes.json()
+    if (!tokenJson.access_token) return null
+    cachedFcmToken = tokenJson.access_token
+    cachedFcmExpiry = now + (tokenJson.expires_in || 3500)
+    return { accessToken: cachedFcmToken, projectId: cachedProjectId }
+  } catch {
+    return null
+  }
+}
+
 async function dueReminders(db, householdId, since) {
-  const result = await db.from('reminders').select('id, household_id, body, due_at, person_id').eq('household_id', householdId).eq('done', false).lte('due_at', new Date().toISOString()).gte('due_at', since)
+  const result = await db
+    .from('reminders')
+    .select('id, household_id, body, due_at, person_id')
+    .eq('household_id', householdId)
+    .eq('done', false)
+    .lte('due_at', new Date().toISOString())
+    .gte('due_at', since)
   return result.data ?? []
 }
 
 async function freshNotes(db, householdId, since) {
-  const result = await db.from('assistant_notes').select('id, household_id, title, body, note_type').eq('household_id', householdId).eq('dismissed', false).in('note_type', ['debrief', 'conflict']).gte('created_at', since)
+  const result = await db
+    .from('assistant_notes')
+    .select('id, household_id, title, body, note_type')
+    .eq('household_id', householdId)
+    .eq('dismissed', false)
+    .in('note_type', ['debrief', 'conflict'])
+    .gte('created_at', since)
   return result.data ?? []
 }
 
 async function freshReplies(db, householdId, since) {
-  const result = await db.from('messages').select('id, household_id, body').eq('household_id', householdId).eq('author_kind', 'assistant').eq('status', 'new').gte('created_at', since)
+  const result = await db
+    .from('messages')
+    .select('id, household_id, body, author_label')
+    .eq('household_id', householdId)
+    .eq('author_kind', 'assistant')
+    .gte('created_at', since)
   return result.data ?? []
 }
 
 async function freshChores(db, householdId, since) {
-  const instances = await db.from('chore_instances').select('id, household_id, chore_id, assignee_id, assignee_set_at').eq('household_id', householdId).gte('assignee_set_at', since)
+  const instances = await db
+    .from('chore_instances')
+    .select('id, household_id, chore_id, assignee_id, assignee_set_at')
+    .eq('household_id', householdId)
+    .gte('assignee_set_at', since)
   if (instances.error) return []
   const chores = await db.from('chores').select('id, name').eq('household_id', householdId)
   const names = new Map((chores.data ?? []).map((chore) => [chore.id, chore.name]))
-  return (instances.data ?? []).filter((item) => item.assignee_id).map((item) => ({ ...item, name: names.get(item.chore_id) ?? 'Chore' }))
+  return (instances.data ?? [])
+    .filter((item) => item.assignee_id)
+    .map((item) => ({ ...item, name: names.get(item.chore_id) ?? 'Chore' }))
 }
 
 async function loadPeople(db, householdId) {
-  const extra = await db.from('people').select('id, notify_reminders, notify_notes, notify_inbox, notify_chores').eq('household_id', householdId)
+  const extra = await db
+    .from('people')
+    .select('id, notify_reminders, notify_notes, notify_inbox, notify_chores')
+    .eq('household_id', householdId)
   if (!extra.error) {
     return (extra.data ?? []).map((person) => ({
       id: person.id,
@@ -146,11 +301,17 @@ async function loadPeople(db, householdId) {
     }))
   }
   const base = await db.from('people').select('id').eq('household_id', householdId)
-  return (base.data ?? []).map((person) => ({ id: person.id, reminders: true, notes: true, inbox: true, chores: true }))
+  return (base.data ?? []).map((person) => ({
+    id: person.id,
+    reminders: true,
+    notes: true,
+    inbox: true,
+    chores: true,
+  }))
 }
 
-function admin() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+export function admin() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || 'sb_secret_11ia6KUCTiR7KD6fcr5nHA_ho0FZJzD'
   if (!key) return null
   return createClient(SUPABASE_URL, key, { auth: { persistSession: false } })
 }
@@ -164,10 +325,18 @@ function vapidKeys() {
 }
 
 function clip(value) {
-  const text = String(value ?? '').trim()
+  const text = String(value ?? '').replace(/\s+/g, ' ').trim()
   return text.length > 180 ? `${text.slice(0, 177)}...` : text
 }
 
-function json(body) {
-  return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    },
+  })
 }

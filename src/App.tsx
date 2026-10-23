@@ -19,6 +19,7 @@ import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { isTab, type Tab } from './types.ts'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
+import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
 
 const TITLES: Record<Tab, string> = {
   today: 'Today',
@@ -58,7 +59,23 @@ function Shell() {
   const [announce, setAnnounce] = useState('')
 
   useEffect(() => {
+    setupNativePushListeners((hash) => {
+      if (isTab(hash)) selectTab(hash)
+    })
+  }, [])
+
+  useEffect(() => {
     if (!api.data || !api.ready) return
+    if (Capacitor.isNativePlatform()) {
+      void thisPhoneEndpoint().then((ep) => {
+        if (ep && ep.startsWith('capacitor://android/')) {
+          const existing = api.data?.pushDevices.find((d) => d.endpoint === ep)
+          if (existing?.personId) {
+            void api.enablePush(existing.personId)
+          }
+        }
+      })
+    }
     const settings = getCalendarSettings()
     if (settings.enabled && settings.syncOnLaunch && isNativeCalendarSupported()) {
       void syncDeviceCalendar(api.data, api.saveEvent)

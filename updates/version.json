@@ -1,8 +1,8 @@
 {
-  "version": "1.1.6",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.6",
-  "releaseNotes": "Remove redundant Today's Plans subheading from morning notes",
+  "version": "1.1.7",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.7",
+  "releaseNotes": "Enable native Firebase FCM push notifications",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-23",
-  "checksum": "9f5b729e8d11b8a77c9849aa5272d6f4a0928386d176ca9c28a11efaae3c5a41"
+  "checksum": "4b4070731f8b06c5dcda31d57ba6ed8008d35b447b3276230c3d024d518e58ef"
 }

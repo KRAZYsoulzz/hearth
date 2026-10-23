@@ -9,7 +9,7 @@ import {
   type CalendarSyncSettings,
   type SyncResult,
 } from '../lib/calendarSync.ts'
-import { thisPhoneEndpoint } from '../lib/push.ts'
+import { checkPushPermission, sendTestPushNotification, thisPhoneEndpoint } from '../lib/push.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Calendar } from '@ebarooni/capacitor-calendar'
 import {
@@ -73,17 +73,11 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
       setIncludeTomorrow(household.debriefIncludeTomorrow !== false)
     }
 
-    if (typeof Notification !== 'undefined') {
-      setNotificationPerm(Notification.permission)
-    } else {
-      setNotificationPerm('unsupported')
-    }
+    void checkPushPermission().then(setNotificationPerm)
 
     void thisPhoneEndpoint().then((ep) => {
       setEndpoint(ep)
-      if (typeof Notification !== 'undefined') {
-        setNotificationPerm(Notification.permission)
-      }
+      void checkPushPermission().then(setNotificationPerm)
     })
 
     if (isNative) {
@@ -112,9 +106,23 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         const ep = await thisPhoneEndpoint()
         setEndpoint(ep)
         setPushStatusMsg('✓ Notifications enabled on this device!')
-        if (typeof Notification !== 'undefined') {
-          setNotificationPerm(Notification.permission)
-        }
+        void checkPushPermission().then(setNotificationPerm)
+      }
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
+  async function handleSendTestPush() {
+    if (!endpoint) return
+    setPushBusy(true)
+    setPushStatusMsg(null)
+    try {
+      const res = await sendTestPushNotification(endpoint, registeredPerson?.name)
+      if (res.ok) {
+        setPushStatusMsg('✓ Test notification sent! Check your phone banner.')
+      } else {
+        setPushStatusMsg(`Test failed: ${res.error}`)
       }
     } finally {
       setPushBusy(false)
@@ -322,6 +330,15 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                     />
                     <span>Chores assigned to {registeredPerson.name}</span>
                   </label>
+                  <button
+                    className="btn ghost"
+                    type="button"
+                    disabled={pushBusy}
+                    onClick={handleSendTestPush}
+                    style={{ alignSelf: 'flex-start', marginTop: '6px' }}
+                  >
+                    {pushBusy ? 'Sending...' : '🔔 Send Test Notification'}
+                  </button>
                 </div>
               )}
             </div>

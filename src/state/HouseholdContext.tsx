@@ -412,10 +412,14 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     removeReminder: (id) => commit((data) => removeReminder(data, id)),
     saveNotifyPrefs: (personId, notify) => commit((data) => saveNotifyPrefs(data, personId, notify)),
     enablePush: async (personId) => {
+      const oldEndpoint = await thisPhoneEndpoint()
       const result = await subscribeThisPhone()
       if ('error' in result) {
         setState((prev) => ({ ...prev, error: result.error }))
         return result.error
+      }
+      if (oldEndpoint && oldEndpoint !== result.endpoint) {
+        commit((data) => removePushDevice(data, oldEndpoint))
       }
       commit((data) => savePushDevice(data, { personId, endpoint: result.endpoint, p256dh: result.p256dh, authKey: result.authKey }))
       return undefined
