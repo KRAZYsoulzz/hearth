@@ -10,7 +10,7 @@ const SECTION_EMOJIS = [
   '📅', '🗓️', '🍽️', '🧹', '⚠️', '💡', '🔮', '⭐', '🔔', '📌', '☀️', '☕', '🌅', '🌙', '🍳', '🥗', '🧺'
 ]
 
-export function parseNoteBody(raw: string): NoteBlock[] {
+export function parseNoteBody(raw: string, title?: string): NoteBlock[] {
   if (!raw || typeof raw !== 'string') return []
 
   let text = raw.trim()
@@ -70,6 +70,16 @@ export function parseNoteBody(raw: string): NoteBlock[] {
         .replace(/^#+\s*/, '')
         .replace(/^\*\*|\*\*$/g, '')
         .trim()
+
+      const headerNormalized = cleanHeader.replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase()
+      const isRedundantPlanHeader = /^(?:today'?s\s+plans?|todays\s+plans?)$/i.test(headerNormalized)
+      const matchesTitle = title && title.toLowerCase().includes(headerNormalized)
+
+      if (isRedundantPlanHeader || matchesTitle) {
+        // Skip redundant sub-heading
+        continue
+      }
+
       blocks.push({ type: 'header', text: cleanHeader })
     } else {
       blocks.push({ type: 'paragraph', text: line })
@@ -91,8 +101,8 @@ function renderInlineFormatting(text: string): React.ReactNode {
   })
 }
 
-export function FormattedNote({ body }: { body: string }) {
-  const blocks = parseNoteBody(body)
+export function FormattedNote({ body, title }: { body: string; title?: string }) {
+  const blocks = parseNoteBody(body, title)
 
   if (blocks.length === 0) {
     return <p className="note-body-plain">{body}</p>
