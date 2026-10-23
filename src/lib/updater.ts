@@ -1,8 +1,8 @@
 import { Capacitor } from '@capacitor/core'
 import { CapacitorUpdater } from '@capgo/capacitor-updater'
 
-export const NATIVE_VERSION = '1.0.5'
-export const DEFAULT_BUNDLE_VERSION = '1.0.5'
+export const NATIVE_VERSION = '1.1.7'
+export const DEFAULT_BUNDLE_VERSION = '1.1.7'
 export const DEFAULT_MANIFEST_URL = 'https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/version.json'
 
 export type UpdateManifest = {

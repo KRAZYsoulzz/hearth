@@ -1,4 +1,7 @@
 import { Capacitor } from '@capacitor/core'
+import { PushNotifications } from '@capacitor/push-notifications'
+
+const PUSH_FUNCTION_URL = 'https://hilltophearth.netlify.app/.netlify/functions/push'
 
 const DEFAULT_VAPID_PUBLIC_KEY = 'BHatmveIVGM8SqM7dmxt-YHQFNbcJKt3Mj6cX3Ygt6QpTiZDsoUFEv-4dp9jf7roBHquY1rOvRx5-esO3Jia1xg'
 export const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC_KEY
@@ -6,41 +9,125 @@ const NATIVE_ENDPOINT_KEY = 'hearth:native-push-endpoint'
 
 export type PushKeys = { endpoint: string; p256dh: string; authKey: string }
 
-function getOrCreateNativeEndpoint(): string {
-  let endpoint = localStorage.getItem(NATIVE_ENDPOINT_KEY)
-  if (!endpoint) {
-    endpoint = `capacitor://android/${crypto.randomUUID()}`
-    localStorage.setItem(NATIVE_ENDPOINT_KEY, endpoint)
+let listenersAttached = false
+
+export function setupNativePushListeners(onNavigate?: (hash: string) => void) {
+  if (!Capacitor.isNativePlatform() || listenersAttached) return
+  listenersAttached = true
+
+  void PushNotifications.createChannel({
+    id: 'hearth_default',
+    name: 'Hearth Family Alerts',
+    description: 'Morning debriefs, reminders, chores, and House Pip messages',
+    importance: 5,
+    visibility: 1,
+    vibration: true,
+  }).catch(() => {})
+
+  void PushNotifications.addListener('pushNotificationActionPerformed', (notification) => {
+    const url = notification.notification.data?.url as string | undefined
+    if (url && onNavigate) {
+      const hash = url.includes('#') ? url.slice(url.indexOf('#') + 1) : url.replace(/^\//, '')
+      if (hash) onNavigate(hash)
+    }
+  })
+}
+
+export async function checkPushPermission(): Promise<NotificationPermission | 'unsupported'> {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const status = await PushNotifications.checkPermissions()
+      if (status.receive === 'granted') return 'granted'
+      if (status.receive === 'denied') return 'denied'
+      return 'default'
+    } catch {
+      return 'default'
+    }
   }
-  return endpoint
+  if (typeof Notification !== 'undefined') {
+    return Notification.permission
+  }
+  return 'unsupported'
 }
 
 export async function subscribeThisPhone(): Promise<PushKeys | { error: string }> {
-  // On the installed Android APK or WebView without Web PushManager, register a persistent native device endpoint
-  if (Capacitor.isNativePlatform() || !('PushManager' in window) || !('Notification' in window)) {
-    const endpoint = getOrCreateNativeEndpoint()
-    return {
-      endpoint,
-      p256dh: 'native-android-p256dh',
-      authKey: 'native-android-auth',
+  if (Capacitor.isNativePlatform()) {
+    try {
+      let permStatus = await PushNotifications.checkPermissions()
+      if (permStatus.receive === 'prompt' || permStatus.receive === 'prompt-with-rationale') {
+        permStatus = await PushNotifications.requestPermissions()
+      }
+      if (permStatus.receive !== 'granted') {
+        return { error: 'Notifications are blocked in Android Settings. Allow Hearth in Settings ➔ Apps ➔ Hearth ➔ Notifications.' }
+      }
+
+      await PushNotifications.createChannel({
+        id: 'hearth_default',
+        name: 'Hearth Family Alerts',
+        description: 'Morning debriefs, reminders, chores, and House Pip messages',
+        importance: 5,
+        visibility: 1,
+        vibration: true,
+      }).catch(() => {})
+
+      const token = await new Promise<string>((resolve, reject) => {
+        let settled = false
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true
+            reject(new Error('Timed out waiting for Firebase push token.'))
+          }
+        }, 12000)
+
+        void PushNotifications.addListener('registration', (t) => {
+          if (!settled) {
+            settled = true
+            clearTimeout(timer)
+            resolve(t.value)
+          }
+        })
+
+        void PushNotifications.addListener('registrationError', (err) => {
+          if (!settled) {
+            settled = true
+            clearTimeout(timer)
+            reject(new Error(err.error || 'Failed to register with Firebase FCM'))
+          }
+        })
+
+        void PushNotifications.register()
+      })
+
+      const endpoint = `fcm:${token}`
+      localStorage.setItem(NATIVE_ENDPOINT_KEY, endpoint)
+      return {
+        endpoint,
+        p256dh: 'fcm-android',
+        authKey: 'fcm-android',
+      }
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Could not register native push notifications.' }
     }
   }
 
-  if (!VAPID_PUBLIC_KEY) return { error: 'Notifications need a VAPID public key in the site settings. The README lists what to add on Netlify.' }
-  if (!('serviceWorker' in navigator)) {
-    return { error: 'This browser cannot show notifications.' }
+  if (!('PushManager' in window) || !('Notification' in window) || !('serviceWorker' in navigator)) {
+    return { error: 'This browser cannot show push notifications.' }
   }
+
+  if (!VAPID_PUBLIC_KEY) {
+    return { error: 'Notifications need a VAPID public key in the site settings.' }
+  }
+
   const registration = await navigator.serviceWorker.getRegistration()
   if (!registration) {
-    const endpoint = getOrCreateNativeEndpoint()
-    return {
-      endpoint,
-      p256dh: 'native-android-p256dh',
-      authKey: 'native-android-auth',
-    }
+    return { error: 'Service worker is not registered in this browser.' }
   }
+
   const permission = await Notification.requestPermission()
-  if (permission !== 'granted') return { error: 'Notifications are blocked for Hearth in the browser settings.' }
+  if (permission !== 'granted') {
+    return { error: 'Notifications are blocked for Hearth in the browser settings.' }
+  }
+
   let subscription = await registration.pushManager.getSubscription()
   if (!subscription) {
     subscription = await registration.pushManager.subscribe({
@@ -49,12 +136,20 @@ export async function subscribeThisPhone(): Promise<PushKeys | { error: string }
     })
   }
   const json = subscription.toJSON()
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) return { error: 'The browser did not return a subscription.' }
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
+    return { error: 'The browser did not return a subscription.' }
+  }
   return { endpoint: json.endpoint, p256dh: json.keys.p256dh, authKey: json.keys.auth }
 }
 
 export async function unsubscribeThisPhone() {
   localStorage.removeItem(NATIVE_ENDPOINT_KEY)
+  if (Capacitor.isNativePlatform()) {
+    try {
+      await PushNotifications.unregister()
+    } catch {}
+    return
+  }
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
   try {
     const registration = await navigator.serviceWorker.getRegistration()
@@ -74,6 +169,39 @@ export async function thisPhoneEndpoint(): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+export async function sendTestPushNotification(endpoint: string, personName?: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(PUSH_FUNCTION_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        test: true,
+        endpoint,
+        title: 'Hearth 🧡',
+        body: `Push notifications are working${personName ? ` for ${personName}` : ''}!`,
+        url: '/#today',
+      }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || data.ok === false) {
+      return { ok: false, error: data.reason || data.error || `HTTP ${res.status}` }
+    }
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Network error' }
+  }
+}
+
+export function triggerPushSweep() {
+  void fetch(PUSH_FUNCTION_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sweep: true }),
+  }).catch(() => {})
 }
 
 function decodeKey(value: string): Uint8Array<ArrayBuffer> {

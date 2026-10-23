@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "688345670728",
+    "project_id": "hearth-e2913",
+    "storage_bucket": "hearth-e2913.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:688345670728:android:75fd0f675c8262809be47d",
+        "android_client_info": {
+          "package_name": "com.hearth.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDTQrjCxaLye6yTv_YBwVyB1atc9fUNTd4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
