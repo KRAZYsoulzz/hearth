@@ -168,3 +168,26 @@ export function setPersonSyncPref(personId: string, pref: PersonSyncPref) {
     localStorage.setItem(`hearth.person_sync.${personId}`, JSON.stringify(pref))
   } catch {}
 }
+
+export type RecipeScaleRecord = {
+  scale: number
+  updatedAt: string
+}
+
+export function getRecipeScale(recipeId: string): RecipeScaleRecord | null {
+  try {
+    const raw = localStorage.getItem(`hearth.recipe_scale.${recipeId}`)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  return null
+}
+
+export function setRecipeScale(recipeId: string, scale: number) {
+  try {
+    const record: RecipeScaleRecord = {
+      scale,
+      updatedAt: new Date().toISOString(),
+    }
+    localStorage.setItem(`hearth.recipe_scale.${recipeId}`, JSON.stringify(record))
+  } catch {}
+}

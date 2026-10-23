@@ -7,6 +7,7 @@ import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarEvent, EventSource, ShareScope } from '../types.ts'
 import { Empty, FamilySharePicker, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
+import { MonthGrid } from './MonthGrid.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function WeekView({ weekStart, selected, today, onSelect, onShift, onToday, onOpenCarry }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onOpenCarry: () => void }) {
@@ -14,6 +15,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const data = api.data
   const [draft, setDraft] = useState<Draft | null>(null)
   const [filterPersonId, setFilterPersonId] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<'week' | 'month'>('week')
   const closeDraft = useCallback(() => setDraft(null), [])
   if (!data) return null
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
@@ -76,7 +78,39 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
           )}
         </div>
       )}
-      <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', margin: '2px 0 6px' }}>
+        <div className="seg" role="group" aria-label="Calendar view format" style={{ margin: 0 }}>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'week'}
+            onClick={() => setViewMode('week')}
+            style={{ padding: '4px 14px', fontSize: '0.85rem' }}
+          >
+            Week
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewMode === 'month'}
+            onClick={() => setViewMode('month')}
+            style={{ padding: '4px 14px', fontSize: '0.85rem' }}
+          >
+            Month
+          </button>
+        </div>
+      </div>
+
+      {viewMode === 'week' ? (
+        <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
+      ) : (
+        <MonthGrid
+          selected={selected}
+          today={today}
+          events={filteredEventsAll}
+          meals={data.meals}
+          people={data.people}
+          onSelect={onSelect}
+        />
+      )}
       {waiting.map((event) => {
         const person = data.people.find((item) => item.id === event.personId)
         return (
@@ -114,8 +148,8 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
                   <strong>{event.title}</strong>
                   <span>
                     {formatSpan(event)} · {person?.name ?? event.personName ?? 'Everyone'}
-                    {event.shareScope === 'global' && ' · 🌐 Global'}
-                    {event.shareScope === 'household' && (event.ownerHouseholdName ? ` · 👥 From ${event.ownerHouseholdName}` : ' · 👥 Shared')}
+                    {event.shareScope === 'global' && ' · 🌐'}
+                    {event.shareScope === 'household' && ' · 👥'}
                   </span>
                 </div>
               </button>

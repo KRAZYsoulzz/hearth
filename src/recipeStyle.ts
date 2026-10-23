@@ -34,6 +34,93 @@ export function plainIngredient(value: string): string {
     .trim()
 }
 
+const UNICODE_FRACTIONS: Record<string, number> = {
+  '½': 0.5,
+  '⅓': 1 / 3,
+  '⅔': 2 / 3,
+  '¼': 0.25,
+  '¾': 0.75,
+  '⅛': 0.125,
+  '⅜': 0.375,
+  '⅝': 0.625,
+  '⅞': 0.875,
+}
+
+export function parseQuantity(str: string): number {
+  const trimmed = str.trim()
+  if (UNICODE_FRACTIONS[trimmed]) return UNICODE_FRACTIONS[trimmed]
+  if (trimmed.includes(' ')) {
+    const parts = trimmed.split(/\s+/)
+    return parseFloat(parts[0]) + parseQuantity(parts.slice(1).join(' '))
+  }
+  if (trimmed.includes('/')) {
+    const [num, den] = trimmed.split('/')
+    return parseFloat(num) / parseFloat(den)
+  }
+  for (const [char, val] of Object.entries(UNICODE_FRACTIONS)) {
+    if (trimmed.endsWith(char)) {
+      return parseFloat(trimmed.slice(0, -char.length)) + val
+    }
+  }
+  return parseFloat(trimmed)
+}
+
+export function formatQuantity(num: number): string {
+  if (Math.abs(num - Math.round(num)) < 0.01) return String(Math.round(num))
+  const whole = Math.floor(num)
+  const remainder = num - whole
+  const fractions: [number, string][] = [
+    [0.125, '⅛'],
+    [0.25, '¼'],
+    [0.3333, '⅓'],
+    [0.375, '⅜'],
+    [0.5, '½'],
+    [0.625, '⅝'],
+    [0.6667, '⅔'],
+    [0.75, '¾'],
+    [0.875, '⅞'],
+  ]
+  for (const [val, symbol] of fractions) {
+    if (Math.abs(remainder - val) < 0.04) {
+      return whole > 0 ? `${whole} ${symbol}` : symbol
+    }
+  }
+  return num.toFixed(2).replace(/\.?0+$/, '')
+}
+
+export function scaleIngredient(raw: string, scale: number): string {
+  if (scale === 1 || !raw) return raw
+
+  // Match range e.g. '1-2' or '1 to 2'
+  const rangeMatch = raw.match(
+    /^(\s*(?:[-*•]\s*)?)(\d+(?:\.\d+)?|\d+\/\d+|\d+\s+[½⅓⅔¼¾⅛⅜⅝⅞]|[½⅓⅔¼¾⅛⅜⅝⅞])\s*(?:[-–]|to)\s*(\d+(?:\.\d+)?|\d+\/\d+|\d+\s+[½⅓⅔¼¾⅛⅜⅝⅞]|[½⅓⅔¼¾⅛⅜⅝⅞])(?=[\s()/–-]|$)(.*)$/i,
+  )
+  if (rangeMatch) {
+    const prefix = rangeMatch[1]
+    const q1 = parseQuantity(rangeMatch[2])
+    const q2 = parseQuantity(rangeMatch[3])
+    const rest = rangeMatch[4]
+    if (!isNaN(q1) && !isNaN(q2)) {
+      return `${prefix}${formatQuantity(q1 * scale)}–${formatQuantity(q2 * scale)}${rest}`
+    }
+  }
+
+  // Match single quantity at start
+  const singleMatch = raw.match(
+    /^(\s*(?:[-*•]\s*)?)(\d+\s+\d+\/\d+|\d+\s+[½⅓⅔¼¾⅛⅜⅝⅞]|\d+\/\d+|\d+(?:\.\d+)?|[½⅓⅔¼¾⅛⅜⅝⅞])(?=[\s()/–-]|$)(.*)$/i,
+  )
+  if (singleMatch) {
+    const prefix = singleMatch[1]
+    const q = parseQuantity(singleMatch[2])
+    const rest = singleMatch[3]
+    if (!isNaN(q)) {
+      return `${prefix}${formatQuantity(q * scale)}${rest}`
+    }
+  }
+
+  return raw
+}
+
 export function prepChip(minutes: number | null): string | null {
   if (minutes == null) return null
   return `⏱ Prep ${minutes} min`

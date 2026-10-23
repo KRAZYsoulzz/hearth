@@ -360,8 +360,8 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
                     <strong>{event.title}</strong>
                     <span>
                       {formatSpan(event)} · {person?.name ?? event.personName ?? 'Everyone'}
-                      {event.shareScope === 'global' && ' · 🌐 Global'}
-                      {event.shareScope === 'household' && (event.ownerHouseholdName ? ` · 👥 From ${event.ownerHouseholdName}` : ' · 👥 Shared')}
+                      {event.shareScope === 'global' && ' · 🌐'}
+                      {event.shareScope === 'household' && ' · 👥'}
                     </span>
                   </div>
                 </button>

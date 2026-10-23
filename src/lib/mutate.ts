@@ -14,7 +14,7 @@ import {
   reminderToRow,
   type TableName,
 } from './rows.ts'
-import { plainIngredient } from '../recipeStyle.ts'
+import { plainIngredient, scaleIngredient } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { DEFAULT_NOTIFY } from '../types.ts'
 import type {
@@ -565,13 +565,14 @@ export function removeRecipe(data: Data, id: string): Result {
   }
 }
 
-export function addIngredientsToGroceries(data: Data, recipeId: string): Result {
+export function addIngredientsToGroceries(data: Data, recipeId: string, scale = 1): Result {
   const recipe = data.recipes.find((item) => item.id === recipeId)
   if (!recipe) return fail(data, 'That recipe is gone.')
   const groceries = [...data.groceries]
   const changes: Change[] = []
   for (const name of recipe.ingredients) {
-    const clean = plainIngredient(name).slice(0, 80)
+    const scaled = scale !== 1 ? scaleIngredient(name, scale) : name
+    const clean = plainIngredient(scaled).slice(0, 80)
     if (!clean) continue
     const found = findMatchingGrocery(groceries, clean)
     if (found) {
