@@ -140,13 +140,16 @@ export function FamilyView() {
                     background: isSelected ? '#fff6df' : 'var(--card)',
                     border: isSelected ? `3px solid ${person.color}` : `2px solid ${person.color}66`,
                     boxShadow: isSelected ? `0 0 0 3px ${person.color}33, var(--shadow)` : 'var(--shadow)',
-                    display: 'grid',
-                    placeItems: 'center',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
                     transition: 'transform 0.15s ease, box-shadow 0.15s ease',
                     transform: isSelected ? 'scale(1.05)' : 'scale(1)',
+                    position: 'relative',
                   }}
                 >
-                  <Face avatar={person.avatar} color={person.color} size={54} bob={isSelected} />
+                  <Face avatar={person.avatar} color={person.color} size={48} bob={isSelected} />
                 </span>
                 <span
                   style={{

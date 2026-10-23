@@ -1,8 +1,8 @@
 {
-  "version": "1.2.2",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.2",
-  "releaseNotes": "Sync events with other families per profile and when editing repeating events",
+  "version": "1.2.3",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.3",
+  "releaseNotes": "Fix avatar bubble clipping in Us tab, atomic chore rollover, and cute celebration confetti rain on completed chores & reminders",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-23",
-  "checksum": "13a1d93ac77d43ce4dcf803b0038b3ea67af659dda020e1eb97142605e9b0ef5"
+  "checksum": "f3b5d5a56adbcbb7cd80dad8b58859f422ffe0f502bd637debc4db4aef55a0ad"
 }
