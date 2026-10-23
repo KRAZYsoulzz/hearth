@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { CottageScene } from './scene/CottageScene.tsx'
 import { CarryView } from './components/CarryView.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
 import { FamilyView } from './components/FamilyView.tsx'
@@ -13,12 +12,11 @@ import { RecipesView } from './components/RecipesView.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
 import { WeekView } from './components/WeekView.tsx'
-import { addDays, greeting, saturdayOnOrBefore, todayISO, weekDates } from './dates.ts'
+import { addDays, greeting, saturdayOnOrBefore, todayISO } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
-import { cycleStatus, isTab, type Tab } from './types.ts'
-import { PersonMark } from './components/Face.tsx'
+import { isTab, type Tab } from './types.ts'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 
@@ -57,7 +55,6 @@ function Shell() {
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [weekStart, setWeekStart] = useState(() => saturdayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
-  const [cheer, setCheer] = useState(0)
   const [announce, setAnnounce] = useState('')
 
   useEffect(() => {
@@ -163,32 +160,18 @@ function Shell() {
   }
 
   function celebrate(name: string) {
-    setCheer((value) => value + 1)
     setAnnounce(`${name} is done.`)
     navigator.vibrate?.(16)
   }
 
   const data = api.data
-  const scene = useMemo(() => {
-    if (!data) return null
-    const sceneDate = tab === 'chores' || tab === 'meals' || tab === 'week' ? selected : today
-    const flowerStart = tab === 'chores' || tab === 'meals' || tab === 'week' ? weekStart : saturdayOnOrBefore(today)
-    const flowerDays = new Set(weekDates(flowerStart))
-    return {
-      instances: data.instances.filter((item) => item.date === sceneDate),
-      mealTitle: data.meals.find((meal) => meal.date === (tab === 'meals' ? selected : today))?.title ?? null,
-      doneCount: data.instances.filter((item) => flowerDays.has(item.date) && item.status === 'done').length,
-      reminderCount: dueReminders(data.reminders, today).length,
-    }
-  }, [data, selected, tab, today, weekStart])
 
   if (!api.ready) return <Loading />
   if (api.needsGate) return <Gate />
-  if (!data || !scene) return <HouseholdWait notice={api.notice} />
+  if (!data) return <HouseholdWait notice={api.notice} />
 
-  const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
-  const badge = data.messages.filter((message) => message.status === 'new').length + scene.reminderCount
-  const compact = tab === 'meals' || tab === 'recipes' || tab === 'week' || tab === 'inbox' || tab === 'family'
+  const reminderCount = dueReminders(data.reminders, today).length
+  const badge = data.messages.filter((message) => message.status === 'new').length + reminderCount
   const weekProps = { weekStart, selected, today, onSelect: setSelected, onShift: shiftWeek, onToday: jumpToday }
 
   return (
@@ -230,53 +213,18 @@ function Shell() {
             <button type="button" onClick={() => api.clearError()}>Dismiss</button>
           </p>
         )}
-        <div className="split">
-          {tab !== 'inbox' && (
-            <div className="stage-col">
-              <div className={`stage ${compact ? 'compact' : ''}`}>
-                <CottageScene
-                  people={people}
-                  chores={data.chores}
-                  instances={scene.instances}
-                  showCharms={tab === 'today' || tab === 'chores'}
-                  showTable={tab === 'today' || tab === 'meals'}
-                  mealTitle={scene.mealTitle}
-                  showMailbox={false}
-                  reminderCount={tab === 'today' ? scene.reminderCount : 0}
-                  doneCount={scene.doneCount}
-                  cheer={cheer}
-                  onCycle={(id) => {
-                    const instance = data.instances.find((item) => item.id === id)
-                    if (!instance) return
-                    const next = cycleStatus(instance.status)
-                    api.setInstance(id, { status: next })
-                    if (next === 'done') {
-                      const chore = data.chores.find((item) => item.id === instance.choreId)
-                      if (chore) celebrate(chore.name)
-                    }
-                  }}
-                />
-              </div>
-              <ul className="legend">
-                {people.map((person) => (
-                  <li key={person.id}><PersonMark person={person} size={36} bob />{person.name}</li>
-                ))}
-              </ul>
-            </div>
+        <div className="panel">
+          {carry ? <CarryView onBack={() => selectTab(tab)} /> : (
+            <>
+              {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
+              {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
+              {tab === 'meals' && <MealsView {...weekProps} />}
+              {tab === 'recipes' && <RecipesView initialRecipeId={recipeIdFromHash} />}
+              {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
+              {tab === 'inbox' && <InboxView active />}
+              {tab === 'family' && <FamilyView />}
+            </>
           )}
-          <div className="panel">
-            {carry ? <CarryView onBack={() => selectTab(tab)} /> : (
-              <>
-                {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
-                {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
-                {tab === 'meals' && <MealsView {...weekProps} />}
-                {tab === 'recipes' && <RecipesView initialRecipeId={recipeIdFromHash} />}
-                {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
-                {tab === 'inbox' && <InboxView active />}
-                {tab === 'family' && <FamilyView />}
-              </>
-            )}
-          </div>
         </div>
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />

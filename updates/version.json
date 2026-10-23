@@ -1,8 +1,8 @@
 {
-  "version": "1.1.4",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.4",
-  "releaseNotes": "Prevent cross-calendar duplicate events and allow 1-minute chore precision",
+  "version": "1.1.5",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.1.5",
+  "releaseNotes": "Remove cottage scene picture for full vertical space and format House Pip morning debriefs",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-10-22",
-  "checksum": "cd517f0d5f901991baaa2d2bd8d33f0839429eaed3d1e67207557d5ec8b16025"
+  "releasedAt": "2026-10-23",
+  "checksum": "a9eff2669856e284d1e7b590118a8b9beec50c4590bc46fb8767fd3e92ccc58a"
 }

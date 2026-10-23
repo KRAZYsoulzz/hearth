@@ -5,6 +5,7 @@ import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Tab } from '../types.ts'
 import { ChoreCard, CooksLine, Empty, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
+import { FormattedNote } from './FormattedNote.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
 import { blank, EventForm, fromEvent, type Draft } from './WeekView.tsx'
 
@@ -20,8 +21,16 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
   const meals = data.meals.filter((meal) => meal.date === today)
   const events = eventsOnDate(data.events, today)
   const reminders = dueReminders(data.reminders, today)
+  const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   return (
     <div className="stack">
+      {people.length > 0 && (
+        <ul className="legend" style={{ padding: '0 0 6px', margin: 0 }}>
+          {people.map((person) => (
+            <li key={person.id}><PersonMark person={person} size={36} bob />{person.name}</li>
+          ))}
+        </ul>
+      )}
       <p className="date-line">{formatLong(today)}</p>
       <section>
         <h2>From House Pip</h2>
@@ -30,7 +39,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
           <article key={note.id} className={`note note-${note.noteType}`}>
             <p className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</p>
             <h3>{note.title}</h3>
-            <p>{note.body}</p>
+            <FormattedNote body={note.body} />
             <button className="text-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
           </article>
         ))}
