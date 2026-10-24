@@ -503,6 +503,15 @@ export async function fetchSharedRecipes(_currentHouseholdId?: string): Promise<
 }
 
 export async function applyChange(change: Change, householdId: string) {
+  if (change.type === 'rpc') {
+    const args = { ...change.args }
+    if (args.p_household === undefined) {
+      args.p_household = householdId
+    }
+    const { error } = await supabase.rpc(change.fn, args)
+    if (error) throw error
+    return
+  }
   if (change.type === 'insert') {
     await insertRow(change.table, change.row)
     return
@@ -562,13 +571,16 @@ export async function applyChange(change: Change, householdId: string) {
     }
     return
   }
-  const { error } = await supabase
-    .from('messages')
-    .update({ status: 'seen' })
-    .eq('household_id', householdId)
-    .eq('author_kind', 'assistant')
-    .eq('status', 'new')
-  if (error) throw error
+  if (change.type === 'see-assistant') {
+    const { error } = await supabase
+      .from('messages')
+      .update({ status: 'seen' })
+      .eq('household_id', householdId)
+      .eq('author_kind', 'assistant')
+      .eq('status', 'new')
+    if (error) throw error
+    return
+  }
 }
 
 const EXTRA_KEYS: Record<string, string[]> = {
