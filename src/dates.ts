@@ -28,16 +28,18 @@ export function addDays(iso: string, days: number): string {
   return localDateISO(date)
 }
 
-/** Family weeks start on Saturday and run through the next Saturday (8 days). */
-export function saturdayOnOrBefore(iso: string): string {
+/** Calendar weeks start on Sunday and run through Saturday (7 days). */
+export function sundayOnOrBefore(iso: string): string {
   const date = parseISODate(iso)
-  const sinceSat = (date.getDay() + 1) % 7
-  date.setDate(date.getDate() - sinceSat)
+  const day = date.getDay()
+  date.setDate(date.getDate() - day)
   return localDateISO(date)
 }
 
+export const saturdayOnOrBefore = sundayOnOrBefore
+
 export function weekDates(start: string): string[] {
-  return Array.from({ length: 8 }, (_, index) => addDays(start, index))
+  return Array.from({ length: 7 }, (_, index) => addDays(start, index))
 }
 
 export function formatLong(iso: string): string {
@@ -57,7 +59,7 @@ export function formatDayHeading(iso: string): string {
 }
 
 export function formatWeekLabel(start: string): string {
-  const end = addDays(start, 7)
+  const end = addDays(start, 6)
   const a = parseISODate(start)
   const b = parseISODate(end)
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

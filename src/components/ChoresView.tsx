@@ -10,17 +10,17 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState({ name: '', times: 1, minutes: 30 })
   if (!data) return null
-  const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
+  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
   for (const day of days) {
     const items = data.instances.filter((item) => item.date === day)
     marks[day] = { count: items.length, done: items.length > 0 && items.every((item) => item.status === 'done') }
   }
   const dayItems = data.instances.filter((item) => item.date === selected)
-  const core = days.slice(0, 7)
+  const core = days
   const coreEmpty = !data.instances.some((item) => core.includes(item.date))
   const available = data.chores.filter((chore) => !dayItems.some((item) => item.choreId === chore.id))
-  const catchUp = selected === addDays(weekStart, 7)
+  const catchUp = selected === addDays(weekStart, 6)
   return (
     <div className="stack">
       <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />

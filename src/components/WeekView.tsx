@@ -21,7 +21,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   const activePerson = filterPersonId ? people.find((p) => p.id === filterPersonId) ?? null : null
 
-  const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
+  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const filteredEventsAll = filterPersonId
     ? data.events.filter((e) => !e.personId || e.personId === filterPersonId)
     : data.events

@@ -13,7 +13,7 @@ import { RecipesView } from './components/RecipesView.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
 import { WeekView } from './components/WeekView.tsx'
-import { addDays, greeting, saturdayOnOrBefore, todayISO } from './dates.ts'
+import { addDays, greeting, sundayOnOrBefore, todayISO } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
@@ -55,7 +55,7 @@ function Shell() {
   })
   const [carry, setCarry] = useState(() => window.location.hash === '#carry')
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const [weekStart, setWeekStart] = useState(() => saturdayOnOrBefore(today))
+  const [weekStart, setWeekStart] = useState(() => sundayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
   const [announce, setAnnounce] = useState('')
   const [celebrateCount, setCelebrateCount] = useState(0)
@@ -167,14 +167,14 @@ function Shell() {
   function shiftWeek(dir: -1 | 1) {
     const next = addDays(weekStart, dir * 7)
     setWeekStart(next)
-    const end = addDays(next, 7)
+    const end = addDays(next, 6)
     if (today >= next && today <= end) setSelected(today)
     else setSelected(next)
   }
 
   function jumpToday() {
     const now = todayISO()
-    setWeekStart(saturdayOnOrBefore(now))
+    setWeekStart(sundayOnOrBefore(now))
     setSelected(now)
   }
 
