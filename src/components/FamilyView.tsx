@@ -305,18 +305,20 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
     const nextPref = { enabled, householdIds: nextIds }
     setSyncPref(nextPref)
     setPersonSyncPref(id, nextPref)
-    const scope = enabled ? (nextIds.length > 1 ? 'global' : 'household') : 'private'
+    const scope = enabled ? (nextIds.length > 1 ? 'multi' : 'household') : 'private'
     const targetId = enabled && nextIds.length === 1 ? nextIds[0] : null
-    api.syncPersonEvents(id, scope, targetId)
+    const targetIds = enabled && nextIds.length > 1 ? nextIds : []
+    api.syncPersonEvents(id, scope, targetId, targetIds)
   }
 
   function handleChangeHouseholdIds(householdIds: string[]) {
     const nextPref = { enabled: syncPref.enabled && householdIds.length > 0, householdIds }
     setSyncPref(nextPref)
     setPersonSyncPref(id, nextPref)
-    const scope = nextPref.enabled ? (householdIds.length > 1 ? 'global' : 'household') : 'private'
+    const scope = nextPref.enabled ? (householdIds.length > 1 ? 'multi' : 'household') : 'private'
     const targetId = nextPref.enabled && householdIds.length === 1 ? householdIds[0] : null
-    api.syncPersonEvents(id, scope, targetId)
+    const targetIds = nextPref.enabled && householdIds.length > 1 ? householdIds : []
+    api.syncPersonEvents(id, scope, targetId, targetIds)
   }
 
   return (

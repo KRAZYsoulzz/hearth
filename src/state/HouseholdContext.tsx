@@ -90,7 +90,7 @@ type Api = State & {
   saveEvent: (input: EventInput) => string | undefined
   skipEventDate: (id: string, date: string) => void
   restoreEventDate: (id: string, date: string) => void
-  syncPersonEvents: (personId: string, shareScope: ShareScope, sharedWithHouseholdId: string | null) => void
+  syncPersonEvents: (personId: string, shareScope: ShareScope, sharedWithHouseholdId: string | null, sharedWithHouseholdIds?: string[]) => void
   removeEvent: (id: string) => void
   deleteEventRemote: (id: string) => Promise<{ ok: boolean; error?: string }>
   removeEventAsync: (id: string) => Promise<{ ok: boolean; error?: string }>
@@ -381,7 +381,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     saveEvent: (input) => commit((data) => saveEvent(data, input)),
     skipEventDate: (id, date) => commit((data) => skipEventDate(data, id, date)),
     restoreEventDate: (id, date) => commit((data) => restoreEventDate(data, id, date)),
-    syncPersonEvents: (personId, shareScope, sharedWithHouseholdId) => commit((data) => syncPersonEvents(data, personId, shareScope, sharedWithHouseholdId)),
+    syncPersonEvents: (personId, shareScope, sharedWithHouseholdId, sharedWithHouseholdIds) => commit((data) => syncPersonEvents(data, personId, shareScope, sharedWithHouseholdId, sharedWithHouseholdIds)),
     removeEvent: (id) => commit((data) => removeEvent(data, id)),
     deleteEventRemote,
     removeEventAsync: deleteEventRemote,

@@ -31,6 +31,7 @@ export type TableName =
   | 'recipes'
   | 'push_subscriptions'
   | 'calendar_feeds'
+  | 'event_shares'
 
 function asDays(value: unknown): number[] {
   if (!Array.isArray(value)) return []
@@ -122,6 +123,8 @@ export function mapEvent(row: {
   share_scope?: string | null
   shared_with_household_id?: string | null
   shared_with_household_name?: string | null
+  shared_with_household_ids?: unknown
+  event_shares?: unknown
   household_id?: string | null
   household_name?: string | null
   person_name?: string | null
@@ -129,8 +132,21 @@ export function mapEvent(row: {
   external_id?: string | null
   external_calendar_id?: string | null
 }): CalendarEvent {
-  const shareScope: ShareScope = row.share_scope === 'global' || row.share_scope === 'household' ? row.share_scope : 'private'
+  const shareScope: ShareScope =
+    row.share_scope === 'multi' || row.share_scope === 'household'
+      ? row.share_scope
+      : row.share_scope === 'global'
+      ? 'multi'
+      : 'private'
   const source = row.source === 'device' ? 'device' : 'manual'
+  let sharedWithHouseholdIds: string[] = []
+  if (Array.isArray(row.shared_with_household_ids)) {
+    sharedWithHouseholdIds = row.shared_with_household_ids.filter((id): id is string => typeof id === 'string')
+  } else if (Array.isArray(row.event_shares)) {
+    sharedWithHouseholdIds = (row.event_shares as Array<{ household_id?: unknown }>)
+      .map((s) => s?.household_id)
+      .filter((id): id is string => typeof id === 'string')
+  }
   return {
     id: row.id,
     title: row.title,
@@ -145,8 +161,9 @@ export function mapEvent(row: {
     endDate: row.end_date ? row.end_date.slice(0, 10) : null,
     exceptionDates: asDates(row.exception_dates),
     shareScope,
-    sharedWithHouseholdId: row.shared_with_household_id ?? null,
+    sharedWithHouseholdId: shareScope === 'household' ? (row.shared_with_household_id ?? null) : null,
     sharedWithHouseholdName: row.shared_with_household_name ?? null,
+    sharedWithHouseholdIds,
     ownerHouseholdId: row.household_id ?? undefined,
     ownerHouseholdName: row.household_name ?? undefined,
     personName: row.person_name ?? undefined,
@@ -334,6 +351,7 @@ export function groceryToRow(item: GroceryItem, householdId: string) {
 }
 
 export function eventToRow(event: CalendarEvent, householdId: string) {
+  const shareScope = event.shareScope === 'global' ? 'multi' : (event.shareScope ?? 'private')
   return {
     id: event.id,
     household_id: householdId,
@@ -348,8 +366,8 @@ export function eventToRow(event: CalendarEvent, householdId: string) {
     all_day: event.allDay,
     end_date: event.endDate,
     exception_dates: event.exceptionDates,
-    share_scope: event.shareScope ?? 'private',
-    shared_with_household_id: event.sharedWithHouseholdId ?? null,
+    share_scope: shareScope,
+    shared_with_household_id: shareScope === 'household' ? (event.sharedWithHouseholdId ?? null) : null,
     source: event.source ?? 'manual',
     external_id: event.externalId ?? null,
     external_calendar_id: event.externalCalendarId ?? null,

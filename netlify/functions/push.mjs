@@ -1,15 +1,32 @@
+import crypto from 'node:crypto'
 import { admin, getFcmAccessToken, runNotifySweep, sendFcmMessage } from './notify.mjs'
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+
+function verifyPushSecret(provided, expected) {
+  if (typeof provided !== 'string' || typeof expected !== 'string' || !expected) {
+    return false
+  }
+  const hashProvided = crypto.createHash('sha256').update(provided).digest()
+  const hashExpected = crypto.createHash('sha256').update(expected).digest()
+  return crypto.timingSafeEqual(hashProvided, hashExpected)
 }
 
 export default async (request) => {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS })
+  }
+
+  if (request.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ ok: false, reason: 'Method not allowed' }),
+      { status: 405, headers: CORS_HEADERS }
+    )
   }
 
   const db = admin()
@@ -21,12 +38,66 @@ export default async (request) => {
   }
 
   let body = {}
-  if (request.method === 'POST') {
-    body = await request.json().catch(() => ({}))
+  try {
+    body = await request.json()
+  } catch {
+    body = {}
   }
 
-  if (body.test && body.endpoint) {
-    const endpoint = String(body.endpoint)
+  if (body?.test) {
+    const authHeader = request.headers.get('authorization')
+    const match = authHeader ? authHeader.match(/^Bearer\s+(.+)$/i) : null
+    const jwt = match ? match[1].trim() : null
+    if (!jwt) {
+      return new Response(
+        JSON.stringify({ ok: false, reason: 'unauthorized' }),
+        { status: 401, headers: CORS_HEADERS }
+      )
+    }
+
+    const { data: authData, error: authError } = await db.auth.getUser(jwt)
+    if (authError || !authData?.user) {
+      return new Response(
+        JSON.stringify({ ok: false, reason: 'unauthorized' }),
+        { status: 401, headers: CORS_HEADERS }
+      )
+    }
+
+    const endpoint = typeof body.endpoint === 'string' ? body.endpoint.trim() : ''
+    if (!endpoint) {
+      return new Response(
+        JSON.stringify({ ok: false, reason: 'unauthorized' }),
+        { status: 401, headers: CORS_HEADERS }
+      )
+    }
+
+    const { data: subscription, error: subError } = await db
+      .from('push_subscriptions')
+      .select('household_id')
+      .eq('endpoint', endpoint)
+      .maybeSingle()
+
+    if (subError || !subscription) {
+      return new Response(
+        JSON.stringify({ ok: false, reason: 'unauthorized' }),
+        { status: 401, headers: CORS_HEADERS }
+      )
+    }
+
+    const { data: membership, error: memError } = await db
+      .from('household_members')
+      .select('household_id')
+      .eq('household_id', subscription.household_id)
+      .eq('user_id', authData.user.id)
+      .maybeSingle()
+
+    if (memError || !membership) {
+      return new Response(
+        JSON.stringify({ ok: false, reason: 'unauthorized' }),
+        { status: 401, headers: CORS_HEADERS }
+      )
+    }
+
     if (!endpoint.startsWith('fcm:')) {
       return new Response(
         JSON.stringify({
@@ -55,6 +126,15 @@ export default async (request) => {
     return new Response(
       JSON.stringify({ ok: false, reason: `FCM delivery returned: ${status}` }),
       { status: 502, headers: CORS_HEADERS }
+    )
+  }
+
+  const pushSecret = process.env.PUSH_SECRET
+  const headerSecret = request.headers.get('x-push-secret')
+  if (!pushSecret || !headerSecret || !verifyPushSecret(headerSecret, pushSecret)) {
+    return new Response(
+      JSON.stringify({ ok: false, reason: 'unauthorized' }),
+      { status: 401, headers: CORS_HEADERS }
     )
   }
 
