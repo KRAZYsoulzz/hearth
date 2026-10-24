@@ -47,6 +47,7 @@ export type Change =
   | { type: 'rename-household'; name: string }
   | { type: 'update-household'; patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>> }
   | { type: 'see-assistant' }
+  | { type: 'rpc'; fn: string; args: Record<string, unknown> }
 
 export type Result = { data: Data; changes: Change[]; error?: string }
 
@@ -295,13 +296,29 @@ export function addGrocery(data: Data, name: string): Result {
         ...data,
         groceries: data.groceries.map((g) => (g.id === found.match.id ? { ...g, name: found.mergedName } : g)),
       },
-      changes: [{ type: 'update', table: 'grocery_items', id: found.match.id, patch: { name: found.mergedName } }],
+      changes: [{
+        type: 'rpc',
+        fn: 'add_grocery',
+        args: {
+          p_household: data.household.id,
+          p_name: clean,
+          p_id: null,
+        },
+      }],
     }
   }
   const item = { id: uid(), name: clean, done: false, sortOrder: nextOrder(data.groceries) }
   return {
     data: { ...data, groceries: [...data.groceries, item] },
-    changes: [{ type: 'insert', table: 'grocery_items', row: groceryToRow(item, data.household.id) }],
+    changes: [{
+      type: 'rpc',
+      fn: 'add_grocery',
+      args: {
+        p_household: data.household.id,
+        p_name: clean,
+        p_id: item.id,
+      },
+    }],
   }
 }
 
