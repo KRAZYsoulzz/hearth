@@ -50,6 +50,7 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       assistantName: stored.household.assistantName || 'House Pip',
       debriefStyle: stored.household.debriefStyle === 'brief' ? 'brief' : 'detailed',
       debriefIncludeTomorrow: stored.household.debriefIncludeTomorrow !== false,
+      honeyDoLabel: stored.household.honeyDoLabel || 'Honey-Do List',
     },
     people: stored.people.map((person) => ({
       ...person,

@@ -49,7 +49,7 @@ When a Grok Bot is deployed for a household, it should execute the following set
 3. **Fetch Household Context**:
    - `GET /rest/v1/people?household_id=eq.<HOUSEHOLD_ID>&select=id,name,color,avatar`
      *(Know who lives here: e.g., Lolly, Pop, Katie, Granny).*
-   - `GET /rest/v1/households?id=eq.<HOUSEHOLD_ID>&select=name,assistant_name,debrief_style,debrief_include_tomorrow`
+   - `GET /rest/v1/households?id=eq.<HOUSEHOLD_ID>&select=name,assistant_name,debrief_style,debrief_include_tomorrow,honey_do_label`
      *(Read the family's preferred debrief style and preferences).*
 4. **Post Welcome Note (if new)**:
    Insert an introduction in `assistant_notes`:
@@ -138,6 +138,8 @@ The bot **MUST** check `debrief_style` and `debrief_include_tomorrow` from `hous
 
 ### C. Honey-Do List (`honey_do_items`, `honey_do_details`)
 Assistants authenticate as household members via `join_household`, so the `is_member` RLS policy already allows them to read honey-do items, insert details, and update notes without needing the service role.
+
+The list is configured per household via `households.honey_do_label` (default `'Honey-Do List'`). Assistants must always refer to the list by the household's configured label (e.g. some households call it "Honey Dew List").
 
 #### 1. Fetch Honey-Do items and their details:
 ```http
