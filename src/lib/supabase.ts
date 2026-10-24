@@ -357,12 +357,17 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
     .select(`${EVENT_SYNC}, households!events_household_id_fkey(name), people(name)`)
     .or(filter)
   if (!withJoinSync.error) {
-    const formatted = ((withJoinSync.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
+    const rows = (withJoinSync.data as unknown as Record<string, unknown>[]) ?? []
+    const hhNames = rows.some((row) => !((row.households as { name?: string } | undefined)?.name) && row.household_id)
+      ? await loadFamilyHouseholdMap()
+      : null
+    const formatted = rows.map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
       const p = row.people as { name?: string } | undefined
+      const hhId = String(row.household_id ?? '')
       return attachShares({
         ...row,
-        household_name: hh?.name,
+        household_name: hh?.name || hhNames?.get(hhId),
         person_name: p?.name,
       })
     })
@@ -375,7 +380,14 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
       .select(EVENT_SYNC)
       .or(filter)
     if (!withoutJoinSync.error) {
-      const formatted = ((withoutJoinSync.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
+      const hhNames = await loadFamilyHouseholdMap()
+      const formatted = ((withoutJoinSync.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
+        const hhId = String(row.household_id ?? '')
+        return attachShares({
+          ...row,
+          household_name: hhNames.get(hhId),
+        })
+      })
       return { rows: formatted, extras: true }
     }
   }
@@ -385,11 +397,16 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
     .select(`${EVENT_SHARED}, households!events_household_id_fkey(name)`)
     .or(filter)
   if (!withJoin.error) {
-    const formatted = ((withJoin.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
+    const rows = (withJoin.data as unknown as Record<string, unknown>[]) ?? []
+    const hhNames = rows.some((row) => !((row.households as { name?: string } | undefined)?.name) && row.household_id)
+      ? await loadFamilyHouseholdMap()
+      : null
+    const formatted = rows.map((row: Record<string, unknown>) => {
       const hh = row.households as { name?: string } | undefined
+      const hhId = String(row.household_id ?? '')
       return attachShares({
         ...row,
-        household_name: hh?.name,
+        household_name: hh?.name || hhNames?.get(hhId),
       })
     })
     return { rows: formatted, extras: true }
@@ -401,7 +418,14 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
       .select(EVENT_SHARED)
       .or(filter)
     if (!withoutJoin.error) {
-      const formatted = ((withoutJoin.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
+      const hhNames = await loadFamilyHouseholdMap()
+      const formatted = ((withoutJoin.data as unknown as Record<string, unknown>[]) ?? []).map((row: Record<string, unknown>) => {
+        const hhId = String(row.household_id ?? '')
+        return attachShares({
+          ...row,
+          household_name: hhNames.get(hhId),
+        })
+      })
       return { rows: formatted, extras: true }
     }
   }
@@ -418,15 +442,28 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
   return { rows: formatted, extras: false }
 }
 
+async function loadFamilyHouseholdMap(): Promise<Map<string, string>> {
+  const map = new Map<string, string>()
+  try {
+    const rpc = await supabase.rpc('list_family_households')
+    if (!rpc.error && Array.isArray(rpc.data)) {
+      for (const h of rpc.data as { id?: string; name?: string }[]) {
+        if (h && typeof h.id === 'string' && typeof h.name === 'string') {
+          map.set(h.id, h.name)
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return map
+}
+
 export async function fetchOtherHouseholds(currentHouseholdId: string): Promise<{ id: string; name: string }[]> {
   try {
     const rpc = await supabase.rpc('list_family_households')
     if (!rpc.error && Array.isArray(rpc.data)) {
       return rpc.data.filter((h: { id: string }) => h.id !== currentHouseholdId)
-    }
-    const { data, error } = await supabase.from('households').select('id, name').neq('id', currentHouseholdId).order('name')
-    if (!error && Array.isArray(data)) {
-      return data
     }
     return []
   } catch {
@@ -458,13 +495,7 @@ async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: 
 
 export async function fetchSharedRecipes(_currentHouseholdId?: string): Promise<Recipe[]> {
   try {
-    const hhNames = new Map<string, string>()
-    const rpc = await supabase.rpc('list_family_households')
-    if (!rpc.error && Array.isArray(rpc.data)) {
-      for (const h of rpc.data as { id: string; name: string }[]) {
-        hhNames.set(h.id, h.name)
-      }
-    }
+    const hhNames = await loadFamilyHouseholdMap()
 
     const result = await supabase
       .from('recipes')
