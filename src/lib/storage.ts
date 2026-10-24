@@ -143,6 +143,28 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       revokedAt: feed.revokedAt ?? null,
     })),
     syncIgnores: stored.syncIgnores ?? [],
+    honeyDoItems: (stored.honeyDoItems ?? []).map((item) => ({
+      ...item,
+      done: Boolean(item.done),
+      doneAt: item.doneAt ?? null,
+      createdBy: item.createdBy ?? null,
+      createdAt: item.createdAt ?? new Date().toISOString(),
+      notes: item.notes ?? '',
+    })),
+    honeyDoDetails: (stored.honeyDoDetails ?? []).map((detail) => ({
+      ...detail,
+      kind: detail.kind === 'part' || detail.kind === 'link' ? detail.kind : 'note',
+      body: detail.body ?? null,
+      partName: detail.partName ?? null,
+      partNumber: detail.partNumber ?? null,
+      whereToBuy: detail.whereToBuy ?? null,
+      linkTitle: detail.linkTitle ?? null,
+      url: detail.url ?? null,
+      addedByType: detail.addedByType === 'assistant' ? 'assistant' : 'person',
+      addedByName: detail.addedByName ?? null,
+      personId: detail.personId ?? null,
+      createdAt: detail.createdAt ?? new Date().toISOString(),
+    })),
   }
 }
 

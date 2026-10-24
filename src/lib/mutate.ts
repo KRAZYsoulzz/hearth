@@ -5,6 +5,8 @@ import {
   eventToRow,
   calendarFeedToRow,
   groceryToRow,
+  honeyDoDetailToRow,
+  honeyDoItemToRow,
   pushDeviceToRow,
   recipeToRow,
   instanceToRow,
@@ -24,6 +26,10 @@ import type {
   EventSource,
   ChoreInstance,
   Data,
+  HoneyDoDetail,
+  HoneyDoDetailAddedByType,
+  HoneyDoDetailKind,
+  HoneyDoItem,
   Household,
   Meal,
   Message,
@@ -992,6 +998,168 @@ export function removeReminder(data: Data, id: string): Result {
   return {
     data: { ...data, reminders: data.reminders.filter((reminder) => reminder.id !== id) },
     changes: [{ type: 'delete', table: 'reminders', id }],
+  }
+}
+
+export function addHoneyDoItem(data: Data, input: { title: string; createdBy?: string | null }): Result {
+  const clean = input.title.trim()
+  if (!clean || clean.length > 200) return fail(data, 'Title must be between 1 and 200 characters.')
+  const item: HoneyDoItem = {
+    id: uid(),
+    householdId: data.household.id,
+    title: clean,
+    done: false,
+    doneAt: null,
+    createdBy: input.createdBy ?? null,
+    createdAt: new Date().toISOString(),
+    notes: '',
+  }
+  return {
+    data: {
+      ...data,
+      honeyDoItems: [item, ...data.honeyDoItems],
+    },
+    changes: [{
+      type: 'insert',
+      table: 'honey_do_items',
+      row: honeyDoItemToRow(item, data.household.id),
+    }],
+  }
+}
+
+export function toggleHoneyDoItem(data: Data, id: string): Result {
+  const current = data.honeyDoItems.find((item) => item.id === id)
+  if (!current) return fail(data, 'Item not found.')
+  const done = !current.done
+  const doneAt = done ? new Date().toISOString() : null
+  const next: HoneyDoItem = { ...current, done, doneAt }
+  return {
+    data: {
+      ...data,
+      honeyDoItems: data.honeyDoItems.map((item) => (item.id === id ? next : item)),
+    },
+    changes: [{
+      type: 'update',
+      table: 'honey_do_items',
+      id,
+      patch: { done, done_at: doneAt },
+    }],
+  }
+}
+
+export function clearDoneHoneyDoItems(data: Data): Result {
+  const done = data.honeyDoItems.filter((item) => item.done)
+  if (done.length === 0) return { data, changes: [] }
+  const doneIds = new Set(done.map((item) => item.id))
+  return {
+    data: {
+      ...data,
+      honeyDoItems: data.honeyDoItems.filter((item) => !item.done),
+      honeyDoDetails: data.honeyDoDetails.filter((detail) => !doneIds.has(detail.itemId)),
+    },
+    changes: done.map((item) => ({
+      type: 'delete',
+      table: 'honey_do_items',
+      id: item.id,
+    })),
+  }
+}
+
+export function updateHoneyDoNotes(data: Data, id: string, notes: string): Result {
+  const current = data.honeyDoItems.find((item) => item.id === id)
+  if (!current) return fail(data, 'Item not found.')
+  if (current.notes === notes) return { data, changes: [] }
+  const next: HoneyDoItem = { ...current, notes }
+  return {
+    data: {
+      ...data,
+      honeyDoItems: data.honeyDoItems.map((item) => (item.id === id ? next : item)),
+    },
+    changes: [{
+      type: 'update',
+      table: 'honey_do_items',
+      id,
+      patch: { notes },
+    }],
+  }
+}
+
+export type HoneyDoDetailInput = {
+  itemId: string
+  kind: HoneyDoDetailKind
+  body?: string | null
+  partName?: string | null
+  partNumber?: string | null
+  whereToBuy?: string | null
+  linkTitle?: string | null
+  url?: string | null
+  addedByType?: HoneyDoDetailAddedByType
+  addedByName?: string | null
+  personId?: string | null
+}
+
+export function addHoneyDoDetail(data: Data, input: HoneyDoDetailInput): Result {
+  const item = data.honeyDoItems.find((i) => i.id === input.itemId)
+  if (!item) return fail(data, 'Honey-Do item not found.')
+
+  if (input.kind === 'note' && (!input.body || !input.body.trim())) {
+    return fail(data, 'Note body is required.')
+  }
+  if (input.kind === 'part' && (!input.partName || !input.partName.trim())) {
+    return fail(data, 'Part name is required.')
+  }
+  if (input.kind === 'link' && (!input.url || !input.url.trim())) {
+    return fail(data, 'URL is required.')
+  }
+
+  const detail: HoneyDoDetail = {
+    id: uid(),
+    householdId: data.household.id,
+    itemId: input.itemId,
+    kind: input.kind,
+    body: input.body?.trim() ?? null,
+    partName: input.partName?.trim() ?? null,
+    partNumber: input.partNumber?.trim() ?? null,
+    whereToBuy: input.whereToBuy?.trim() ?? null,
+    linkTitle: input.linkTitle?.trim() ?? null,
+    url: input.url?.trim() ?? null,
+    addedByType: input.addedByType ?? 'person',
+    addedByName: input.addedByName?.trim() ?? null,
+    personId: input.personId ?? null,
+    createdAt: new Date().toISOString(),
+  }
+
+  return {
+    data: {
+      ...data,
+      honeyDoDetails: [...data.honeyDoDetails, detail],
+    },
+    changes: [{
+      type: 'insert',
+      table: 'honey_do_details',
+      row: honeyDoDetailToRow(detail, data.household.id),
+    }],
+  }
+}
+
+export function removeHoneyDoItem(data: Data, id: string): Result {
+  return {
+    data: {
+      ...data,
+      honeyDoItems: data.honeyDoItems.filter((item) => item.id !== id),
+      honeyDoDetails: data.honeyDoDetails.filter((detail) => detail.itemId !== id),
+    },
+    changes: [{ type: 'delete', table: 'honey_do_items', id }],
+  }
+}
+
+export function removeHoneyDoDetail(data: Data, id: string): Result {
+  return {
+    data: {
+      ...data,
+      honeyDoDetails: data.honeyDoDetails.filter((detail) => detail.id !== id),
+    },
+    changes: [{ type: 'delete', table: 'honey_do_details', id }],
   }
 }
 

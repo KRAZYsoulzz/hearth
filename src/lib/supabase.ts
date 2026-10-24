@@ -5,6 +5,8 @@ import {
   mapChore,
   mapEvent,
   mapGrocery,
+  mapHoneyDoDetail,
+  mapHoneyDoItem,
   mapInstance,
   mapMeal,
   mapMessage,
@@ -235,7 +237,7 @@ async function loadHousehold(householdId: string): Promise<Household> {
 }
 
 export async function fetchAll(householdId: string): Promise<Data> {
-  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals, syncIgnores] = await Promise.all([
+  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals, syncIgnores, honeyDo] = await Promise.all([
     loadHousehold(householdId),
     loadPeople(householdId),
     supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
@@ -249,6 +251,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadRecipes(householdId),
     loadSignals(householdId),
     loadSyncIgnores(householdId),
+    loadHoneyDo(householdId),
   ])
   const error = [chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
@@ -268,6 +271,38 @@ export async function fetchAll(householdId: string): Promise<Data> {
     pushDevices: signals.devices.map((row) => mapPushDevice(row as never)),
     calendarFeeds: signals.feeds.map((row) => mapCalendarFeed(row as never)),
     syncIgnores,
+    honeyDoItems: honeyDo.items.map((row) => mapHoneyDoItem(row as never)),
+    honeyDoDetails: honeyDo.details.map((row) => mapHoneyDoDetail(row as never)),
+  }
+}
+
+async function loadHoneyDo(householdId: string): Promise<{ items: unknown[]; details: unknown[]; ok: boolean }> {
+  try {
+    const itemsRes = await supabase
+      .from('honey_do_items')
+      .select('id, household_id, title, done, done_at, created_by, created_at, notes')
+      .eq('household_id', householdId)
+      .order('created_at', { ascending: false })
+    if (itemsRes.error) {
+      if (isMissingTable(itemsRes.error) || isMissingRelation(itemsRes.error) || isMissingColumn(itemsRes.error)) {
+        return { items: [], details: [], ok: false }
+      }
+      throw itemsRes.error
+    }
+    const detailsRes = await supabase
+      .from('honey_do_details')
+      .select('id, household_id, item_id, kind, body, part_name, part_number, where_to_buy, link_title, url, added_by_type, added_by_name, person_id, created_at')
+      .eq('household_id', householdId)
+      .order('created_at', { ascending: true })
+    if (detailsRes.error) {
+      if (isMissingTable(detailsRes.error) || isMissingRelation(detailsRes.error) || isMissingColumn(detailsRes.error)) {
+        return { items: itemsRes.data ?? [], details: [], ok: false }
+      }
+      throw detailsRes.error
+    }
+    return { items: itemsRes.data ?? [], details: detailsRes.data ?? [], ok: true }
+  } catch {
+    return { items: [], details: [], ok: false }
   }
 }
 
@@ -572,7 +607,7 @@ export async function applyChange(change: Change, householdId: string) {
     }
     const { error } = await supabase.from(change.table).delete().eq('id', change.id)
     if (error) {
-      if ((change.table === 'recipes' || change.table === 'push_subscriptions' || change.table === 'calendar_feeds') && (isMissingTable(error) || isMissingColumn(error))) {
+      if ((change.table === 'recipes' || change.table === 'push_subscriptions' || change.table === 'calendar_feeds' || change.table === 'honey_do_items' || change.table === 'honey_do_details') && (isMissingTable(error) || isMissingColumn(error))) {
         throw new Error(change.table === 'recipes' && isMissingRelation(error) ? MIGRATION : migrationMessage(change.table))
       }
       throw error
@@ -625,6 +660,7 @@ const EXTRA_KEYS: Record<string, string[]> = {
 function migrationMessage(table: string): string {
   if (table === 'people' || table === 'push_subscriptions' || table === 'calendar_feeds') return MIGRATION_SIGNALS
   if (table === 'recipes') return MIGRATION_CARD
+  if (table === 'honey_do_items' || table === 'honey_do_details') return 'The Honey-Do migration (023_honey_do.sql) has not been applied to Supabase yet.'
   return MIGRATION
 }
 
@@ -653,7 +689,7 @@ function withoutExtras(table: string, row: Record<string, unknown>): Record<stri
 }
 
 function needsMigration(error: QueryError, table: string): boolean {
-  if (table === 'recipes' || table === 'push_subscriptions' || table === 'calendar_feeds' || table === 'people') {
+  if (table === 'recipes' || table === 'push_subscriptions' || table === 'calendar_feeds' || table === 'people' || table === 'honey_do_items' || table === 'honey_do_details') {
     return isMissingTable(error) || isMissingColumn(error)
   }
   return isMissingColumn(error)
@@ -776,7 +812,7 @@ export async function recipePhotoUrl(path: string): Promise<string | null> {
   return signed.data.signedUrl
 }
 
-const realtimeTables = ['people', 'chores', 'chore_instances', 'meals', 'grocery_items', 'events', 'messages', 'assistant_notes', 'reminders', 'event_shares'] as const
+const realtimeTables = ['people', 'chores', 'chore_instances', 'meals', 'grocery_items', 'events', 'messages', 'assistant_notes', 'reminders', 'event_shares', 'honey_do_items', 'honey_do_details'] as const
 
 export function subscribe(householdId: string, onChange: () => void): () => void {
   let timer = 0

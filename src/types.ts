@@ -218,6 +218,37 @@ export type CalendarFeed = {
 
 export type DebriefStyle = 'detailed' | 'brief'
 
+export type HoneyDoDetailKind = 'note' | 'part' | 'link'
+export type HoneyDoDetailAddedByType = 'person' | 'assistant'
+
+export type HoneyDoDetail = {
+  id: string
+  householdId?: string
+  itemId: string
+  kind: HoneyDoDetailKind
+  body?: string | null
+  partName?: string | null
+  partNumber?: string | null
+  whereToBuy?: string | null
+  linkTitle?: string | null
+  url?: string | null
+  addedByType: HoneyDoDetailAddedByType
+  addedByName?: string | null
+  personId?: string | null
+  createdAt: string
+}
+
+export type HoneyDoItem = {
+  id: string
+  householdId?: string
+  title: string
+  done: boolean
+  doneAt: string | null
+  createdBy: string | null
+  createdAt: string
+  notes: string
+}
+
 export type Household = {
   id: string
   name: string
@@ -241,6 +272,8 @@ export type Data = {
   pushDevices: PushDevice[]
   calendarFeeds: CalendarFeed[]
   syncIgnores: string[]
+  honeyDoItems: HoneyDoItem[]
+  honeyDoDetails: HoneyDoDetail[]
 }
 
 export function isAvatar(value: string): value is AvatarId {
