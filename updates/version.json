@@ -1,8 +1,8 @@
 {
-  "version": "1.2.7",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.7",
-  "releaseNotes": "Fix week bar to 7 days (Sunday to Saturday) matching standard calendar",
+  "version": "1.2.8",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.8",
+  "releaseNotes": "Honey-Do list on the Chores page with item details; per-household list label; tab bar clearance and checkbox fixes",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-24",
-  "checksum": "f8508bf88bbdfde110a91fd8c39effc67b230ad6d6003dd3128982752f199386"
+  "checksum": "6e3239b58d1b351b37ca38c741c4172a916bf90db54d556208f09f475c8c38db"
 }
