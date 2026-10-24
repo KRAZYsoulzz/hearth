@@ -255,6 +255,7 @@ export type Household = {
   assistantName?: string
   debriefStyle?: DebriefStyle
   debriefIncludeTomorrow?: boolean
+  honeyDoLabel?: string
 }
 
 export type Data = {

@@ -119,6 +119,7 @@ function HoneyDoSection() {
 
   if (!data) return null
 
+  const label = data.household.honeyDoLabel?.trim() || 'Honey-Do List'
   const items = data.honeyDoItems ?? []
   const openItems = items.filter((item) => !item.done)
   const doneItems = items.filter((item) => item.done)
@@ -136,14 +137,14 @@ function HoneyDoSection() {
   return (
     <section className="stack" style={{ marginTop: '24px', gap: '12px' }}>
       <div className="section-row">
-        <h3 className="subhead" style={{ margin: 0 }}>Honey-Do</h3>
+        <h3 className="subhead" style={{ margin: 0 }}>{label}</h3>
       </div>
 
       <form className="composer" onSubmit={handleAdd}>
         <input
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
-          placeholder="Add a Honey-Do item…"
+          placeholder={`Add to ${label}...`}
           aria-label="Honey-Do item"
         />
         <button className="btn" type="submit">Add</button>

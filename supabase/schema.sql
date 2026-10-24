@@ -23,6 +23,8 @@ create table if not exists public.households (
   created_at timestamptz not null default now()
 );
 
+alter table public.households add column if not exists honey_do_label text not null default 'Honey-Do List' check (length(btrim(honey_do_label)) between 1 and 40);
+
 create table if not exists public.household_members (
   household_id uuid not null references public.households (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -549,6 +551,8 @@ revoke all on table public.reminders from anon, authenticated;
 
 grant select (id, name, created_at) on public.households to authenticated;
 grant update (name) on public.households to authenticated;
+-- households uses column-level grants (see 012_member_bot_posts.sql), so members/bots need this to read it:
+grant select (honey_do_label) on public.households to authenticated;
 grant select on public.household_members to authenticated;
 grant select, insert, update, delete on public.people to authenticated;
 grant select, insert, update, delete on public.chores to authenticated;

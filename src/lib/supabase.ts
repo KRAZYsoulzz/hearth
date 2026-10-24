@@ -212,7 +212,7 @@ export function onSchemaChange(listener: () => void): () => void {
 async function loadHousehold(householdId: string): Promise<Household> {
   const full = await supabase
     .from('households')
-    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label')
     .eq('id', householdId)
     .single()
   if (!full.error && full.data) {
@@ -222,8 +222,26 @@ async function loadHousehold(householdId: string): Promise<Household> {
       assistantName: (full.data.assistant_name as string) || 'House Pip',
       debriefStyle: (full.data.debrief_style as 'detailed' | 'brief') || 'detailed',
       debriefIncludeTomorrow: full.data.debrief_include_tomorrow !== false,
+      honeyDoLabel: (full.data.honey_do_label as string) || 'Honey-Do List',
     }
   }
+  if (!isMissingColumn(full.error)) throw full.error
+  const withoutLabel = await supabase
+    .from('households')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow')
+    .eq('id', householdId)
+    .single()
+  if (!withoutLabel.error && withoutLabel.data) {
+    return {
+      id: withoutLabel.data.id as string,
+      name: withoutLabel.data.name as string,
+      assistantName: (withoutLabel.data.assistant_name as string) || 'House Pip',
+      debriefStyle: (withoutLabel.data.debrief_style as 'detailed' | 'brief') || 'detailed',
+      debriefIncludeTomorrow: withoutLabel.data.debrief_include_tomorrow !== false,
+      honeyDoLabel: 'Honey-Do List',
+    }
+  }
+  if (!isMissingColumn(withoutLabel.error)) throw withoutLabel.error
   const base = await supabase.from('households').select('id, name').eq('id', householdId).single()
   if (base.error) throw base.error
   if (!base.data) throw new Error('The household row came back empty.')
@@ -233,6 +251,7 @@ async function loadHousehold(householdId: string): Promise<Household> {
     assistantName: 'House Pip',
     debriefStyle: 'detailed',
     debriefIncludeTomorrow: true,
+    honeyDoLabel: 'Honey-Do List',
   }
 }
 
