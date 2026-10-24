@@ -125,6 +125,8 @@ export function createSeed(): Data {
     pushDevices: [],
     calendarFeeds: [],
     syncIgnores: [],
+    honeyDoItems: [],
+    honeyDoDetails: [],
   }
 }
 

@@ -7,6 +7,10 @@ import type {
   Chore,
   ChoreInstance,
   GroceryItem,
+  HoneyDoDetail,
+  HoneyDoDetailAddedByType,
+  HoneyDoDetailKind,
+  HoneyDoItem,
   Meal,
   Message,
   CalendarFeed,
@@ -32,6 +36,8 @@ export type TableName =
   | 'push_subscriptions'
   | 'calendar_feeds'
   | 'event_shares'
+  | 'honey_do_items'
+  | 'honey_do_details'
 
 function asDays(value: unknown): number[] {
   if (!Array.isArray(value)) return []
@@ -463,5 +469,93 @@ export function calendarFeedToRow(feed: CalendarFeed, householdId: string) {
     include_chores: feed.includeChores,
     include_meals: feed.includeMeals,
     revoked_at: feed.revokedAt,
+  }
+}
+
+export function mapHoneyDoItem(row: {
+  id: string
+  household_id?: string
+  title: string
+  done?: boolean | null
+  done_at?: string | null
+  created_by?: string | null
+  created_at?: string
+  notes?: string | null
+}): HoneyDoItem {
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    title: row.title,
+    done: Boolean(row.done),
+    doneAt: row.done_at ?? null,
+    createdBy: row.created_by ?? null,
+    createdAt: row.created_at ?? new Date().toISOString(),
+    notes: row.notes ?? '',
+  }
+}
+
+export function honeyDoItemToRow(item: HoneyDoItem, householdId: string) {
+  return {
+    id: item.id,
+    household_id: householdId,
+    title: item.title,
+    done: item.done,
+    done_at: item.doneAt,
+    created_by: item.createdBy,
+    notes: item.notes,
+  }
+}
+
+export function mapHoneyDoDetail(row: {
+  id: string
+  household_id?: string
+  item_id: string
+  kind: string
+  body?: string | null
+  part_name?: string | null
+  part_number?: string | null
+  where_to_buy?: string | null
+  link_title?: string | null
+  url?: string | null
+  added_by_type?: string | null
+  added_by_name?: string | null
+  person_id?: string | null
+  created_at?: string
+}): HoneyDoDetail {
+  const kind: HoneyDoDetailKind = row.kind === 'part' || row.kind === 'link' ? row.kind : 'note'
+  const addedByType: HoneyDoDetailAddedByType = row.added_by_type === 'assistant' ? 'assistant' : 'person'
+  return {
+    id: row.id,
+    householdId: row.household_id,
+    itemId: row.item_id,
+    kind,
+    body: row.body ?? null,
+    partName: row.part_name ?? null,
+    partNumber: row.part_number ?? null,
+    whereToBuy: row.where_to_buy ?? null,
+    linkTitle: row.link_title ?? null,
+    url: row.url ?? null,
+    addedByType,
+    addedByName: row.added_by_name ?? null,
+    personId: row.person_id ?? null,
+    createdAt: row.created_at ?? new Date().toISOString(),
+  }
+}
+
+export function honeyDoDetailToRow(detail: HoneyDoDetail, householdId: string) {
+  return {
+    id: detail.id,
+    household_id: householdId,
+    item_id: detail.itemId,
+    kind: detail.kind,
+    body: detail.body ?? null,
+    part_name: detail.partName ?? null,
+    part_number: detail.partNumber ?? null,
+    where_to_buy: detail.whereToBuy ?? null,
+    link_title: detail.linkTitle ?? null,
+    url: detail.url ?? null,
+    added_by_type: detail.addedByType,
+    added_by_name: detail.addedByName ?? null,
+    person_id: detail.personId ?? null,
   }
 }
