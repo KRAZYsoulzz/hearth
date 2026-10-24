@@ -162,9 +162,10 @@ All recipe cards across all hearths must adhere to this consistent format so the
     "1 cup heavy cream",
     "2 cups fresh baby spinach",
     "1/2 cup grated parmesan cheese",
-    "Salt and cracked black pepper to taste"
+    "1/2 tsp salt",
+    "1/4 tsp cracked black pepper"
   ],
-  "steps": "Season chicken cutlets with salt and pepper.\nHeat olive oil in a skillet over medium-high heat and sear chicken 5-6 min per side until golden; remove and set aside.\nPULL| For sensitive stomachs, set aside half a cutlet before the garlic sauce.\nAdd minced garlic and sun-dried tomatoes to the skillet; sauté for 1 minute until fragrant.\nPour in heavy cream and bring to a gentle simmer, then stir in parmesan until smooth.\nFold in spinach until wilted, return chicken to skillet, and spoon sauce over top.\nTIP| Serve over angel hair pasta or warm crusty sourdough bread.",
+  "steps": "Season the 2 halved chicken cutlets with 1/2 tsp salt and 1/4 tsp pepper.\nHeat 1 tbsp olive oil in a skillet over medium-high heat and sear chicken 5-6 min per side until golden; remove and set aside.\nPULL| For sensitive stomachs, set aside half a cutlet before the garlic sauce.\nAdd the 3 cloves minced garlic and 1/2 cup sun-dried tomatoes to the skillet; sauté for 1 minute until fragrant.\nPour in 1 cup heavy cream and bring to a gentle simmer, then stir in 1/2 cup parmesan until smooth.\nFold in 2 cups spinach until wilted, return chicken to skillet, and spoon sauce over top.\nServe over angel hair pasta or warm crusty sourdough bread.\nTIP|Store leftovers covered up to 3 days; reheat gently in a skillet 3–4 min with 1–2 Tbsp water.",
   "footer": "Made with love by Chef Barnaby 🧡",
   "is_shared": false
 }
@@ -181,6 +182,11 @@ All recipe cards across all hearths must adhere to this consistent format so the
 4. **Sharing (`is_shared`)**:
    - Defaults to `false` (private to this household).
    - Set to `true` when the user asks to share the recipe with the rest of the family / other hearths.
+5. **Amounts in every step (required)**: Every step names the exact amount of each ingredient it uses, e.g. "Toss the 1.5 lb potatoes with 2 Tbsp olive oil, 1 tsp garlic powder, ¾ tsp salt & ¼ tsp pepper." Never write "half the butter", "a pat", "a pinch", "to taste" or "the rest of the seasoning". If an ingredient is split across steps, give each step's share in that step.
+6. **Ingredients match the steps**: The ingredient list's totals must equal the sum of the amounts used in the steps, including salt, butter and oil used in side dishes. List split uses on separate lines with an *italics* note, e.g. "2 Tbsp olive oil *(potatoes)*" and "2 Tbsp salted butter, melted *(steak & beans)*". Prep words in the list must match the steps (e.g. *whole* if the steps cut them later).
+7. **Italics notes**: Put every note on an ingredient in `*italics*`, e.g. `*(for Alexa)*`, `*(corn)*`, `*diced*`. Never use HTML tags like <i>.
+8. **Last step is a TIP|**: The final step is always a `TIP|` line, usually how to store or reheat leftovers, e.g. `TIP|Store leftovers; reheat in a skillet 3–4 min.`
+9. **Proofread** each card against rules 5–8 before saving it.
 
 ---
 
