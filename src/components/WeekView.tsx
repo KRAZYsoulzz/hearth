@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, weekdayIndex } from '../dates.ts'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref } from '../lib/storage.ts'
@@ -159,7 +159,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       </ul>
       <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates.</p>
       <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
-      <Sheet open={Boolean(draft)} title={draft?.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id ? 'Shared plan' : draft?.id ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
+      <Sheet open={Boolean(draft)} title={draft?.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>
     </div>
@@ -168,6 +168,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
 
 export type Draft = {
   id?: string
+  isNew?: boolean
   title: string
   personId: string | null
   startTime: string
@@ -182,6 +183,7 @@ export type Draft = {
   exceptionDates: string[]
   shareScope: ShareScope
   sharedWithHouseholdId: string | null
+  sharedWithHouseholdIds?: string[]
   ownerHouseholdId?: string
   ownerHouseholdName?: string
   personName?: string
@@ -200,6 +202,8 @@ function DinnerMark() {
 
 export function blank(selected: string): Draft {
   return {
+    id: crypto.randomUUID(),
+    isNew: true,
     title: '',
     personId: null,
     startTime: '09:00',
@@ -214,12 +218,15 @@ export function blank(selected: string): Draft {
     exceptionDates: [],
     shareScope: 'private',
     sharedWithHouseholdId: null,
+    sharedWithHouseholdIds: [],
   }
 }
 
 export function fromEvent(event: CalendarEvent, selected: string): Draft {
+  const shareScope = event.shareScope === 'global' ? 'multi' : (event.shareScope ?? 'private')
   return {
     id: event.id,
+    isNew: false,
     title: event.title,
     personId: event.personId,
     startTime: event.startTime ?? '',
@@ -232,8 +239,9 @@ export function fromEvent(event: CalendarEvent, selected: string): Draft {
     allDay: event.allDay,
     endDate: event.endDate ?? '',
     exceptionDates: event.exceptionDates,
-    shareScope: event.shareScope ?? 'private',
+    shareScope,
     sharedWithHouseholdId: event.sharedWithHouseholdId ?? null,
+    sharedWithHouseholdIds: event.sharedWithHouseholdIds ?? [],
     ownerHouseholdId: event.ownerHouseholdId,
     ownerHouseholdName: event.ownerHouseholdName,
     personName: event.personName,
@@ -247,12 +255,15 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
   const api = useHousehold()
   const people = api.data?.people ?? []
   const myHouseholdId = api.data?.household.id
-  const [draft, setDraft] = useState<Draft>(initial)
+  const [draft, setDraft] = useState<Draft>(() => (initial.id ? initial : { ...initial, id: crypto.randomUUID() }))
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [otherHouseholds, setOtherHouseholds] = useState<Array<{ id: string; name: string }>>([])
   const isRepeatingEvent = !draft.justThisDate && draft.days.length > 0
   const [syncEnabled, setSyncEnabled] = useState(() => draft.shareScope !== 'private')
   const [selectedHouseholdIds, setSelectedHouseholdIds] = useState<string[]>(() => {
+    if (draft.sharedWithHouseholdIds && draft.sharedWithHouseholdIds.length > 0) return draft.sharedWithHouseholdIds
     if (draft.shareScope === 'household' && draft.sharedWithHouseholdId) return [draft.sharedWithHouseholdId]
     return []
   })
@@ -263,16 +274,21 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
     if (myHouseholdId) {
       fetchOtherHouseholds(myHouseholdId).then((hh) => {
         setOtherHouseholds(hh)
-        if (draft.shareScope === 'global') {
-          setSelectedHouseholdIds(hh.map((h) => h.id))
+        if (draft.shareScope === 'global' || draft.shareScope === 'multi') {
+          if (draft.sharedWithHouseholdIds && draft.sharedWithHouseholdIds.length > 0) {
+            setSelectedHouseholdIds(draft.sharedWithHouseholdIds)
+          } else {
+            setSelectedHouseholdIds(hh.map((h) => h.id))
+          }
         }
       }).catch(() => {})
     }
   }, [myHouseholdId])
 
   return (
-    <form className="stack" onSubmit={(event) => {
+    <form className="stack" onSubmit={async (event) => {
       event.preventDefault()
+      if (savingRef.current) return
       if (isSharedFromOther) {
         onClose()
         return
@@ -294,36 +310,47 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
         setError('Please select a family to share this plan with.')
         return
       }
-      const err = api.saveEvent({
-        id: draft.id,
-        title,
-        personId: draft.personId,
-        startTime: draft.allDay ? null : draft.startTime || null,
-        endTime: draft.allDay ? null : draft.endTime || null,
-        leaveTime: draft.allDay ? null : draft.leaveTime || null,
-        notes: draft.notes,
-        daysOfWeek: draft.justThisDate ? [] : draft.days,
-        eventDate: draft.justThisDate ? draft.startDate || selected : null,
-        allDay: draft.allDay,
-        endDate: draft.endDate || null,
-        exceptionDates: draft.exceptionDates,
-        shareScope: draft.shareScope,
-        sharedWithHouseholdId: draft.shareScope === 'household' ? draft.sharedWithHouseholdId : null,
-        source: draft.source,
-        externalId: draft.externalId,
-        externalCalendarId: draft.externalCalendarId,
-      })
-      if (err) {
-        setError(err)
-        return
+      savingRef.current = true
+      setSaving(true)
+      try {
+        const err = await api.saveEvent({
+          id: draft.id,
+          title,
+          personId: draft.personId,
+          startTime: draft.allDay ? null : draft.startTime || null,
+          endTime: draft.allDay ? null : draft.endTime || null,
+          leaveTime: draft.allDay ? null : draft.leaveTime || null,
+          notes: draft.notes,
+          daysOfWeek: draft.justThisDate ? [] : draft.days,
+          eventDate: draft.justThisDate ? draft.startDate || selected : null,
+          allDay: draft.allDay,
+          endDate: draft.endDate || null,
+          exceptionDates: draft.exceptionDates,
+          shareScope: draft.shareScope === 'global' ? 'multi' : draft.shareScope,
+          sharedWithHouseholdId: draft.shareScope === 'household' ? draft.sharedWithHouseholdId : null,
+          sharedWithHouseholdIds: draft.shareScope === 'multi' ? (draft.sharedWithHouseholdIds && draft.sharedWithHouseholdIds.length > 0 ? draft.sharedWithHouseholdIds : selectedHouseholdIds) : [],
+          source: draft.source,
+          externalId: draft.externalId,
+          externalCalendarId: draft.externalCalendarId,
+        })
+        if (err) {
+          setError(err)
+          savingRef.current = false
+          setSaving(false)
+          return
+        }
+        onClose()
+      } catch (e) {
+        savingRef.current = false
+        setSaving(false)
+        throw e
       }
-      onClose()
     }}>
       {isSharedFromOther && (
         <div className="banner alert">
           <div>
             <strong>Shared by {draft.ownerHouseholdName || 'another family'}</strong>
-            <span>{draft.shareScope === 'global' ? '🌐 Global calendar plan' : '👥 Shared specifically with your hearth'}. Read-only.</span>
+            <span>{draft.shareScope === 'multi' || draft.shareScope === 'global' ? '👥 Shared with multiple families' : '👥 Shared specifically with your hearth'}. Read-only.</span>
           </div>
         </div>
       )}
@@ -337,14 +364,15 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
         onChange={(personId) => {
           if (isSharedFromOther) return
           const nextDraft: Draft = { ...draft, personId }
-          if (!draft.id && personId) {
+          if (draft.isNew && personId) {
             const pref = getPersonSyncPref(personId)
             if (pref.enabled && pref.householdIds.length > 0) {
               setSyncEnabled(true)
               setSelectedHouseholdIds(pref.householdIds)
-              const scope: ShareScope = pref.householdIds.length > 1 ? 'global' : 'household'
+              const scope: ShareScope = pref.householdIds.length > 1 ? 'multi' : 'household'
               nextDraft.shareScope = scope
               nextDraft.sharedWithHouseholdId = scope === 'household' ? pref.householdIds[0] : null
+              nextDraft.sharedWithHouseholdIds = scope === 'multi' ? pref.householdIds : []
             }
           }
           setDraft(nextDraft)
@@ -425,7 +453,7 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
               setSyncEnabled(enabled)
               setError(null)
               if (!enabled) {
-                setDraft({ ...draft, shareScope: 'private', sharedWithHouseholdId: null })
+                setDraft({ ...draft, shareScope: 'private', sharedWithHouseholdId: null, sharedWithHouseholdIds: [] })
               } else {
                 const ids =
                   selectedHouseholdIds.length > 0
@@ -434,11 +462,12 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
                     ? [otherHouseholds[0].id]
                     : []
                 setSelectedHouseholdIds(ids)
-                const scope: ShareScope = ids.length > 1 ? 'global' : 'household'
+                const scope: ShareScope = ids.length > 1 ? 'multi' : 'household'
                 setDraft({
                   ...draft,
                   shareScope: scope,
                   sharedWithHouseholdId: scope === 'household' ? ids[0] ?? null : null,
+                  sharedWithHouseholdIds: scope === 'multi' ? ids : [],
                 })
               }
             }}
@@ -447,13 +476,14 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
               setSelectedHouseholdIds(ids)
               setError(null)
               if (ids.length === 0) {
-                setDraft({ ...draft, shareScope: 'private', sharedWithHouseholdId: null })
+                setDraft({ ...draft, shareScope: 'private', sharedWithHouseholdId: null, sharedWithHouseholdIds: [] })
               } else {
-                const scope: ShareScope = ids.length > 1 ? 'global' : 'household'
+                const scope: ShareScope = ids.length > 1 ? 'multi' : 'household'
                 setDraft({
                   ...draft,
                   shareScope: scope,
                   sharedWithHouseholdId: scope === 'household' ? ids[0] ?? null : null,
+                  sharedWithHouseholdIds: scope === 'multi' ? ids : [],
                 })
               }
             }}
@@ -483,11 +513,12 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
           <button className="btn" type="button" onClick={onClose}>Close</button>
         ) : (
           <>
-            <button className="btn" type="submit">Save</button>
-            {draft.id && (
+            <button className="btn" type="submit" disabled={saving}>Save</button>
+            {!draft.isNew && draft.id && (
               <button
                 className="btn danger"
                 type="button"
+                disabled={saving}
                 onClick={async () => {
                   setError(null)
                   const isDeviceEvent = draft.source === 'device' || Boolean(draft.externalId)
