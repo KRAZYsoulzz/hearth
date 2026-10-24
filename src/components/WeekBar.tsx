@@ -3,7 +3,7 @@ import { WEEKDAY_INITIALS, WEEKDAY_NAMES, formatWeekLabel, weekdayIndex } from '
 export type DayMark = { count: number; done: boolean }
 
 export function WeekBar({ start, selected, today, marks, onSelect, onShift, onToday }: { start: string; selected: string; today: string; marks: Record<string, DayMark | undefined>; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
-  const days = Array.from({ length: 8 }, (_, index) => add(start, index))
+  const days = Array.from({ length: 7 }, (_, index) => add(start, index))
   return (
     <div className="week">
       <div className="weekbar">

@@ -16,7 +16,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const [adding, setAdding] = useState(false)
   const [groupByAisle, setGroupByAisle] = useState(true)
   if (!data) return null
-  const days = Array.from({ length: 8 }, (_, index) => addDays(weekStart, index))
+  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
   for (const day of days) {
     const count = data.meals.filter((meal) => meal.date === day).length
