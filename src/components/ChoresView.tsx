@@ -238,7 +238,7 @@ function HoneyDoItemCard({ item, details }: { item: HoneyDoItem; details: HoneyD
           type="checkbox"
           checked={item.done}
           onChange={() => api.toggleHoneyDoItem(item.id)}
-          style={{ width: '20px', height: '20px', margin: 0, cursor: 'pointer', flexShrink: 0 }}
+          style={{ margin: 0, cursor: 'pointer' }}
         />
         <span
           className={item.done ? 'struck' : ''}
