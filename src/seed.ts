@@ -90,6 +90,7 @@ export function createSeed(): Data {
       assistantName: 'House Pip',
       debriefStyle: 'detailed',
       debriefIncludeTomorrow: true,
+      honeyDoLabel: 'Honey-Do List',
     },
     people,
     chores,
@@ -125,6 +126,8 @@ export function createSeed(): Data {
     pushDevices: [],
     calendarFeeds: [],
     syncIgnores: [],
+    honeyDoItems: [],
+    honeyDoDetails: [],
   }
 }
 

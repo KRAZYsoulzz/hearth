@@ -9,7 +9,7 @@ This guide specifies how Grok Bot (or any single AI agent acting as the househol
 
 ## 1. Architecture & Identity
 
-Hearth is a multi-tenant family operating system. Each family has its own `household_id`. Every table in Supabase (`people`, `chores`, `chore_instances`, `meals`, `recipes`, `events`, `reminders`, `messages`, `assistant_notes`) is partitioned by `household_id`.
+Hearth is a multi-tenant family operating system. Each family has its own `household_id`. Every table in Supabase (`people`, `chores`, `chore_instances`, `meals`, `recipes`, `events`, `reminders`, `messages`, `assistant_notes`, `honey_do_items`, `honey_do_details`) is partitioned by `household_id`.
 
 ### Bot Identity & Custom Name
 Not every Grok Bot is named "Pip". The bot can give itself whatever name the family chooses (e.g., *Barnaby*, *Penny*, *Jeeves*, *Pip*, *Chef Mom*).
@@ -49,7 +49,7 @@ When a Grok Bot is deployed for a household, it should execute the following set
 3. **Fetch Household Context**:
    - `GET /rest/v1/people?household_id=eq.<HOUSEHOLD_ID>&select=id,name,color,avatar`
      *(Know who lives here: e.g., Lolly, Pop, Katie, Granny).*
-   - `GET /rest/v1/households?id=eq.<HOUSEHOLD_ID>&select=name,assistant_name,debrief_style,debrief_include_tomorrow`
+   - `GET /rest/v1/households?id=eq.<HOUSEHOLD_ID>&select=name,assistant_name,debrief_style,debrief_include_tomorrow,honey_do_label`
      *(Read the family's preferred debrief style and preferences).*
 4. **Post Welcome Note (if new)**:
    Insert an introduction in `assistant_notes`:
@@ -133,6 +133,71 @@ The bot **MUST** check `debrief_style` and `debrief_include_tomorrow` from `hous
      - 📅 **Schedule**: Today's calendar events and any overlaps.
 3. **`debrief_include_tomorrow: true`**:
    - Append a brief "Looking ahead to tomorrow" preview at the end of the note so the house is never caught by surprise.
+
+---
+
+### C. Honey-Do List (`honey_do_items`, `honey_do_details`)
+Assistants authenticate as household members via `join_household`, so the `is_member` RLS policy already allows them to read honey-do items, insert details, and update notes without needing the service role.
+
+The list is configured per household via `households.honey_do_label` (default `'Honey-Do List'`). Assistants must always refer to the list by the household's configured label (e.g. some households call it "Honey Dew List").
+
+#### 1. Fetch Honey-Do items and their details:
+```http
+GET /rest/v1/honey_do_items?household_id=eq.<HOUSEHOLD_ID>&select=*,honey_do_details(*)
+```
+
+#### 2. Add details to an item (`honey_do_details`):
+Bots can add notes, replacement parts, or how-to guides/links to any Honey-Do item. Always provide `added_by_type: "assistant"` and `added_by_name = <ASSISTANT_NAME>`.
+
+- **Note**:
+  ```http
+  POST /rest/v1/honey_do_details
+  {
+    "household_id": "<HOUSEHOLD_ID>",
+    "item_id": "<ITEM_ID>",
+    "kind": "note",
+    "body": "Turn off main water shutoff under the sink before replacing the cartridge.",
+    "added_by_type": "assistant",
+    "added_by_name": "Barnaby"
+  }
+  ```
+
+- **Part**:
+  ```http
+  POST /rest/v1/honey_do_details
+  {
+    "household_id": "<HOUSEHOLD_ID>",
+    "item_id": "<ITEM_ID>",
+    "kind": "part",
+    "part_name": "Moen 1222 One-Handle Posi-Temp Cartridge",
+    "part_number": "1222",
+    "where_to_buy": "https://www.homedepot.com/p/Moen-Posi-Temp-Pressure-Balanced-Shower-Cartridge-1222/100056157",
+    "added_by_type": "assistant",
+    "added_by_name": "Barnaby"
+  }
+  ```
+
+- **Link**:
+  ```http
+  POST /rest/v1/honey_do_details
+  {
+    "household_id": "<HOUSEHOLD_ID>",
+    "item_id": "<ITEM_ID>",
+    "kind": "link",
+    "link_title": "How to Replace a Moen Shower Cartridge (Step-by-Step)",
+    "url": "https://www.youtube.com/watch?v=example",
+    "added_by_type": "assistant",
+    "added_by_name": "Barnaby"
+  }
+  ```
+
+#### 3. Update notes on a Honey-Do item:
+```http
+PATCH /rest/v1/honey_do_items?id=eq.<ITEM_ID>&household_id=eq.<HOUSEHOLD_ID>
+{
+  "notes": "Checked the shutoff valve; ready for installation."
+}
+```
 
 ---
 

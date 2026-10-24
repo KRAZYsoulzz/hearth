@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { addDays, formatDayHeading } from '../dates.ts'
+import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
+import type { HoneyDoDetail, HoneyDoItem } from '../types.ts'
 import { ChoreCard, Empty, Sheet } from './bits.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
@@ -57,6 +59,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
           <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected)}>{chore.name}</button>
         ))}
       </div>
+      <HoneyDoSection />
       <Sheet open={open} title="Repeating chores" onClose={() => setOpen(false)}>
         <form className="stack" onSubmit={(event) => { event.preventDefault(); api.addChore({ name: draft.name, timesPerWeek: draft.times, durationMinutes: draft.minutes }); setDraft({ name: '', times: 1, minutes: 30 }) }}>
           <label>New chore
@@ -103,6 +106,415 @@ function ChoreEditor({ id, name, times, minutes }: { id: string; name: string; t
             <button className="text-btn" type="button" onClick={() => setConfirm(false)}>Keep</button>
           </>
         ) : <button className="text-btn" type="button" onClick={() => setConfirm(true)}>Remove</button>}
+      </div>
+    </form>
+  )
+}
+
+function HoneyDoSection() {
+  const api = useHousehold()
+  const data = api.data
+  const [newTitle, setNewTitle] = useState('')
+  const [showDone, setShowDone] = useState(false)
+
+  if (!data) return null
+
+  const label = data.household.honeyDoLabel?.trim() || 'Honey-Do List'
+  const items = data.honeyDoItems ?? []
+  const openItems = items.filter((item) => !item.done)
+  const doneItems = items.filter((item) => item.done)
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault()
+    const clean = newTitle.trim()
+    if (!clean) return
+    const speaker = localStorage.getItem('hearth.speaker')
+    const person = data.people.find((p) => p.id === speaker) ?? data.people[0] ?? null
+    api.addHoneyDoItem(clean, person?.id ?? null)
+    setNewTitle('')
+  }
+
+  return (
+    <section className="stack" style={{ marginTop: '24px', gap: '12px' }}>
+      <div className="section-row">
+        <h3 className="subhead" style={{ margin: 0 }}>{label}</h3>
+      </div>
+
+      <form className="composer" onSubmit={handleAdd}>
+        <input
+          value={newTitle}
+          onChange={(e) => setNewTitle(e.target.value)}
+          placeholder={`Add to ${label}...`}
+          aria-label="Honey-Do item"
+        />
+        <button className="btn" type="submit">Add</button>
+      </form>
+
+      {openItems.length === 0 && doneItems.length === 0 && (
+        <p className="quiet">No honey-do items yet.</p>
+      )}
+
+      {openItems.length > 0 && (
+        <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0, gap: '8px' }}>
+          {openItems.map((item) => (
+            <HoneyDoItemCard
+              key={item.id}
+              item={item}
+              details={(data.honeyDoDetails ?? []).filter((d) => d.itemId === item.id)}
+            />
+          ))}
+        </ul>
+      )}
+
+      {doneItems.length > 0 && (
+        <div className="stack" style={{ gap: '8px', marginTop: '4px' }}>
+          <div className="section-row">
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => setShowDone((v) => !v)}
+            >
+              {showDone ? '▾' : '▸'} Done ({doneItems.length})
+            </button>
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => api.clearDoneHoneyDoItems()}
+            >
+              Clear
+            </button>
+          </div>
+          {showDone && (
+            <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0, gap: '8px' }}>
+              {doneItems.map((item) => (
+                <HoneyDoItemCard
+                  key={item.id}
+                  item={item}
+                  details={(data.honeyDoDetails ?? []).filter((d) => d.itemId === item.id)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function AssistantBadge() {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: '1px 6px',
+        borderRadius: '999px',
+        background: '#ffe8dc',
+        color: '#d4653b',
+        fontSize: '0.7rem',
+        fontWeight: 800,
+        marginLeft: '6px',
+        letterSpacing: '0.02em',
+      }}
+    >
+      Assistant
+    </span>
+  )
+}
+
+function HoneyDoItemCard({ item, details }: { item: HoneyDoItem; details: HoneyDoDetail[] }) {
+  const api = useHousehold()
+  const [expanded, setExpanded] = useState(false)
+  const [showAddPart, setShowAddPart] = useState(false)
+  const [showAddLink, setShowAddLink] = useState(false)
+
+  const parts = details.filter((d) => d.kind === 'part')
+  const links = details.filter((d) => d.kind === 'link')
+  const noteDetails = details.filter((d) => d.kind === 'note')
+
+  return (
+    <li className={`card ${item.done ? 'is-done' : ''}`} style={{ padding: '12px 14px', margin: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <input
+          type="checkbox"
+          checked={item.done}
+          onChange={() => api.toggleHoneyDoItem(item.id)}
+          style={{ margin: 0, cursor: 'pointer' }}
+        />
+        <span
+          className={item.done ? 'struck' : ''}
+          style={{ flex: 1, fontWeight: 700, fontSize: '0.95rem', wordBreak: 'break-word', cursor: 'pointer' }}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {item.title}
+        </span>
+        <button
+          type="button"
+          className="text-btn"
+          onClick={() => setExpanded((v) => !v)}
+          aria-label={expanded ? 'Collapse' : 'Expand'}
+          style={{ padding: '4px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ transform: expanded ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease' }}
+          >
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="stack" style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(0,0,0,0.08)', gap: '12px' }}>
+          <div>
+            <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--soft)', display: 'block', marginBottom: '4px' }}>
+              Notes
+            </label>
+            <textarea
+              key={item.id + item.notes}
+              defaultValue={item.notes}
+              onBlur={(e) => {
+                if (e.target.value !== item.notes) {
+                  api.updateHoneyDoNotes(item.id, e.target.value)
+                }
+              }}
+              placeholder="Add notes, dimensions, or details…"
+              rows={2}
+              style={{ width: '100%', resize: 'vertical' }}
+            />
+          </div>
+
+          <div>
+            <div className="section-row" style={{ marginBottom: '6px' }}>
+              <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--soft)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Parts {parts.length > 0 && `(${parts.length})`}
+              </h4>
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setShowAddPart((v) => !v)}
+                style={{ fontSize: '0.85rem' }}
+              >
+                {showAddPart ? 'Cancel' : '+ Add part'}
+              </button>
+            </div>
+            {parts.length > 0 && (
+              <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: '0 0 8px 0', gap: '6px' }}>
+                {parts.map((part) => {
+                  const buyUrl = part.whereToBuy ? safeHttpUrl(part.whereToBuy) : null
+                  return (
+                    <li
+                      key={part.id}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: 'rgba(0,0,0,0.03)',
+                        fontSize: '0.9rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '4px' }}>
+                        <strong>{part.partName}</strong>
+                        {part.partNumber && (
+                          <span className="meta" style={{ fontSize: '0.8rem' }}>
+                            Part #: {part.partNumber}
+                          </span>
+                        )}
+                      </div>
+                      {part.whereToBuy && (
+                        <div style={{ fontSize: '0.85rem', marginTop: '2px' }}>
+                          <span className="meta">Where to buy: </span>
+                          {buyUrl ? (
+                            <a href={buyUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--leaf)', textDecoration: 'underline' }}>
+                              {part.whereToBuy}
+                            </a>
+                          ) : (
+                            <span>{part.whereToBuy}</span>
+                          )}
+                        </div>
+                      )}
+                      <div style={{ fontSize: '0.78rem', color: 'var(--soft)', marginTop: '4px', display: 'flex', alignItems: 'center' }}>
+                        <span>added by {part.addedByName || (part.addedByType === 'assistant' ? (api.data?.household.assistantName || 'House Pip') : 'Family')}</span>
+                        {part.addedByType === 'assistant' && <AssistantBadge />}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {showAddPart && (
+              <AddPartForm itemId={item.id} onDone={() => setShowAddPart(false)} />
+            )}
+          </div>
+
+          <div>
+            <div className="section-row" style={{ marginBottom: '6px' }}>
+              <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--soft)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                How-to links {links.length > 0 && `(${links.length})`}
+              </h4>
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setShowAddLink((v) => !v)}
+                style={{ fontSize: '0.85rem' }}
+              >
+                {showAddLink ? 'Cancel' : '+ Add link'}
+              </button>
+            </div>
+            {links.length > 0 && (
+              <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: '0 0 8px 0', gap: '6px' }}>
+                {links.map((link) => {
+                  const href = link.url ? (safeHttpUrl(link.url) ?? (link.url.startsWith('http') ? link.url : `https://${link.url}`)) : '#'
+                  return (
+                    <li
+                      key={link.id}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        background: 'rgba(0,0,0,0.03)',
+                        fontSize: '0.9rem',
+                      }}
+                    >
+                      <div>
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: 'var(--leaf)', textDecoration: 'underline', fontWeight: 600, wordBreak: 'break-word' }}
+                        >
+                          {link.linkTitle?.trim() || link.url}
+                        </a>
+                      </div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--soft)', marginTop: '4px', display: 'flex', alignItems: 'center' }}>
+                        <span>added by {link.addedByName || (link.addedByType === 'assistant' ? (api.data?.household.assistantName || 'House Pip') : 'Family')}</span>
+                        {link.addedByType === 'assistant' && <AssistantBadge />}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {showAddLink && (
+              <AddLinkForm itemId={item.id} onDone={() => setShowAddLink(false)} />
+            )}
+          </div>
+
+          {noteDetails.length > 0 && (
+            <div>
+              <h4 style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--soft)', margin: '0 0 6px 0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Detail Notes ({noteDetails.length})
+              </h4>
+              <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0, gap: '6px' }}>
+                {noteDetails.map((note) => (
+                  <li
+                    key={note.id}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      background: 'rgba(0,0,0,0.03)',
+                      fontSize: '0.9rem',
+                    }}
+                  >
+                    <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{note.body}</p>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--soft)', marginTop: '4px', display: 'flex', alignItems: 'center' }}>
+                      <span>added by {note.addedByName || (note.addedByType === 'assistant' ? (api.data?.household.assistantName || 'House Pip') : 'Family')}</span>
+                      {note.addedByType === 'assistant' && <AssistantBadge />}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function AddPartForm({ itemId, onDone }: { itemId: string; onDone: () => void }) {
+  const api = useHousehold()
+  const [partName, setPartName] = useState('')
+  const [partNumber, setPartNumber] = useState('')
+  const [whereToBuy, setWhereToBuy] = useState('')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!partName.trim()) return
+    const speaker = localStorage.getItem('hearth.speaker')
+    const person = api.data?.people.find((p) => p.id === speaker) ?? api.data?.people[0] ?? null
+    api.addHoneyDoDetail({
+      itemId,
+      kind: 'part',
+      partName: partName.trim(),
+      partNumber: partNumber.trim() || null,
+      whereToBuy: whereToBuy.trim() || null,
+      addedByType: 'person',
+      personId: person?.id ?? null,
+      addedByName: person?.name ?? 'Family',
+    })
+    onDone()
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit} style={{ background: '#fdfbf7', border: '1px dashed var(--line, #e2d9cd)', padding: '10px', gap: '8px' }}>
+      <label style={{ fontSize: '0.85rem' }}>Part name
+        <input value={partName} onChange={(e) => setPartName(e.target.value)} placeholder="e.g. O-ring #15" required />
+      </label>
+      <div className="split-fields">
+        <label style={{ fontSize: '0.85rem' }}>Part # (optional)
+          <input value={partNumber} onChange={(e) => setPartNumber(e.target.value)} placeholder="e.g. 1222" />
+        </label>
+        <label style={{ fontSize: '0.85rem' }}>Where to buy (store or URL)
+          <input value={whereToBuy} onChange={(e) => setWhereToBuy(e.target.value)} placeholder="e.g. Ace Hardware or https://…" />
+        </label>
+      </div>
+      <div className="row-actions">
+        <button className="btn" type="submit">Add part</button>
+        <button className="text-btn" type="button" onClick={onDone}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+function AddLinkForm({ itemId, onDone }: { itemId: string; onDone: () => void }) {
+  const api = useHousehold()
+  const [linkTitle, setLinkTitle] = useState('')
+  const [url, setUrl] = useState('')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!url.trim()) return
+    const speaker = localStorage.getItem('hearth.speaker')
+    const person = api.data?.people.find((p) => p.id === speaker) ?? api.data?.people[0] ?? null
+    api.addHoneyDoDetail({
+      itemId,
+      kind: 'link',
+      linkTitle: linkTitle.trim() || null,
+      url: url.trim(),
+      addedByType: 'person',
+      personId: person?.id ?? null,
+      addedByName: person?.name ?? 'Family',
+    })
+    onDone()
+  }
+
+  return (
+    <form className="card stack" onSubmit={handleSubmit} style={{ background: '#fdfbf7', border: '1px dashed var(--line, #e2d9cd)', padding: '10px', gap: '8px' }}>
+      <label style={{ fontSize: '0.85rem' }}>Title (optional)
+        <input value={linkTitle} onChange={(e) => setLinkTitle(e.target.value)} placeholder="e.g. Repair tutorial video" />
+      </label>
+      <label style={{ fontSize: '0.85rem' }}>URL
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" inputMode="url" required />
+      </label>
+      <div className="row-actions">
+        <button className="btn" type="submit">Add link</button>
+        <button className="text-btn" type="button" onClick={onDone}>Cancel</button>
       </div>
     </form>
   )
