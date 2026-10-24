@@ -1,8 +1,8 @@
 {
-  "version": "1.2.6",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.6",
-  "releaseNotes": "Security and grocery fixes",
+  "version": "1.2.7",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.7",
+  "releaseNotes": "Fix week bar to 7 days (Sunday to Saturday) matching standard calendar",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-24",
-  "checksum": "d21b484c0743c6aba5991e48ac11c7b6f0ddb0d0c87adadfaac983396b8f9676"
+  "checksum": "f8508bf88bbdfde110a91fd8c39effc67b230ad6d6003dd3128982752f199386"
 }
