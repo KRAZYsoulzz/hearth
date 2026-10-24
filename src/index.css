@@ -1,4 +1,7 @@
 :root {
+  --tabbar-h: 63px;
+  --tabbar-clear: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  --accent: #e07a4c;
   --ink: #3c2a22;
   --soft: #7d6456;
   --paper: #fff6ec;
@@ -65,7 +68,7 @@ a { color: #8a4b32; }
 
 .app { min-height: 100dvh; }
 .scroll {
-  padding: calc(14px + env(safe-area-inset-top)) 14px calc(88px + env(safe-area-inset-bottom));
+  padding: calc(14px + env(safe-area-inset-top)) 14px calc(var(--tabbar-clear) + 24px);
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
@@ -376,6 +379,15 @@ input, textarea, select {
   padding: 10px 12px;
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
+input[type=checkbox], input[type=radio] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  accent-color: var(--accent, #e07a4c);
+}
 textarea { min-height: 72px; resize: vertical; }
 .split-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .checkline { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; font-weight: 700; }
@@ -520,6 +532,7 @@ textarea { min-height: 72px; resize: vertical; }
   flex-direction: column;
   gap: 10px;
   padding-top: 8px;
+  bottom: var(--tabbar-clear);
 }
 .composer-who {
   display: flex;
@@ -540,7 +553,7 @@ textarea { min-height: 72px; resize: vertical; }
   padding-bottom: env(safe-area-inset-bottom);
 }
 .tabs button {
-  min-height: 62px;
+  min-height: var(--tabbar-h);
   display: flex;
   flex-direction: column;
   align-items: center;
