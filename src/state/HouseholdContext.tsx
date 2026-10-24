@@ -2,8 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import {
   addChore,
   addGrocery,
+  addHoneyDoDetail,
+  addHoneyDoItem,
   addInstance,
   addPerson,
+  clearDoneHoneyDoItems,
   createCalendarFeed,
   clearDoneGroceries,
   completeReminder,
@@ -14,6 +17,8 @@ import {
   addIngredientsToGroceries,
   removeEvent,
   removeGrocery,
+  removeHoneyDoDetail,
+  removeHoneyDoItem,
   removeInstance,
   removeMeal,
   removePerson,
@@ -38,10 +43,13 @@ import {
   setInstance,
   setMessageStatus,
   toggleGrocery,
+  toggleHoneyDoItem,
   updateCalendarFeed,
   updateChore,
+  updateHoneyDoNotes,
   updatePerson,
   type EventInput,
+  type HoneyDoDetailInput,
   type MealInput,
   type RecipeInput,
   type ReminderInput,
@@ -87,6 +95,13 @@ type Api = State & {
   toggleGrocery: (id: string) => void
   removeGrocery: (id: string) => void
   clearDoneGroceries: () => void
+  addHoneyDoItem: (title: string, createdBy?: string | null) => void
+  toggleHoneyDoItem: (id: string) => void
+  clearDoneHoneyDoItems: () => void
+  updateHoneyDoNotes: (id: string, notes: string) => void
+  addHoneyDoDetail: (input: HoneyDoDetailInput) => void
+  removeHoneyDoItem: (id: string) => void
+  removeHoneyDoDetail: (id: string) => void
   saveEvent: (input: EventInput) => string | undefined
   skipEventDate: (id: string, date: string) => void
   restoreEventDate: (id: string, date: string) => void
@@ -378,6 +393,13 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     toggleGrocery: (id) => commit((data) => toggleGrocery(data, id)),
     removeGrocery: (id) => commit((data) => removeGrocery(data, id)),
     clearDoneGroceries: () => commit((data) => clearDoneGroceries(data)),
+    addHoneyDoItem: (title, createdBy) => commit((data) => addHoneyDoItem(data, { title, createdBy })),
+    toggleHoneyDoItem: (id) => commit((data) => toggleHoneyDoItem(data, id)),
+    clearDoneHoneyDoItems: () => commit((data) => clearDoneHoneyDoItems(data)),
+    updateHoneyDoNotes: (id, notes) => commit((data) => updateHoneyDoNotes(data, id, notes)),
+    addHoneyDoDetail: (input) => commit((data) => addHoneyDoDetail(data, input)),
+    removeHoneyDoItem: (id) => commit((data) => removeHoneyDoItem(data, id)),
+    removeHoneyDoDetail: (id) => commit((data) => removeHoneyDoDetail(data, id)),
     saveEvent: (input) => commit((data) => saveEvent(data, input)),
     skipEventDate: (id, date) => commit((data) => skipEventDate(data, id, date)),
     restoreEventDate: (id, date) => commit((data) => restoreEventDate(data, id, date)),
