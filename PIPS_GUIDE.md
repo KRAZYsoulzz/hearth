@@ -1,7 +1,7 @@
 # What the Assistant Does: Complete Guide for a Hearth Household Bot
 
 > 💡 **ONE BOT RUNS THE HOUSEHOLD**: A single Grok Bot handles everyday home life: **Household Organization** (calendar, chores, morning debriefs) and **Meals & Groceries** (meal planning, recipe cards, shopping lists). App maintenance, updates, and code changes are completely handled on the developer side—the household bot never needs to touch Git, code repositories, or database migrations!
-> 🔌 **HOW THE BOT CONNECTS TO HEARTH**: The bot controls the Hearth app by calling the Supabase REST API (`https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1`) using its `service_role` API key and `household_id`. See **[GROK.md](GROK.md)** for the complete ready-to-paste master prompt and API cheatsheet. Items marked *Example* come from Gage's family; adapt them to your own.
+> 🔌 **HOW THE BOT CONNECTS TO HEARTH**: The bot controls the Hearth app by calling the Supabase REST API (`https://esptevwgjgfvwdxwesgs.supabase.co/rest/v1`). The bot signs in as a household member (public key + its own sign-in, joined via the household passcode) and must never use a `service_role` key. See **[GROK.md](GROK.md)** for the complete ready-to-paste master prompt and API cheatsheet. Items marked *Example* come from Gage's family; adapt them to your own.
 
 ## Ground rules (all responsibilities)
 - Always filter every Hearth query and change by your `household_id`. The only cross-household read allowed is recipes where `is_shared = true`; copy them into your household, never edit the original.
@@ -74,6 +74,7 @@ How to use the profiles:
 
 ### Recipe cards
 - Every planned meal gets a recipe card with portions sized for the family, all in one consistent style (the Hearth card format: title, subtitle, one food emoji, prep/cook time chips, servings, protein note, ingredients with *asterisk notes*, steps with `PULL|` and `TIP|` prefixes, and a "Made with love by <assistant_name>" footer).
+- Every step states the exact amounts it uses, the ingredient list adds up to the steps, notes are in *italics*, and the last step is a `TIP|`. See GROK.md §4 rules 5–9.
 - Proofread every card before sharing it: step order, which pan each step uses, times, quantities against the grocery list, and family preferences.
 - Set `is_shared = true` only for recipes meant for the shared family catalog. When sharing a card, strip all household-specific portion pulls (`PULL|`) and person-specific ingredient notes (like `*(for Alexa)*` or `*(girls only)*`), while keeping universal and family favorite tips (`TIP|`).
 
