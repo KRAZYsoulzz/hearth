@@ -1,16 +1,69 @@
 import { useState } from 'react'
-import { addDays, formatDayHeading } from '../dates.ts'
+import { addDays, formatDayHeading, spreadDays } from '../dates.ts'
+import { choreDays, isEveryDay, toggleDay } from '../lib/choreDays.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { HoneyDoDetail, HoneyDoItem } from '../types.ts'
+import type { Chore, HoneyDoDetail, HoneyDoItem } from '../types.ts'
 import { ChoreCard, Empty, Sheet } from './bits.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
+
+const WEEKDAY_BTNS = [
+  { day: 0, label: 'Su' },
+  { day: 1, label: 'Mo' },
+  { day: 2, label: 'Tu' },
+  { day: 3, label: 'We' },
+  { day: 4, label: 'Th' },
+  { day: 5, label: 'Fr' },
+  { day: 6, label: 'Sa' },
+] as const
+
+function WeekdayPicker({
+  days,
+  onChange,
+}: {
+  days: number[]
+  onChange: (days: number[]) => void
+}) {
+  return (
+    <div className="stack" style={{ gap: '6px' }}>
+      <div className="section-row" style={{ margin: 0 }}>
+        <span className="kicker">Days</span>
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={isEveryDay(days)}
+          onClick={() => onChange([0, 1, 2, 3, 4, 5, 6])}
+        >
+          Every day
+        </button>
+      </div>
+      <div className="days" aria-label="Days of week">
+        {WEEKDAY_BTNS.map(({ day, label }) => (
+          <button
+            key={day}
+            type="button"
+            className="day"
+            aria-pressed={days.includes(day)}
+            onClick={() => onChange(toggleDay(days, day))}
+          >
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      {days.length === 0 && (
+        <span className="quiet" style={{ color: 'var(--accent, #d4656a)', fontSize: '0.8rem' }}>
+          Select at least one day.
+        </span>
+      )}
+    </div>
+  )
+}
 
 export function ChoresView({ weekStart, selected, today, onSelect, onShift, onToday, onCelebrate }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
   const data = api.data
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState({ name: '', times: 1, minutes: 30 })
+  const [draft, setDraft] = useState<{ name: string; days: number[]; minutes: number }>({ name: '', days: [], minutes: 30 })
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
@@ -61,48 +114,92 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
       </div>
       <HoneyDoSection />
       <Sheet open={open} title="Repeating chores" onClose={() => setOpen(false)}>
-        <form className="stack" onSubmit={(event) => { event.preventDefault(); api.addChore({ name: draft.name, timesPerWeek: draft.times, durationMinutes: draft.minutes }); setDraft({ name: '', times: 1, minutes: 30 }) }}>
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (draft.days.length === 0 || !draft.name.trim()) return
+            api.addChore({
+              name: draft.name,
+              timesPerWeek: draft.days.length,
+              durationMinutes: draft.minutes,
+              daysOfWeek: draft.days,
+            })
+            setDraft({ name: '', days: [], minutes: 30 })
+          }}
+        >
           <label>New chore
             <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Water plants" />
           </label>
-          <div className="split-fields">
-            <label>Times a week
-              <input type="number" min={1} max={14} value={draft.times} onChange={(event) => setDraft({ ...draft, times: Number(event.target.value) })} />
-            </label>
-            <label>Minutes
-              <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
-            </label>
-          </div>
-          <button className="btn" type="submit">Add chore</button>
+          <WeekdayPicker days={draft.days} onChange={(days) => setDraft({ ...draft, days })} />
+          <label>Minutes
+            <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
+          </label>
+          <button className="btn" type="submit" disabled={draft.days.length === 0 || !draft.name.trim()}>Add chore</button>
         </form>
-        {data.chores.map((chore) => <ChoreEditor key={chore.id} id={chore.id} name={chore.name} times={chore.timesPerWeek} minutes={chore.durationMinutes} />)}
+        {data.chores.map((chore) => <ChoreEditor key={chore.id} chore={chore} />)}
       </Sheet>
     </div>
   )
 }
 
-function ChoreEditor({ id, name, times, minutes }: { id: string; name: string; times: number; minutes: number }) {
+function ChoreEditor({
+  chore,
+  id = chore?.id ?? '',
+  name = chore?.name ?? '',
+  times = chore?.timesPerWeek ?? 1,
+  minutes = chore?.durationMinutes ?? 30,
+}: {
+  chore?: Chore
+  id?: string
+  name?: string
+  times?: number
+  minutes?: number
+}) {
   const api = useHousehold()
-  const [draft, setDraft] = useState({ name, times, minutes })
+  const choreObj: Chore = chore ?? {
+    id,
+    name,
+    timesPerWeek: times,
+    durationMinutes: minutes,
+    sortOrder: 0,
+    daysOfWeek: null,
+  }
+  const initialDays = choreObj.daysOfWeek && choreObj.daysOfWeek.length > 0
+    ? choreObj.daysOfWeek
+    : choreDays(choreObj) ?? spreadDays(choreObj.timesPerWeek, choreObj.sortOrder)
+  const [draft, setDraft] = useState({
+    name: choreObj.name,
+    days: initialDays,
+    minutes: choreObj.durationMinutes,
+  })
   const [confirm, setConfirm] = useState(false)
   return (
-    <form className="card" onSubmit={(event) => { event.preventDefault(); api.updateChore(id, { name: draft.name, timesPerWeek: draft.times, durationMinutes: draft.minutes }) }}>
+    <form
+      className="card stack"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (draft.days.length === 0 || !draft.name.trim()) return
+        api.updateChore(choreObj.id, {
+          name: draft.name,
+          timesPerWeek: draft.days.length,
+          durationMinutes: draft.minutes,
+          daysOfWeek: draft.days,
+        })
+      }}
+    >
       <label>Name
         <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
       </label>
-      <div className="split-fields">
-        <label>Times a week
-          <input type="number" min={1} max={14} value={draft.times} onChange={(event) => setDraft({ ...draft, times: Number(event.target.value) })} />
-        </label>
-        <label>Minutes
-          <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
-        </label>
-      </div>
+      <WeekdayPicker days={draft.days} onChange={(days) => setDraft({ ...draft, days })} />
+      <label>Minutes
+        <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
+      </label>
       <div className="row-actions">
-        <button className="btn secondary" type="submit">Save</button>
+        <button className="btn secondary" type="submit" disabled={draft.days.length === 0 || !draft.name.trim()}>Save</button>
         {confirm ? (
           <>
-            <button className="btn danger" type="button" onClick={() => api.removeChore(id)}>Remove</button>
+            <button className="btn danger" type="button" onClick={() => api.removeChore(choreObj.id)}>Remove</button>
             <button className="text-btn" type="button" onClick={() => setConfirm(false)}>Keep</button>
           </>
         ) : <button className="text-btn" type="button" onClick={() => setConfirm(true)}>Remove</button>}

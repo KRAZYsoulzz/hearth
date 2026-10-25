@@ -162,6 +162,7 @@ export type Chore = {
   timesPerWeek: number
   durationMinutes: number
   sortOrder: number
+  daysOfWeek: number[] | null
 }
 
 export type ChoreInstance = {

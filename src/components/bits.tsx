@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { frequencyLabel } from '../dates.ts'
+import { dayPickerLabel } from '../lib/choreDays.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
 import { Face, PersonMark } from './Face.tsx'
 
@@ -136,7 +137,7 @@ export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemov
           <h3>{chore.name}</h3>
           {isDone && <span className="done-badge">✓ Done</span>}
         </div>
-        <p>{chore.durationMinutes} min · {frequencyLabel(chore.timesPerWeek)}</p>
+        <p>{chore.durationMinutes} min · {chore.daysOfWeek && chore.daysOfWeek.length > 0 ? dayPickerLabel(chore.daysOfWeek) : frequencyLabel(chore.timesPerWeek)}</p>
       </header>
       {assignedPeople.length > 0 && !swapping ? (
         <div className="section-row" style={{ margin: '2px 0 6px' }}>
