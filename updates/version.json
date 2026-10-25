@@ -1,8 +1,8 @@
 {
-  "version": "1.3.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.0",
-  "releaseNotes": "Weekly family banner on Hilltop; app now updates itself on open",
+  "version": "1.3.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.1",
+  "releaseNotes": "Weekly banners for Lolly's Hearth",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-25",
-  "checksum": "57aa8795ea2862464dfb93348749b96555d761e5d47769b873c388f12e82afc8"
+  "checksum": "59157f41f68db355fd985e1c7b9f0f253b0fd556848201a8f0cf973cc594fd34"
 }
