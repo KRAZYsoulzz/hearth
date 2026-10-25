@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import statusData from './status.json'
 import type { PipBot, PipTownStatusData } from './types.ts'
+import type { MessageAddressee } from '../types.ts'
 import { PipTownCanvas } from './PipTownCanvas.tsx'
 import { PipTownSheet } from './PipTownSheet.tsx'
 import { getChicagoTimeDetails, type ChicagoTimeDetails } from './timeAndGate.ts'
@@ -8,9 +9,19 @@ import { soundEngine } from './audio.ts'
 
 interface PipTownViewProps {
   householdBots?: PipBot[]
+  householdId?: string | null
+  currentPersonId?: string | null
+  onSendMessage?: (text: string, addressee: MessageAddressee) => Promise<{ ok: boolean; error?: string } | void> | void
+  sendMessage?: (personId: string, text: string, addressee?: MessageAddressee) => void | string | Promise<void | string>
 }
 
-export function PipTownView({ householdBots }: PipTownViewProps) {
+export function PipTownView({
+  householdBots,
+  householdId,
+  currentPersonId,
+  onSendMessage,
+  sendMessage,
+}: PipTownViewProps) {
   // Use householdBots if provided (for custom households); otherwise fallback to bundled status.json for Hilltop
   const bots: PipBot[] =
     householdBots && householdBots.length > 0
@@ -203,10 +214,15 @@ export function PipTownView({ householdBots }: PipTownViewProps) {
 
       {/* Bot Details & Ask Bottom Sheet */}
       <PipTownSheet
+        key={selectedBot?.id ?? 'none'}
         bot={selectedBot}
         open={selectedBot !== null}
         onClose={() => setSelectedBot(null)}
         isAskMode={isAskMode}
+        householdId={householdId}
+        currentPersonId={currentPersonId}
+        onSendMessage={onSendMessage}
+        sendMessage={sendMessage}
       />
     </div>
   )
