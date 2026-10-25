@@ -58,7 +58,7 @@ export type AuthorKind = 'person' | 'assistant'
 export type MessageStatus = 'new' | 'seen' | 'handled'
 export type NoteType = 'debrief' | 'conflict' | 'info'
 export type Repeat = 'none' | 'daily' | 'weekly'
-export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'us'
+export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'us' | 'piptown'
 export type LegacyTab = 'recipes' | 'inbox' | 'family'
 export type NavTab = Tab | LegacyTab
 export type MealsSubView = 'plan' | 'recipes'
@@ -72,7 +72,7 @@ export type TabRoute = {
 }
 
 export function isTab(value: string): value is Tab {
-  return value === 'today' || value === 'chores' || value === 'meals' || value === 'week' || value === 'us'
+  return value === 'today' || value === 'chores' || value === 'meals' || value === 'week' || value === 'us' || value === 'piptown'
 }
 
 export function isLegacyTab(value: string): value is LegacyTab {
@@ -102,6 +102,9 @@ export function resolveTabHash(rawHash: string): TabRoute {
   }
   if (hash === 'home') {
     return { tab: 'us' }
+  }
+  if (hash === 'town' || hash === 'piptown') {
+    return { tab: 'piptown' }
   }
   if (isTab(hash)) {
     return { tab: hash }
@@ -360,6 +363,12 @@ export function isAvatar(value: string): value is AvatarId {
   return (AVATARS as readonly string[]).includes(value)
 }
 
+<<<<<<< HEAD
+=======
+export function isTab(value: string): value is Tab {
+  return value === 'today' || value === 'chores' || value === 'meals' || value === 'recipes' || value === 'week' || value === 'inbox' || value === 'family' || value === 'piptown'
+}
+>>>>>>> 8694ec6 (feat(piptown): build Pip Town v1 pixel art village tab for Hilltop Hearth)
 
 export function cycleStatus(status: Status): Status {
   if (status === 'todo') return 'in_progress'

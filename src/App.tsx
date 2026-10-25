@@ -21,6 +21,8 @@ import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
+import { PipTownView } from './piptown/PipTownView.tsx'
+import { isPipTownHousehold } from './piptown/timeAndGate.ts'
 
 const TITLES: Record<Tab, string> = {
   today: 'Today',
@@ -28,6 +30,7 @@ const TITLES: Record<Tab, string> = {
   meals: 'Meals',
   week: 'Week',
   us: 'Us',
+  piptown: 'Town',
 }
 
 export default function App() {
@@ -215,6 +218,12 @@ function Shell() {
 
   const data = api.data
 
+  useEffect(() => {
+    if (data && tab === 'piptown' && !isPipTownHousehold(data.household.id)) {
+      selectTab('today')
+    }
+  }, [data, tab])
+
   if (!api.ready) return <Loading />
   if (api.needsGate) return <Gate />
   if (!data) return <HouseholdWait notice={api.notice} />
@@ -225,7 +234,7 @@ function Shell() {
 
   return (
     <div className="app">
-      <TabBar tab={tab} badge={badge} onChange={selectTab} />
+      <TabBar tab={tab} badge={badge} onChange={selectTab} householdId={data.household.id} />
       <div className="scroll">
         <HilltopBanner householdId={data.household.id} />
         <header className="top">
@@ -305,6 +314,7 @@ function Shell() {
               )}
               {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
               {tab === 'us' && <UsView active />}
+              {tab === 'piptown' && isPipTownHousehold(data.household.id) && <PipTownView />}
             </>
           )}
         </div>
