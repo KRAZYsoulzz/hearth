@@ -69,7 +69,7 @@ type State = {
   data: Data | null
 }
 
-type Api = State & {
+export type Api = State & {
   status: string | null
   setStatus: (value: string | null) => void
   clearError: () => void
@@ -114,7 +114,7 @@ type Api = State & {
   removeRecipe: (id: string) => void
   addIngredientsToGroceries: (recipeId: string, scale?: number) => void
   uploadRecipePhoto: (recipeId: string, file: File) => Promise<string>
-  sendMessage: (personId: string, text: string, addressee?: MessageAddressee) => void
+  sendMessage: (personId: string, text: string, addressee?: MessageAddressee) => string | undefined
   setMessageStatus: (id: string, status: MessageStatus) => void
   markPipSeen: () => void
   dismissNote: (id: string) => void
@@ -130,7 +130,7 @@ type Api = State & {
   revokeCalendarFeed: (id: string) => void
 }
 
-const HouseholdContext = createContext<Api | null>(null)
+export const HouseholdContext = createContext<Api | null>(null)
 
 const initial: State = { ready: false, mode: 'local', needsGate: false, notice: null, error: null, data: null }
 

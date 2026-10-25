@@ -1,16 +1,43 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PipBot } from './types.ts'
+import type { MessageAddressee } from '../types.ts'
 import { Sheet } from '../components/bits.tsx'
+import { formatReplyBody, resolveReplyAddressee } from './reply.ts'
 
 interface PipTownSheetProps {
   bot: PipBot | null
   open: boolean
   onClose: () => void
   isAskMode?: boolean
+  householdId?: string | null
+  currentPersonId?: string | null
+  onSendMessage?: (text: string, addressee: MessageAddressee) => Promise<{ ok: boolean; error?: string } | void> | void
+  sendMessage?: (personId: string, text: string, addressee?: MessageAddressee) => void | string | Promise<void | string>
 }
 
-export function PipTownSheet({ bot, open, onClose, isAskMode = false }: PipTownSheetProps) {
+export function PipTownSheet({
+  bot,
+  open,
+  onClose,
+  isAskMode = false,
+  householdId,
+  currentPersonId,
+  onSendMessage,
+  sendMessage,
+}: PipTownSheetProps) {
   const [acknowledged, setAcknowledged] = useState(false)
+  const [replyOpen, setReplyOpen] = useState(false)
+  const [replyText, setReplyText] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const [sentSuccess, setSentSuccess] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (replyOpen) {
+      setTimeout(() => textareaRef.current?.focus(), 50)
+    }
+  }, [replyOpen])
 
   if (!bot) return null
 
@@ -20,6 +47,48 @@ export function PipTownSheet({ bot, open, onClose, isAskMode = false }: PipTownS
       setAcknowledged(false)
       onClose()
     }, 600)
+  }
+
+  const handleSendReply = async () => {
+    const trimmed = replyText.trim()
+    if (!trimmed || !bot) return
+    setIsSending(true)
+    setSendError(null)
+    setSentSuccess(false)
+
+    try {
+      const personId =
+        currentPersonId ||
+        (typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.speaker') : null)
+
+      const body = formatReplyBody(bot.name, trimmed, bot.ask)
+      const addressee = resolveReplyAddressee(householdId)
+
+      if (onSendMessage) {
+        const res = await onSendMessage(body, addressee)
+        if (res && typeof res === 'object' && 'ok' in res && !res.ok) {
+          throw new Error(res.error || 'Failed to send reply.')
+        }
+      } else if (sendMessage) {
+        if (!personId) {
+          throw new Error('Pick who is writing.')
+        }
+        const err = await sendMessage(personId, body, addressee)
+        if (err && typeof err === 'string') {
+          throw new Error(err)
+        }
+      } else {
+        throw new Error('Unable to send: no message handler available.')
+      }
+
+      setSentSuccess(true)
+      setReplyText('')
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err)
+      setSendError(msg || 'Failed to send reply.')
+    } finally {
+      setIsSending(false)
+    }
   }
 
   const title = isAskMode && bot.needsGage ? `Ask from ${bot.name}` : bot.name
@@ -98,7 +167,18 @@ export function PipTownSheet({ bot, open, onClose, isAskMode = false }: PipTownS
                 onClick={handleAcknowledge}
                 style={{ flex: 1, padding: '8px 14px', fontSize: '0.88rem' }}
               >
-                {acknowledged ? '✓ Saved' : 'Mark Handled / Respond'}
+                {acknowledged ? '✓ Saved' : 'Mark Handled'}
+              </button>
+              <button
+                className="btn secondary"
+                type="button"
+                onClick={() => {
+                  setReplyOpen(true)
+                  setSendError(null)
+                }}
+                style={{ padding: '8px 16px', fontSize: '0.88rem' }}
+              >
+                Reply
               </button>
             </div>
           </div>
@@ -113,7 +193,7 @@ export function PipTownSheet({ bot, open, onClose, isAskMode = false }: PipTownS
             border: '1px solid var(--line)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '4px',
+            gap: '8px',
           }}
         >
           <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--soft)', letterSpacing: '0.04em' }}>
@@ -122,7 +202,104 @@ export function PipTownSheet({ bot, open, onClose, isAskMode = false }: PipTownS
           <p style={{ margin: 0, fontSize: '0.92rem', lineHeight: 1.4 }}>
             {bot.status}
           </p>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => {
+                setReplyOpen(true)
+                setSendError(null)
+              }}
+              style={{ padding: '6px 14px', fontSize: '0.85rem' }}
+            >
+              Reply
+            </button>
+          </div>
         </div>
+
+        {/* Reply compose form */}
+        {replyOpen && (
+          <div
+            style={{
+              padding: '12px 14px',
+              borderRadius: '12px',
+              background: 'var(--card)',
+              border: '1px solid var(--line)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <label
+              htmlFor="piptown-reply-input"
+              style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink)' }}
+            >
+              Reply to {bot.name}
+            </label>
+            <textarea
+              id="piptown-reply-input"
+              ref={textareaRef}
+              rows={3}
+              value={replyText}
+              onChange={(e) => {
+                setReplyText(e.target.value)
+                if (sendError) setSendError(null)
+              }}
+              placeholder={`Write a reply to ${bot.name}…`}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                borderRadius: '8px',
+                border: '1px solid var(--line)',
+                padding: '8px 10px',
+                fontSize: '0.9rem',
+                fontFamily: 'inherit',
+                resize: 'vertical',
+              }}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                className="btn primary"
+                type="button"
+                disabled={isSending || !replyText.trim()}
+                onClick={handleSendReply}
+                style={{ padding: '6px 14px', fontSize: '0.88rem' }}
+              >
+                {isSending ? 'Sending…' : 'Send'}
+              </button>
+              <button
+                className="text-btn"
+                type="button"
+                onClick={() => {
+                  setReplyOpen(false)
+                  setSendError(null)
+                }}
+                style={{ fontSize: '0.85rem' }}
+              >
+                Cancel
+              </button>
+              {sentSuccess && (
+                <span
+                  style={{
+                    color: '#27ae60',
+                    fontWeight: 700,
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  Sent ✓
+                </span>
+              )}
+            </div>
+            {sendError && (
+              <p
+                role="alert"
+                style={{ margin: 0, color: '#e74c3c', fontSize: '0.82rem', fontWeight: 600 }}
+              >
+                {sendError}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Close Button */}
         <button

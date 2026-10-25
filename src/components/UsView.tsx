@@ -23,12 +23,12 @@ export function UsView({ active }: { active: boolean }) {
   const data = api.data
 
   // Speaker & chat state
-  const [speaker, setSpeaker] = useState<string | null>(() => localStorage.getItem('hearth.speaker'))
+  const [speaker, setSpeaker] = useState<string | null>(() => (typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.speaker') : null))
   const [text, setText] = useState('')
   const threadRef = useRef<HTMLDivElement>(null)
 
   // Family section state (collapsed by default behind "Edit family")
-  const [familyOpen, setFamilyOpen] = useState(() => window.location.hash.includes('family'))
+  const [familyOpen, setFamilyOpen] = useState(() => (typeof window !== 'undefined' ? window.location.hash.includes('family') : false))
   const [editingPersonId, setEditingPersonId] = useState<string | null>(null)
   const [addingPerson, setAddingPerson] = useState(false)
   const [name, setName] = useState('')
@@ -55,7 +55,13 @@ export function UsView({ active }: { active: boolean }) {
   // Scroll messages to bottom on new messages
   useEffect(() => {
     const el = threadRef.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (el) {
+      el.scrollTop = el.scrollHeight
+      const timer = setTimeout(() => {
+        if (el) el.scrollTop = el.scrollHeight
+      }, 50)
+      return () => clearTimeout(timer)
+    }
   }, [active, data?.messages.length])
 
   // Init push endpoint and calendar permissions
@@ -254,13 +260,17 @@ export function UsView({ active }: { active: boolean }) {
         </div>
 
         {data.messages.length === 0 ? (
-          <div className="thread-empty">
+          <div className="thread-empty" style={{ minHeight: '220px', justifyContent: 'center' }}>
             <Face avatar="pip" color="#e8895a" size={38} />
             <strong>The board is quiet</strong>
             <p className="meta">Ask {data.household.assistantName || 'House Pip'} to plan dinner, add to groceries, or message the house.</p>
           </div>
         ) : (
-          <div ref={threadRef} className="thread" style={{ minHeight: '160px', maxHeight: '340px' }}>
+          <div
+            ref={threadRef}
+            className="thread"
+            style={{ minHeight: '55vh', maxHeight: '70vh', overflowY: 'auto' }}
+          >
             {data.messages.map((message) => {
               const person = data.people.find((item) => item.id === message.personId)
               const pip = message.authorKind === 'assistant'
@@ -305,6 +315,7 @@ export function UsView({ active }: { active: boolean }) {
 
         <form
           className="composer"
+          style={{ paddingTop: '10px' }}
           onSubmit={(event) => {
             event.preventDefault()
             if (!chosen || !text.trim()) return
@@ -312,14 +323,36 @@ export function UsView({ active }: { active: boolean }) {
             setText('')
           }}
         >
-          <div className="composer-row">
+          <div className="composer-row" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <input
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder={!chosen ? 'Add a person first' : `Message ${data.household.assistantName || 'House Pip'} or the family…`}
               aria-label="Message"
+              style={{
+                flex: 1,
+                fontSize: '0.98rem',
+                padding: '12px 18px',
+                minHeight: '48px',
+                borderRadius: '999px',
+                border: '1.5px solid var(--line)',
+                background: 'var(--card)',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+              }}
             />
-            <button className="btn" type="submit" disabled={!chosen || !text.trim()}>
+            <button
+              className="btn primary"
+              type="submit"
+              disabled={!chosen || !text.trim()}
+              style={{
+                minHeight: '48px',
+                padding: '0 22px',
+                fontSize: '0.96rem',
+                fontWeight: 700,
+                borderRadius: '999px',
+                whiteSpace: 'nowrap',
+              }}
+            >
               Send
             </button>
           </div>
