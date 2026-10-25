@@ -1,8 +1,8 @@
 {
-  "version": "1.3.5",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.5",
-  "releaseNotes": "Calendar sync all-day date fix",
+  "version": "1.3.6",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.6",
+  "releaseNotes": "Full notification text, tap opens the exact message, live message refresh",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-25",
-  "checksum": "0a7853fd6cf40914bebc9e2456819b70c566b4e20619a53c9c723b0e979d6bc2"
+  "checksum": "9b535516ef3774d48c41a7376ddf3d7c63abd588e4633853c7ae031cab249391"
 }
