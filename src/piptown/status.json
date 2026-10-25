@@ -1,0 +1,125 @@
+{
+  "updatedAt": "2026-10-25T01:07:00-05:00",
+  "bots": [
+    {
+      "id": "code_pip",
+      "name": "Code Pip",
+      "place": "forge",
+      "activity": "hammer sparks when coding",
+      "status": "calendar sync fix shipped v1.2.9, trading backtests PR open, building Pip Town",
+      "needsGage": true,
+      "ask": "OK to delete 7 duplicate AA flight events in calendar?",
+      "overnight": true
+    },
+    {
+      "id": "publish_pip",
+      "name": "Publish Pip",
+      "place": "post_office",
+      "activity": "walking letters to the post office when scheduling",
+      "status": "scheduling: steam-engine video on TikTok Mon 10/26 6PM CT and other finished videos",
+      "needsGage": false,
+      "ask": null,
+      "overnight": true
+    },
+    {
+      "id": "pip",
+      "name": "Pip",
+      "place": "town_hall",
+      "activity": "coordinating",
+      "status": "town hall, coordinating",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "chef_pip",
+      "name": "Chef Pip",
+      "place": "kitchen",
+      "activity": "cooking tonight's dinner",
+      "status": "Dinner TBD",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "house_pip",
+      "name": "House Pip",
+      "place": "cottage",
+      "activity": "sweeping when chores due",
+      "status": "chores",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "clip_pip",
+      "name": "Clip Pip",
+      "place": "village_path",
+      "activity": "running around with a camera",
+      "status": "Whop done, TikTok signup in progress",
+      "needsGage": true,
+      "ask": "Doug campaign looks like gambling (#Douggambles) - skip it?",
+      "overnight": false
+    },
+    {
+      "id": "visuals_pip",
+      "name": "Visuals Pip",
+      "place": "studio",
+      "activity": "rendering finished steam-engine video",
+      "status": "finished steam-engine video final_v3",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "script_pip",
+      "name": "Script Pip",
+      "place": "studio",
+      "activity": "writing",
+      "status": "writing",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "drop_ship_pip",
+      "name": "Drop Ship Pip",
+      "place": "warehouse",
+      "activity": "niche research",
+      "status": "niche research",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "penny",
+      "name": "Penny",
+      "place": "bank",
+      "activity": "budgets",
+      "status": "bank, budgets",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "putts_pip",
+      "name": "Putts Pip",
+      "place": "putting_green",
+      "activity": "putting",
+      "status": "league",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    },
+    {
+      "id": "spark",
+      "name": "Spark",
+      "place": "lightbulb_workshop",
+      "activity": "ideas",
+      "status": "ideas",
+      "needsGage": false,
+      "ask": null,
+      "overnight": false
+    }
+  ]
+}
