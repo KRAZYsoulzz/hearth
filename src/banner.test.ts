@@ -8,7 +8,7 @@ describe('banner household gating', () => {
   })
 
   it('disables banner for Lolly\'s Hearth and other households', () => {
-    expect(isBannerEnabled('b26c69c0-5a09-4a6b-b0aa-df640201524a')).toBe(false)
+    expect(isBannerEnabled('b26c69c0-5a09-4a6b-b0aa-df640201524a')).toBe(true)
     expect(isBannerEnabled('some-random-id')).toBe(false)
     expect(isBannerEnabled(null)).toBe(false)
     expect(isBannerEnabled(undefined)).toBe(false)
@@ -86,12 +86,16 @@ describe('pickBanner selector', () => {
 })
 
 describe('household-keyed banner sets', () => {
-  it('returns no banners for a household without an entry (Lolly)', () => {
-    expect(bannersFor('b26c69c0-5a09-4a6b-b0aa-df640201524a')).toEqual([])
-    expect(pickBanner(bannersFor('b26c69c0-5a09-4a6b-b0aa-df640201524a'))).toBeNull()
-    expect(isBannerEnabled('b26c69c0-5a09-4a6b-b0aa-df640201524a')).toBe(false)
+  const NOW = '2026-10-25T12:00:00Z'
+  it('Lolly shows her own week-01', () => {
+    expect(pickBanner(bannersFor('b26c69c0-5a09-4a6b-b0aa-df640201524a'), NOW)?.file).toBe('lolly-week-01')
   })
-  it('Hilltop shows Week 01 on Oct 25 2026 CT', () => {
-    expect(pickBanner(bannersFor('f81ab9b2-0de0-4451-afc1-ce767859de41'), '2026-10-25T12:00:00Z')?.file).toBe('week-01')
+  it('Hilltop still shows its own week-01', () => {
+    expect(pickBanner(bannersFor('f81ab9b2-0de0-4451-afc1-ce767859de41'), NOW)?.file).toBe('week-01')
+  })
+  it('a household with no entry shows no banner', () => {
+    expect(bannersFor('00000000-0000-0000-0000-000000000000')).toEqual([])
+    expect(pickBanner(bannersFor('00000000-0000-0000-0000-000000000000'), NOW)).toBeNull()
+    expect(isBannerEnabled('00000000-0000-0000-0000-000000000000')).toBe(false)
   })
 })

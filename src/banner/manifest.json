@@ -60,5 +60,67 @@
       "file": "week-10",
       "title": "New Years Eve Celebration"
     }
+  ],
+  "b26c69c0-5a09-4a6b-b0aa-df640201524a": [
+    {
+      "start": "2026-10-25",
+      "end": "2026-10-31",
+      "file": "lolly-week-01",
+      "title": "Halloween Week Pumpkin Carving"
+    },
+    {
+      "start": "2026-11-01",
+      "end": "2026-11-07",
+      "file": "lolly-week-02",
+      "title": "Golden Autumn Park"
+    },
+    {
+      "start": "2026-11-08",
+      "end": "2026-11-14",
+      "file": "lolly-week-03",
+      "title": "Backyard Campfire and Smores"
+    },
+    {
+      "start": "2026-11-15",
+      "end": "2026-11-21",
+      "file": "lolly-week-04",
+      "title": "Fall Apple Orchard"
+    },
+    {
+      "start": "2026-11-22",
+      "end": "2026-11-28",
+      "file": "lolly-week-05",
+      "title": "Thanksgiving Week Feast"
+    },
+    {
+      "start": "2026-11-29",
+      "end": "2026-12-05",
+      "file": "lolly-week-06",
+      "title": "Decorating the Christmas Tree"
+    },
+    {
+      "start": "2026-12-06",
+      "end": "2026-12-12",
+      "file": "lolly-week-07",
+      "title": "Winter Holiday Lights Walk"
+    },
+    {
+      "start": "2026-12-13",
+      "end": "2026-12-19",
+      "file": "lolly-week-08",
+      "title": "Gingerbread House Baking"
+    },
+    {
+      "start": "2026-12-20",
+      "end": "2026-12-26",
+      "file": "lolly-week-09",
+      "title": "Christmas Morning"
+    },
+    {
+      "start": "2026-12-27",
+      "end": "2027-01-02",
+      "file": "lolly-week-10",
+      "title": "New Years Eve Celebration"
+    }
   ]
 }
