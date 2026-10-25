@@ -166,6 +166,27 @@ export type CalendarEvent = {
   externalCalendarId?: string | null
 }
 
+export type EventInput = {
+  id?: string
+  title: string
+  personId: string | null
+  startTime: string | null
+  endTime: string | null
+  leaveTime: string | null
+  notes: string
+  daysOfWeek: number[]
+  eventDate: string | null
+  allDay: boolean
+  endDate: string | null
+  exceptionDates: string[]
+  shareScope?: ShareScope
+  sharedWithHouseholdId?: string | null
+  sharedWithHouseholdIds?: string[]
+  source?: EventSource
+  externalId?: string | null
+  externalCalendarId?: string | null
+}
+
 export type MessageAddressee = 'house_pip' | 'pip'
 
 export type Message = {

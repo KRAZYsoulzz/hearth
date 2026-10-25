@@ -753,7 +753,7 @@ function relaxRow(table: string, row: Record<string, unknown>, error: QueryError
   }
   if (table === 'events' && SYNC_KEYS.some((key) => key in row)) {
     const column = missingColumn(error)
-    if ((column && SYNC_KEYS.includes(column)) || (column == null && !extrasMatter(table, row))) {
+    if (column && SYNC_KEYS.includes(column)) {
       const next = { ...row }
       for (const k of SYNC_KEYS) delete next[k]
       return next
@@ -776,6 +776,20 @@ function relaxRow(table: string, row: Record<string, unknown>, error: QueryError
   return table === 'recipes' ? withoutBook(withoutExtras(table, row)) : withoutExtras(table, row)
 }
 
+export function isUniqueConflict(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const err = error as { code?: string; message?: string }
+  const code = err.code ?? ''
+  if (code === '23505') return true
+  const message = (err.message ?? '').toLowerCase()
+  return (
+    message.includes('unique') ||
+    message.includes('duplicate key') ||
+    message.includes('already exists') ||
+    message.includes('23505')
+  )
+}
+
 async function writeRow(table: TableName, row: Record<string, unknown>, id?: string) {
   let payload = row
   let droppedBook = false
@@ -785,6 +799,9 @@ async function writeRow(table: TableName, row: Record<string, unknown>, id?: str
       : await supabase.from(table).insert(payload)
     if (!result.error) {
       if (droppedBook && bookMatters(row)) throw new Error(MIGRATION_BOOK)
+      return
+    }
+    if (!id && table === 'events' && isUniqueConflict(result.error)) {
       return
     }
     if (!needsMigration(result.error, table)) throw result.error
