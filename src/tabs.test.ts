@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { isLegacyTab, isTab, mapLegacyHash, resolveTabHash } from './types.ts'
 
 describe('isTab', () => {
-  it('returns true for all 5 current tabs', () => {
+  it('returns true for all current tabs including guarded piptown', () => {
     expect(isTab('today')).toBe(true)
     expect(isTab('chores')).toBe(true)
     expect(isTab('meals')).toBe(true)
     expect(isTab('week')).toBe(true)
     expect(isTab('us')).toBe(true)
+    expect(isTab('piptown')).toBe(true)
   })
 
   it('returns false for retired / legacy tabs', () => {
@@ -106,6 +107,8 @@ describe('legacy-hash mapping and routing', () => {
     expect(resolveTabHash('#chores')).toEqual({ tab: 'chores' })
     expect(resolveTabHash('#week')).toEqual({ tab: 'week' })
     expect(resolveTabHash('#us')).toEqual({ tab: 'us' })
+    expect(resolveTabHash('#town')).toEqual({ tab: 'piptown' })
+    expect(resolveTabHash('#piptown')).toEqual({ tab: 'piptown' })
   })
 
   it('falls back to today for unknown or empty hash', () => {

@@ -363,12 +363,6 @@ export function isAvatar(value: string): value is AvatarId {
   return (AVATARS as readonly string[]).includes(value)
 }
 
-<<<<<<< HEAD
-=======
-export function isTab(value: string): value is Tab {
-  return value === 'today' || value === 'chores' || value === 'meals' || value === 'recipes' || value === 'week' || value === 'inbox' || value === 'family' || value === 'piptown'
-}
->>>>>>> 8694ec6 (feat(piptown): build Pip Town v1 pixel art village tab for Hilltop Hearth)
 
 export function cycleStatus(status: Status): Status {
   if (status === 'todo') return 'in_progress'

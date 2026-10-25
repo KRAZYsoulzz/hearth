@@ -6,8 +6,17 @@ import { PipTownSheet } from './PipTownSheet.tsx'
 import { getChicagoTimeDetails, type ChicagoTimeDetails } from './timeAndGate.ts'
 import { soundEngine } from './audio.ts'
 
-export function PipTownView() {
-  const [data] = useState<PipTownStatusData>(statusData as PipTownStatusData)
+interface PipTownViewProps {
+  householdBots?: PipBot[]
+}
+
+export function PipTownView({ householdBots }: PipTownViewProps) {
+  // Use householdBots if provided (for custom households); otherwise fallback to bundled status.json for Hilltop
+  const bots: PipBot[] =
+    householdBots && householdBots.length > 0
+      ? householdBots
+      : (statusData as PipTownStatusData).bots
+
   const [selectedBot, setSelectedBot] = useState<PipBot | null>(null)
   const [isAskMode, setIsAskMode] = useState(false)
   const [soundOn, setSoundOn] = useState(soundEngine.isEnabled())
@@ -31,7 +40,7 @@ export function PipTownView() {
     setSoundOn(next)
   }
 
-  const needsGageBots = data.bots.filter((b) => b.needsGage)
+  const needsGageBots = bots.filter((b) => b.needsGage)
 
   return (
     <div
@@ -43,7 +52,7 @@ export function PipTownView() {
         paddingBottom: 'calc(var(--tabbar-clear) + 16px)',
       }}
     >
-      {/* Top HUD: Time & Atmosphere in Chicago + Sound Toggle + Asks Badge */}
+      {/* Top HUD: Time & Atmosphere in Chicago + Compact Sound Toggle + Asks Badge */}
       <div
         className="piptown-hud"
         style={{
@@ -59,7 +68,7 @@ export function PipTownView() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '1.1rem' }}>
+          <span style={{ fontSize: '1.2rem' }}>
             {timeInfo.isNight ? '🌙' : timeInfo.period === 'dawn' ? '🌅' : timeInfo.period === 'dusk' ? '🌇' : '☀️'}
           </span>
           <div>
@@ -94,33 +103,36 @@ export function PipTownView() {
             </button>
           )}
 
+          {/* Compact Sound Toggle Icon Button (No wrapping text; sound OFF by default) */}
           <button
             type="button"
             className="icon-btn"
             onClick={handleToggleSound}
-            aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}
+            aria-label={soundOn ? 'Sound is on, click to mute' : 'Sound is off, click to enable'}
             title={soundOn ? 'Sound is ON (click to mute)' : 'Sound is OFF (click to enable)'}
             style={{
-              padding: '4px 8px',
+              width: '32px',
+              height: '32px',
+              minWidth: '32px',
               borderRadius: '999px',
-              fontSize: '0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
+              fontSize: '1rem',
+              display: 'grid',
+              placeItems: 'center',
               border: '1px solid var(--line)',
               background: soundOn ? '#e8f5e9' : 'transparent',
               color: soundOn ? '#2e7d32' : 'var(--soft)',
+              padding: 0,
+              cursor: 'pointer',
             }}
           >
             <span>{soundOn ? '🔊' : '🔇'}</span>
-            <span style={{ fontWeight: 700, fontSize: '0.72rem' }}>{soundOn ? 'Sound ON' : 'Sound OFF'}</span>
           </button>
         </div>
       </div>
 
       {/* Main Pixel Canvas Village */}
       <PipTownCanvas
-        bots={data.bots}
+        bots={bots}
         onSelectBot={handleSelectBot}
         selectedBotId={selectedBot?.id}
       />
@@ -133,7 +145,7 @@ export function PipTownView() {
           textAlign: 'center',
         }}
       >
-        👈 Pan horizontally to explore · Tap any bot or front door sign to inspect 👉
+        👈 Pan horizontally to explore · Tap any bot or Gage&apos;s door to inspect 👉
       </p>
 
       {/* Bot Roster Quick Directory */}
@@ -147,10 +159,7 @@ export function PipTownView() {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--soft)' }}>
-            Bots of Pip Town ({data.bots.length})
-          </span>
-          <span style={{ fontSize: '0.74rem', color: 'var(--soft)' }}>
-            Updated: {new Date(data.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            Bots of Pip Town ({bots.length})
           </span>
         </div>
 
@@ -161,7 +170,7 @@ export function PipTownView() {
             gap: '8px',
           }}
         >
-          {data.bots.map((bot) => (
+          {bots.map((bot) => (
             <button
               key={bot.id}
               type="button"

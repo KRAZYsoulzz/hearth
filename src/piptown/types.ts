@@ -7,6 +7,7 @@ export interface PipBot {
   needsGage: boolean
   ask: string | null
   overnight: boolean
+  look?: string | null
 }
 
 export interface PipTownStatusData {
