@@ -57,7 +57,8 @@ export default async (request) => {
       minutes: choreNames.get(item.chore_id)?.duration_minutes ?? 0,
       status: item.status,
     })) : [],
-    meals: feed.include_meals ? (meals ?? []).filter((meal) => {
+    // Dinners stay in Hearth only; never publish them to external calendars.
+    meals: false ? (meals ?? []).filter((meal) => {
       if (meal.meal_date < windowStart || meal.meal_date > windowEnd) return false
       return !personId || !meal.cook_id || meal.cook_id === personId
     }).map((meal) => ({
