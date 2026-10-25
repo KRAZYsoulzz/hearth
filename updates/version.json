@@ -1,8 +1,8 @@
 {
-  "version": "1.3.2",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.2",
-  "releaseNotes": "Simpler bottom bar: 5 tabs, new Us page, chat goes to House Pip",
+  "version": "1.3.3",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.3",
+  "releaseNotes": "Pip Town tab for Hilltop",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-25",
-  "checksum": "d3734d3fcffb5daed8e857823007c1bd66f373dbb95f9227d7148d7a6ca8926d"
+  "checksum": "0d84fcceb7c618ca183008fd2e9a1e2a2be5330ea547aa919d4ecdb9f011e87f"
 }
