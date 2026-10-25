@@ -26,10 +26,19 @@ export interface BannerEntry {
   title: string
 }
 
-export const BANNER_MANIFEST: BannerEntry[] = rawManifest as BannerEntry[]
+/** Banner sets keyed by household_id. Households with no key show no banner. */
+export const BANNER_SETS: Record<string, BannerEntry[]> = rawManifest as Record<string, BannerEntry[]>
+
+/** Hilltop's weekly set (kept for tests/back-compat). */
+export const BANNER_MANIFEST: BannerEntry[] = BANNER_SETS[BANNER_CONFIG.householdId] ?? []
+
+export function bannersFor(householdId: string | null | undefined): BannerEntry[] {
+  if (!householdId) return []
+  return BANNER_SETS[householdId] ?? []
+}
 
 export function isBannerEnabled(householdId: string | null | undefined): boolean {
-  return householdId === BANNER_CONFIG.householdId
+  return bannersFor(householdId).length > 0
 }
 
 export function getChicagoDateISO(now: Date | string | number = new Date()): string {

@@ -134,8 +134,18 @@ def process_weekly_dir(weekly_dir: str, output_dir: str = OUTPUT_DIR, manifest_p
         })
 
     os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+    household_id = os.environ.get('BANNER_HOUSEHOLD', 'f81ab9b2-0de0-4451-afc1-ce767859de41')
+    sets = {}
+    if os.path.exists(manifest_path):
+        try:
+            loaded = json.load(open(manifest_path, encoding='utf-8'))
+            if isinstance(loaded, dict):
+                sets = loaded
+        except Exception:
+            sets = {}
+    sets[household_id] = entries
     with open(manifest_path, 'w', encoding='utf-8') as f:
-        json.dump(entries, f, indent=2)
+        json.dump(sets, f, indent=2)
         f.write('\n')
 
     print(f"\nWrote manifest with {len(entries)} entries to {manifest_path}")

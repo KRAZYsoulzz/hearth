@@ -12,11 +12,12 @@ import './index.css'
 import App from './App.tsx'
 import { DisplayApp } from './display/DisplayApp.tsx'
 import { notifyReady } from './lib/updater.ts'
+import { startAutoUpdate } from './lib/autoUpdate.ts'
 
 const isDisplay = typeof window !== 'undefined' && window.location.pathname.startsWith('/display')
 
 if (!isDisplay) {
-  void notifyReady()
+  void notifyReady().finally(() => startAutoUpdate())
 }
 
 // Prevent pinch-to-zoom and gesture zooming on mobile devices

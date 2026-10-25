@@ -286,8 +286,12 @@ Hilltop Hearth (`household_id = "f81ab9b2-0de0-4451-afc1-ce767859de41"`) display
    ```bash
    python3 scripts/make-banner.py /path/to/image.jpg
    ```
+   `src/banner/manifest.json` is keyed by household_id. The script writes Hilltop by default; set `BANNER_HOUSEHOLD=<household_id>` to give another household its own set. Households with no key (e.g. Lolly's Hearth) show no banner and no gap.
 3. **Bump cache-busting version**:
    If replacing existing images for an active week, bump `version` in `src/banner.ts` (e.g., `version: '20261025'`).
 4. **Verify and commit**:
    Run `npm test && npm run build`, then commit the generated files and updated manifest.
 
+
+## Auto-update on launch
+On the Android app, `src/lib/autoUpdate.ts` checks `app-updates/version.json` on launch and on resume (debounced 60s, silent offline, won't retry the same version for 6h), downloads with @capgo/capacitor-updater and applies it behind a brief 'Updating Hearth…' toast. The manual Settings button still works.
