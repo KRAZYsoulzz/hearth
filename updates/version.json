@@ -1,8 +1,8 @@
 {
-  "version": "1.2.9",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.2.9",
-  "releaseNotes": "Calendar sync fix: synced device events are tagged and no longer duplicated",
+  "version": "1.3.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.0",
+  "releaseNotes": "Weekly family banner on Hilltop; app now updates itself on open",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-25",
-  "checksum": "90022e4611a56fb8a1132e730a0e3c13555bf63c4f4989b418a5c79a931d888f"
+  "checksum": "57aa8795ea2862464dfb93348749b96555d761e5d47769b873c388f12e82afc8"
 }
