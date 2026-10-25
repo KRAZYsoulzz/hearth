@@ -3,6 +3,11 @@ import { CapacitorCalendar, type Calendar, type CalendarEvent as DeviceCalendarE
 import type { Data, Person } from '../types.ts'
 import type { EventInput } from './mutate.ts'
 import {
+  deviceAllDayEndDate,
+  deviceEventDate,
+  deviceEventDayOfWeek,
+} from './deviceEventDates.ts'
+import {
   buildDeviceExternalId,
   checkEventDedupe,
   findExistingByExternalId,
@@ -116,14 +121,6 @@ function resolvePersonForEvent(
   return settings.defaultPersonId ?? null
 }
 
-function formatISODate(ms: number): string {
-  const date = new Date(ms)
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
 function formatISOTime(ms: number): string {
   const date = new Date(ms)
   const h = String(date.getHours()).padStart(2, '0')
@@ -195,11 +192,13 @@ export async function syncDeviceCalendar(
         ? [String(devEvent.id)]
         : [`${devEvent.id}:${devEvent.startDate}`]
 
-      const eventDate = formatISODate(devEvent.startDate)
       const allDay = Boolean(devEvent.isAllDay)
+      const eventDate = deviceEventDate(devEvent.startDate, allDay)
       const startTime = allDay ? null : formatISOTime(devEvent.startDate)
       const endTime = allDay || !devEvent.endDate ? null : formatISOTime(devEvent.endDate)
-      const endDate = allDay && devEvent.endDate ? formatISODate(devEvent.endDate) : null
+      const endDate = allDay
+        ? deviceAllDayEndDate(devEvent.startDate, devEvent.endDate)
+        : null
 
       const calendar = devEvent.calendarId ? calendarMap.get(devEvent.calendarId) : undefined
 
@@ -209,7 +208,7 @@ export async function syncDeviceCalendar(
       if (calendar?.title?.trim()) notesParts.push(`📅 ${calendar.title.trim()}`)
       const notes = notesParts.join('\n')
 
-      const dayOfWeek = new Date(devEvent.startDate).getDay()
+      const dayOfWeek = deviceEventDayOfWeek(devEvent.startDate, allDay)
       const candidate: DedupeCandidate = {
         externalId,
         altExternalIds,
@@ -283,7 +282,7 @@ export async function syncDeviceCalendar(
         daysOfWeek: [],
         eventDate,
         allDay,
-        endDate: null,
+        endDate,
         exceptionDates: [],
         source: 'device',
         externalId,
@@ -304,7 +303,7 @@ export async function syncDeviceCalendar(
           daysOfWeek: [],
           eventDate,
           allDay,
-          endDate: null,
+          endDate,
           exceptionDates: [],
           source: 'device',
           externalId,

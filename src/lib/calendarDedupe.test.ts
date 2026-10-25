@@ -309,6 +309,192 @@ describe('calendarDedupe pure helper', () => {
       )
       expect(res.action).toBe('insert')
     })
+
+    it('candidate all-day Work 2026-10-26 with manual Work 06:00-20:00 on 2026-10-26 -> skip manual_override', () => {
+      const manualEvent: CalendarEvent = {
+        id: 'manual-work-26',
+        title: 'Work',
+        personId: null,
+        startTime: '06:00',
+        endTime: '20:00',
+        leaveTime: null,
+        notes: '',
+        daysOfWeek: [],
+        eventDate: '2026-10-26',
+        allDay: false,
+        endDate: null,
+        exceptionDates: [],
+        source: 'manual',
+        externalId: null,
+      }
+
+      const res = checkEventDedupe(
+        {
+          externalId: 'dev-work-26',
+          title: 'Work',
+          eventDate: '2026-10-26',
+          startTime: null,
+          endTime: null,
+          allDay: true,
+        },
+        [manualEvent],
+        [],
+      )
+      expect(res).toEqual({ action: 'skip_duplicate', reason: 'manual_override' })
+    })
+
+    it('skips with manual_override even when preventDuplicates is false', () => {
+      const manualEvent: CalendarEvent = {
+        id: 'manual-work-26',
+        title: 'Work',
+        personId: null,
+        startTime: '06:00',
+        endTime: '20:00',
+        leaveTime: null,
+        notes: '',
+        daysOfWeek: [],
+        eventDate: '2026-10-26',
+        allDay: false,
+        endDate: null,
+        exceptionDates: [],
+        source: 'manual',
+        externalId: null,
+      }
+
+      const res = checkEventDedupe(
+        {
+          externalId: 'dev-work-26',
+          title: 'Work',
+          eventDate: '2026-10-26',
+          startTime: null,
+          endTime: null,
+          allDay: true,
+        },
+        [manualEvent],
+        [],
+        { preventDuplicates: false },
+      )
+      expect(res).toEqual({ action: 'skip_duplicate', reason: 'manual_override' })
+    })
+
+    it('existing device row externalId 443:1792713600000 at 2026-10-22 updating to 2026-10-23 where manual Work exists on 10/23 -> skip manual_override', () => {
+      const existingDeviceRow: CalendarEvent = {
+        id: 'device-work-row',
+        title: 'Work',
+        personId: null,
+        startTime: null,
+        endTime: null,
+        leaveTime: null,
+        notes: '',
+        daysOfWeek: [],
+        eventDate: '2026-10-22',
+        allDay: true,
+        endDate: null,
+        exceptionDates: [],
+        source: 'device',
+        externalId: '443:1792713600000',
+      }
+
+      const manualEventOn23: CalendarEvent = {
+        id: 'manual-work-23',
+        title: 'Work',
+        personId: null,
+        startTime: '06:00',
+        endTime: '20:00',
+        leaveTime: null,
+        notes: '',
+        daysOfWeek: [],
+        eventDate: '2026-10-23',
+        allDay: false,
+        endDate: null,
+        exceptionDates: [],
+        source: 'manual',
+        externalId: null,
+      }
+
+      const res = checkEventDedupe(
+        {
+          externalId: '443:1792713600000',
+          title: 'Work',
+          eventDate: '2026-10-23',
+          startTime: null,
+          endTime: null,
+          allDay: true,
+        },
+        [existingDeviceRow, manualEventOn23],
+        [],
+      )
+      expect(res).toEqual({ action: 'skip_duplicate', reason: 'manual_override' })
+    })
+
+    it('same device row with no manual on new date -> update', () => {
+      const existingDeviceRow: CalendarEvent = {
+        id: 'device-work-row',
+        title: 'Work',
+        personId: null,
+        startTime: null,
+        endTime: null,
+        leaveTime: null,
+        notes: '',
+        daysOfWeek: [],
+        eventDate: '2026-10-22',
+        allDay: true,
+        endDate: null,
+        exceptionDates: [],
+        source: 'device',
+        externalId: '443:1792713600000',
+      }
+
+      const res = checkEventDedupe(
+        {
+          externalId: '443:1792713600000',
+          title: 'Work',
+          eventDate: '2026-10-23',
+          startTime: null,
+          endTime: null,
+          allDay: true,
+        },
+        [existingDeviceRow],
+        [],
+      )
+      expect(res.action).toBe('update')
+      if (res.action === 'update') {
+        expect(res.existing.id).toBe('device-work-row')
+      }
+    })
+
+    it('ignored external id -> skip_ignored', () => {
+      const manualEvent: CalendarEvent = {
+        id: 'manual-work-1',
+        title: 'Work',
+        personId: null,
+        startTime: '06:00',
+        endTime: '20:00',
+        leaveTime: null,
+        notes: '',
+        daysOfWeek: [],
+        eventDate: '2026-10-26',
+        allDay: false,
+        endDate: null,
+        exceptionDates: [],
+        source: 'manual',
+        externalId: null,
+      }
+
+      const res = checkEventDedupe(
+        {
+          externalId: 'ignored-work-id',
+          title: 'Work',
+          eventDate: '2026-10-26',
+          startTime: null,
+          endTime: null,
+          allDay: true,
+        },
+        [manualEvent],
+        ['ignored-work-id'],
+      )
+      expect(res.action).toBe('skip_ignored')
+    })
   })
 
   describe('saveEvent mutate integration', () => {
