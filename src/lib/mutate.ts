@@ -18,6 +18,7 @@ import {
 } from './rows.ts'
 import { plainIngredient, scaleIngredient } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
+import { isLegacyManualDuplicate } from './calendarDedupe.ts'
 import { DEFAULT_NOTIFY } from '../types.ts'
 import type {
   AvatarId,
@@ -417,11 +418,38 @@ export function saveEvent(data: Data, input: EventInput): Result {
     sharedWithHouseholdIds = []
   }
 
-  const existing = input.id ? data.events.find((item) => item.id === input.id) : undefined
+  if (input.externalId && data.syncIgnores?.includes(input.externalId)) {
+    return { data, changes: [] }
+  }
+
+  const existing = input.id
+    ? data.events.find((item) => item.id === input.id)
+    : input.externalId
+    ? data.events.find((item) => item.externalId === input.externalId)
+    : undefined
+
+  if (
+    !existing &&
+    input.source === 'device' &&
+    isLegacyManualDuplicate(
+      {
+        title,
+        eventDate: input.eventDate,
+        startTime: allDay ? null : emptyTime(input.startTime),
+        endTime: allDay ? null : emptyTime(input.endTime),
+        allDay,
+        endDate,
+      },
+      data.events,
+    )
+  ) {
+    return { data, changes: [] }
+  }
+
   const source: EventSource = input.source ?? existing?.source ?? 'manual'
   const externalId = input.externalId !== undefined ? input.externalId : (existing?.externalId ?? null)
   const externalCalendarId = input.externalCalendarId !== undefined ? input.externalCalendarId : (existing?.externalCalendarId ?? null)
-  const eventId = input.id ?? uid()
+  const eventId = input.id ?? existing?.id ?? uid()
 
   const event: CalendarEvent = {
     id: eventId,

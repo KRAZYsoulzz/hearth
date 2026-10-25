@@ -2,7 +2,25 @@ import { Capacitor } from '@capacitor/core'
 import { CapacitorCalendar, type Calendar, type CalendarEvent as DeviceCalendarEvent } from '@ebarooni/capacitor-calendar'
 import type { Data, Person } from '../types.ts'
 import type { EventInput } from './mutate.ts'
-import { normalizeEventTitle } from '../schedule.ts'
+import {
+  buildDeviceExternalId,
+  checkEventDedupe,
+  findExistingByExternalId,
+  isEventSyncIgnored,
+  isLegacyManualDuplicate,
+  type DedupeCandidate,
+  type DedupeResult,
+} from './calendarDedupe.ts'
+
+export {
+  buildDeviceExternalId,
+  checkEventDedupe,
+  findExistingByExternalId,
+  isEventSyncIgnored,
+  isLegacyManualDuplicate,
+  type DedupeCandidate,
+  type DedupeResult,
+}
 
 export type CalendarSyncSettings = {
   enabled: boolean
@@ -172,15 +190,16 @@ export async function syncDeviceCalendar(
       const eventTitle = (devEvent.title ?? '').trim()
       if (!eventTitle) continue
 
-      const externalId = `${devEvent.id}:${devEvent.startDate}`
-      if (syncIgnores.includes(externalId)) {
-        continue
-      }
+      const externalId = buildDeviceExternalId(devEvent)
+      const altExternalIds = devEvent.isPartOfSeries
+        ? [String(devEvent.id)]
+        : [`${devEvent.id}:${devEvent.startDate}`]
 
       const eventDate = formatISODate(devEvent.startDate)
       const allDay = Boolean(devEvent.isAllDay)
       const startTime = allDay ? null : formatISOTime(devEvent.startDate)
       const endTime = allDay || !devEvent.endDate ? null : formatISOTime(devEvent.endDate)
+      const endDate = allDay && devEvent.endDate ? formatISODate(devEvent.endDate) : null
 
       const calendar = devEvent.calendarId ? calendarMap.get(devEvent.calendarId) : undefined
 
@@ -190,117 +209,66 @@ export async function syncDeviceCalendar(
       if (calendar?.title?.trim()) notesParts.push(`📅 ${calendar.title.trim()}`)
       const notes = notesParts.join('\n')
 
-      const existingWithExternalId = workingEvents.find((e) => e.externalId === externalId)
+      const dayOfWeek = new Date(devEvent.startDate).getDay()
+      const candidate: DedupeCandidate = {
+        externalId,
+        altExternalIds,
+        title: eventTitle,
+        eventDate,
+        startTime,
+        endTime,
+        allDay,
+        endDate,
+        notes,
+        daysOfWeek: [dayOfWeek],
+      }
 
-      if (existingWithExternalId) {
-        const changed =
-          existingWithExternalId.title !== eventTitle ||
-          existingWithExternalId.eventDate !== eventDate ||
-          existingWithExternalId.startTime !== startTime ||
-          existingWithExternalId.endTime !== endTime ||
-          existingWithExternalId.allDay !== allDay ||
-          existingWithExternalId.notes !== notes
+      const dedupeResult = checkEventDedupe(candidate, workingEvents, syncIgnores, settings)
 
-        if (changed) {
-          const err = saveEvent({
-            id: existingWithExternalId.id,
-            title: eventTitle,
-            personId: existingWithExternalId.personId,
-            startTime,
-            endTime,
-            leaveTime: existingWithExternalId.leaveTime,
-            notes,
-            daysOfWeek: existingWithExternalId.daysOfWeek ?? [],
-            eventDate,
-            allDay,
-            endDate: existingWithExternalId.endDate,
-            exceptionDates: existingWithExternalId.exceptionDates ?? [],
-            shareScope: existingWithExternalId.shareScope,
-            sharedWithHouseholdId: existingWithExternalId.sharedWithHouseholdId,
-            sharedWithHouseholdIds: existingWithExternalId.sharedWithHouseholdIds,
-            source: 'device',
-            externalId,
-            externalCalendarId: devEvent.calendarId ?? existingWithExternalId.externalCalendarId ?? null,
-          })
-          if (!err) {
-            updatedCount++
-            existingWithExternalId.title = eventTitle
-            existingWithExternalId.eventDate = eventDate
-            existingWithExternalId.startTime = startTime
-            existingWithExternalId.endTime = endTime
-            existingWithExternalId.allDay = allDay
-            existingWithExternalId.notes = notes
-          }
-        }
+      if (dedupeResult.action === 'skip_ignored') {
         continue
       }
 
-      const legacy = workingEvents.find(
-        (e) => !e.externalId && e.title.trim().toLowerCase() === eventTitle.toLowerCase() && e.eventDate === eventDate,
-      )
+      if (dedupeResult.action === 'skip_duplicate') {
+        duplicateCount++
+        continue
+      }
 
-      if (legacy) {
+      if (dedupeResult.action === 'update') {
+        const existingWithExternalId = dedupeResult.existing
         const err = saveEvent({
-          id: legacy.id,
-          title: legacy.title,
-          personId: legacy.personId,
-          startTime: legacy.startTime,
-          endTime: legacy.endTime,
-          leaveTime: legacy.leaveTime,
-          notes: legacy.notes,
-          daysOfWeek: legacy.daysOfWeek ?? [],
-          eventDate: legacy.eventDate,
-          allDay: legacy.allDay,
-          endDate: legacy.endDate,
-          exceptionDates: legacy.exceptionDates ?? [],
-          shareScope: legacy.shareScope,
-          sharedWithHouseholdId: legacy.sharedWithHouseholdId,
-          sharedWithHouseholdIds: legacy.sharedWithHouseholdIds,
+          id: existingWithExternalId.id,
+          title: eventTitle,
+          personId: existingWithExternalId.personId,
+          startTime,
+          endTime,
+          leaveTime: existingWithExternalId.leaveTime,
+          notes,
+          daysOfWeek: existingWithExternalId.daysOfWeek ?? [],
+          eventDate,
+          allDay,
+          endDate: existingWithExternalId.endDate,
+          exceptionDates: existingWithExternalId.exceptionDates ?? [],
+          shareScope: existingWithExternalId.shareScope,
+          sharedWithHouseholdId: existingWithExternalId.sharedWithHouseholdId,
+          sharedWithHouseholdIds: existingWithExternalId.sharedWithHouseholdIds,
           source: 'device',
           externalId,
-          externalCalendarId: devEvent.calendarId ?? null,
+          externalCalendarId: devEvent.calendarId ?? existingWithExternalId.externalCalendarId ?? null,
         })
         if (!err) {
           updatedCount++
-          legacy.source = 'device'
-          legacy.externalId = externalId
-          legacy.externalCalendarId = devEvent.calendarId ?? null
+          existingWithExternalId.title = eventTitle
+          existingWithExternalId.eventDate = eventDate
+          existingWithExternalId.startTime = startTime
+          existingWithExternalId.endTime = endTime
+          existingWithExternalId.allDay = allDay
+          existingWithExternalId.notes = notes
+          existingWithExternalId.source = 'device'
+          existingWithExternalId.externalId = externalId
+          existingWithExternalId.externalCalendarId = devEvent.calendarId ?? existingWithExternalId.externalCalendarId ?? null
         }
         continue
-      }
-
-      // Deduplication check: Keep the preventDuplicates check only for events without external ids
-      if (settings.preventDuplicates) {
-        const normDevTitle = normalizeEventTitle(eventTitle)
-        const isDuplicate = workingEvents.some((existing) => {
-          if (existing.externalId) return false
-          const normExistingTitle = normalizeEventTitle(existing.title)
-          const sameTitle = normDevTitle && normExistingTitle
-            ? normDevTitle === normExistingTitle
-            : existing.title.trim().toLowerCase() === eventTitle.toLowerCase()
-          if (!sameTitle) return false
-
-          // Match by exact single-day date
-          if (existing.eventDate) {
-            return existing.eventDate === eventDate
-          }
-
-          // Match recurring events on that weekday
-          const dayOfWeek = new Date(devEvent.startDate).getDay()
-          if (existing.daysOfWeek && existing.daysOfWeek.includes(dayOfWeek)) {
-            if (allDay && existing.allDay) return true
-            if (existing.startTime && startTime) {
-              return existing.startTime === startTime
-            }
-            return true
-          }
-          return false
-        })
-
-        if (isDuplicate) {
-          duplicateCount++
-          continue
-        }
       }
 
       const personId = resolvePersonForEvent(devEvent, calendar, data.people, settings)

@@ -57,7 +57,7 @@ import {
 } from '../lib/mutate.ts'
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
-import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
+import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, isUniqueConflict, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
 import type { AvatarId, CalendarFeed, Data, Household, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
 
 type State = {
@@ -239,6 +239,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       try {
         for (const change of changes) await applyChange(change, hid)
       } catch (error) {
+        if (isUniqueConflict(error)) {
+          return
+        }
         setState((prev) => ({ ...prev, error: friendly(error) }))
         try {
           const fresh = await fetchAll(hid)
