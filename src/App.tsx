@@ -19,6 +19,7 @@ import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { isTab, type Tab } from './types.ts'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
+import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
 
@@ -198,6 +199,7 @@ function Shell() {
     <div className="app">
       <TabBar tab={tab} badge={badge} onChange={selectTab} />
       <div className="scroll">
+        <HilltopBanner householdId={data.household.id} />
         <header className="top">
           <div>
             <p className="brand">Hearth</p>

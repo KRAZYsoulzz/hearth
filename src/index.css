@@ -72,6 +72,19 @@ a { color: #8a4b32; }
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }
+.hilltop-banner {
+  width: 100%;
+  margin-bottom: 12px;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.hilltop-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.2 / 1;
+  object-fit: cover;
+}
 .top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
 .top-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .install { border: 0; background: transparent; color: #8a4b32; font-weight: 800; font-size: 0.78rem; min-height: 32px; padding: 0 2px; }
@@ -769,6 +782,10 @@ textarea { min-height: 72px; resize: vertical; }
 .recipe-heart.is-on { color: #c8553d; }
 @media (min-width: 720px) {
   .recipe-grid { grid-template-columns: 1fr 1fr; }
+  .hilltop-banner img {
+    aspect-ratio: 3 / 1;
+    max-height: 240px;
+  }
 }
 @media (min-width: 720px) {
   .pip-card { border-width: 6px; border-radius: 40px; padding: 36px 44px 28px; }
