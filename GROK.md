@@ -262,3 +262,32 @@ All recipe cards across all hearths must adhere to this consistent format so the
 
 ## Inbox wake-ups
 Hearth POSTs to the target bot webhook when a person posts to the inbox (see `docs/INBOX_WEBHOOK.md`). Payload has `household_id`, `message_id`, `author`, `addressee`, `preview`, `created_at`. Read the full message via the API, reply as `author_kind: "assistant"` (`author_label: "Pip"` and `addressee: "pip"` when responding as Pip, or the household assistant name and `addressee: "house_pip"` for House Pip). House Pip ignores `addressee=pip` messages. Your own replies never trigger it. No hourly inbox polling needed once enabled; a once-daily safety check is enough.
+
+---
+
+## 6. Hilltop Hearth Weekly Banner Swap
+
+Hilltop Hearth (`household_id = "f81ab9b2-0de0-4451-afc1-ce767859de41"`) displays a weekly family banner at the top of every page. Other hearths never display it.
+
+### Weekly Swap Steps
+1. **Drop new dated JPGs in a folder**:
+   Place newly dated files in `/workspace/hearth-scene/weekly/` (or your staging folder). Files should follow the naming pattern:
+   `Week NN (Mon DD-DD) - Title.jpg` (e.g., `Week 01 (Oct 25-31) - Halloween Week Pumpkin Carving.jpg` or `Week 10 (Dec 27-Jan 2) - New Years Eve Celebration.jpg`).
+2. **Run the banner generator script**:
+   ```bash
+   python3 scripts/make-banner.py
+   ```
+   Or specify a custom folder:
+   ```bash
+   python3 scripts/make-banner.py /path/to/weekly-folder
+   ```
+   This regenerates the 1800w (`week-NN.webp`) and 900w (`week-NN-900.webp`) WebP files in `public/banner/` (each kept under 200KB) and updates `src/banner/manifest.json`.
+   To convert a single replacement image, pass the file path:
+   ```bash
+   python3 scripts/make-banner.py /path/to/image.jpg
+   ```
+3. **Bump cache-busting version**:
+   If replacing existing images for an active week, bump `version` in `src/banner.ts` (e.g., `version: '20261025'`).
+4. **Verify and commit**:
+   Run `npm test && npm run build`, then commit the generated files and updated manifest.
+
