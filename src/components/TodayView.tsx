@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { addDays, formatClock, formatDue, formatLong } from '../dates.ts'
 import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Meal, Reminder, Repeat, Tab } from '../types.ts'
+import type { Meal, NavTab, Reminder, Repeat } from '../types.ts'
 import { ChoreCard, CooksLine, Empty, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
@@ -16,7 +16,7 @@ function defaultDueLocal(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: Tab) => void; onCelebrate: (name: string) => void }) {
+export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: NavTab) => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
   const data = api.data
   const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)

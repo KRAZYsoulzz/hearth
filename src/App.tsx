@@ -4,20 +4,19 @@ import { Capacitor } from '@capacitor/core'
 import { CarryView } from './components/CarryView.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
 import { ConfettiRain } from './components/Confetti.tsx'
-import { FamilyView } from './components/FamilyView.tsx'
 import { Gate, HouseholdWait, Loading } from './components/Gate.tsx'
 import { InstallButton } from './components/InstallButton.tsx'
-import { InboxView } from './components/InboxView.tsx'
 import { MealsView } from './components/MealsView.tsx'
 import { RecipesView } from './components/RecipesView.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
+import { UsView } from './components/UsView.tsx'
 import { WeekView } from './components/WeekView.tsx'
 import { addDays, greeting, sundayOnOrBefore, todayISO } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
-import { isTab, type Tab } from './types.ts'
+import { resolveTabHash, type MealsSubView, type NavTab, type Tab } from './types.ts'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
@@ -27,10 +26,8 @@ const TITLES: Record<Tab, string> = {
   today: 'Today',
   chores: 'Chores',
   meals: 'Meals',
-  recipes: 'Recipes',
   week: 'Week',
-  inbox: 'Inbox',
-  family: 'Us',
+  us: 'Us',
 }
 
 export default function App() {
@@ -44,16 +41,10 @@ export default function App() {
 function Shell() {
   const api = useHousehold()
   const today = todayISO()
-  const [tab, setTab] = useState<Tab>(() => {
-    const hash = window.location.hash.replace('#', '')
-    if (hash.startsWith('recipes/')) return 'recipes'
-    return isTab(hash) ? hash : 'today'
-  })
-  const [recipeIdFromHash, setRecipeIdFromHash] = useState<string | null>(() => {
-    const hash = window.location.hash.replace('#', '')
-    if (hash.startsWith('recipes/')) return hash.replace('recipes/', '')
-    return null
-  })
+  const initialRoute = resolveTabHash(window.location.hash)
+  const [tab, setTab] = useState<Tab>(initialRoute.tab)
+  const [mealsSubView, setMealsSubView] = useState<MealsSubView>(initialRoute.mealsSubView ?? 'plan')
+  const [recipeIdFromHash, setRecipeIdFromHash] = useState<string | null>(initialRoute.recipeId ?? null)
   const [carry, setCarry] = useState(() => window.location.hash === '#carry')
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [weekStart, setWeekStart] = useState(() => sundayOnOrBefore(today))
@@ -63,7 +54,8 @@ function Shell() {
 
   useEffect(() => {
     setupNativePushListeners((hash) => {
-      if (isTab(hash)) selectTab(hash)
+      const clean = hash.replace(/^#/, '')
+      selectTab(clean as NavTab)
     })
   }, [])
 
@@ -103,17 +95,24 @@ function Shell() {
   useEffect(() => {
     document.title = `Hearth · ${TITLES[tab]}`
     const onHash = () => {
-      const hash = window.location.hash.replace('#', '')
+      const hash = window.location.hash.replace(/^#/, '')
       if (hash === 'carry') {
         setCarry(true)
         return
       }
       setCarry(false)
-      if (hash.startsWith('recipes/')) {
-        setRecipeIdFromHash(hash.replace('recipes/', ''))
-        setTab('recipes')
-      } else if (isTab(hash)) {
-        setTab(hash)
+      const route = resolveTabHash(hash)
+      setTab(route.tab)
+      if (route.mealsSubView) {
+        setMealsSubView(route.mealsSubView)
+      }
+      if (route.recipeId !== undefined) {
+        setRecipeIdFromHash(route.recipeId)
+      }
+      if (route.usSubView === 'family') {
+        setTimeout(() => {
+          document.getElementById('family')?.scrollIntoView({ behavior: 'smooth' })
+        }, 50)
       }
     }
     window.addEventListener('hashchange', onHash)
@@ -151,7 +150,36 @@ function Shell() {
     }
   }, [carry, optionsOpen, tab])
 
-  function selectTab(next: Tab) {
+  function selectTab(next: NavTab, subView?: MealsSubView) {
+    if (next === 'recipes') {
+      setCarry(false)
+      setMealsSubView('recipes')
+      setTab('meals')
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#recipes`)
+      return
+    }
+    if (next === 'meals') {
+      setCarry(false)
+      if (subView) setMealsSubView(subView)
+      setTab('meals')
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#meals`)
+      return
+    }
+    if (next === 'inbox') {
+      setCarry(false)
+      setTab('us')
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#inbox`)
+      return
+    }
+    if (next === 'family') {
+      setCarry(false)
+      setTab('us')
+      window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#family`)
+      setTimeout(() => {
+        document.getElementById('family')?.scrollIntoView({ behavior: 'smooth' })
+      }, 50)
+      return
+    }
     if (next === tab && !carry) return
     setCarry(false)
     setTab(next)
@@ -240,11 +268,43 @@ function Shell() {
             <>
               {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
               {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
-              {tab === 'meals' && <MealsView {...weekProps} />}
-              {tab === 'recipes' && <RecipesView initialRecipeId={recipeIdFromHash} />}
+              {tab === 'meals' && (
+                <div className="stack">
+                  <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 10px' }}>
+                    <div className="seg" role="group" aria-label="Meals section" style={{ gridTemplateColumns: '1fr 1fr', minWidth: '220px' }}>
+                      <button
+                        type="button"
+                        aria-pressed={mealsSubView === 'plan'}
+                        onClick={() => {
+                          setMealsSubView('plan')
+                          window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#meals`)
+                        }}
+                        style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
+                      >
+                        Plan
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={mealsSubView === 'recipes'}
+                        onClick={() => {
+                          setMealsSubView('recipes')
+                          window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#recipes`)
+                        }}
+                        style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
+                      >
+                        Recipes
+                      </button>
+                    </div>
+                  </div>
+                  {mealsSubView === 'plan' ? (
+                    <MealsView {...weekProps} />
+                  ) : (
+                    <RecipesView initialRecipeId={recipeIdFromHash} />
+                  )}
+                </div>
+              )}
               {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
-              {tab === 'inbox' && <InboxView active />}
-              {tab === 'family' && <FamilyView />}
+              {tab === 'us' && <UsView active />}
             </>
           )}
         </div>

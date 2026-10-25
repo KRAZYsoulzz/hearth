@@ -58,7 +58,65 @@ export type AuthorKind = 'person' | 'assistant'
 export type MessageStatus = 'new' | 'seen' | 'handled'
 export type NoteType = 'debrief' | 'conflict' | 'info'
 export type Repeat = 'none' | 'daily' | 'weekly'
-export type Tab = 'today' | 'chores' | 'meals' | 'recipes' | 'week' | 'inbox' | 'family'
+export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'us'
+export type LegacyTab = 'recipes' | 'inbox' | 'family'
+export type NavTab = Tab | LegacyTab
+export type MealsSubView = 'plan' | 'recipes'
+export type UsSubView = 'inbox' | 'family'
+
+export type TabRoute = {
+  tab: Tab
+  mealsSubView?: MealsSubView
+  usSubView?: UsSubView
+  recipeId?: string | null
+}
+
+export function isTab(value: string): value is Tab {
+  return value === 'today' || value === 'chores' || value === 'meals' || value === 'week' || value === 'us'
+}
+
+export function isLegacyTab(value: string): value is LegacyTab {
+  return value === 'recipes' || value === 'inbox' || value === 'family'
+}
+
+export function resolveTabHash(rawHash: string): TabRoute {
+  const hash = rawHash.replace(/^[#/]+/, '')
+  if (hash.startsWith('recipes/')) {
+    return {
+      tab: 'meals',
+      mealsSubView: 'recipes',
+      recipeId: hash.slice('recipes/'.length),
+    }
+  }
+  if (hash === 'recipes') {
+    return { tab: 'meals', mealsSubView: 'recipes' }
+  }
+  if (hash === 'meals') {
+    return { tab: 'meals', mealsSubView: 'plan' }
+  }
+  if (hash === 'inbox') {
+    return { tab: 'us', usSubView: 'inbox' }
+  }
+  if (hash === 'family') {
+    return { tab: 'us', usSubView: 'family' }
+  }
+  if (hash === 'home') {
+    return { tab: 'us' }
+  }
+  if (isTab(hash)) {
+    return { tab: hash }
+  }
+  return { tab: 'today' }
+}
+
+export function mapLegacyHash(hash: string): { tab: Tab; subView?: string; recipeId?: string } {
+  const route = resolveTabHash(hash)
+  return {
+    tab: route.tab,
+    subView: route.mealsSubView ?? route.usSubView,
+    recipeId: route.recipeId ?? undefined,
+  }
+}
 export type RecipeKind = 'dinner' | 'treat'
 
 export type NotifyPrefs = {
@@ -302,9 +360,6 @@ export function isAvatar(value: string): value is AvatarId {
   return (AVATARS as readonly string[]).includes(value)
 }
 
-export function isTab(value: string): value is Tab {
-  return value === 'today' || value === 'chores' || value === 'meals' || value === 'recipes' || value === 'week' || value === 'inbox' || value === 'family'
-}
 
 export function cycleStatus(status: Status): Status {
   if (status === 'todo') return 'in_progress'

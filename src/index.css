@@ -560,7 +560,7 @@ textarea { min-height: 72px; resize: vertical; }
   left: 0; right: 0; bottom: 0;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: #fffaf4;
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
