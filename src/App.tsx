@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { CarryView } from './components/CarryView.tsx'
@@ -16,7 +16,7 @@ import { addDays, greeting, sundayOnOrBefore, todayISO } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
-import { resolveTabHash, type MealsSubView, type NavTab, type Tab } from './types.ts'
+import { resolveTabHash, type MealsSubView, type MessageAddressee, type NavTab, type Tab } from './types.ts'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
@@ -244,6 +244,21 @@ function Shell() {
 
   const canShowTown = shouldShowTownTab(householdId, householdTownBots)
 
+  const currentPersonId = (() => {
+    if (!data?.people?.length) return null
+    const speaker = typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.speaker') : null
+    const person = data.people.find((p) => p.id === speaker) ?? data.people[0]
+    return person?.id ?? null
+  })()
+
+  const handleSendTownReply = useCallback(async (text: string, addressee: MessageAddressee) => {
+    if (!currentPersonId) {
+      throw new Error('Pick who is writing.')
+    }
+    const err = api.sendMessage(currentPersonId, text, addressee)
+    if (typeof err === 'string' && err) throw new Error(err)
+  }, [api, currentPersonId])
+
   useEffect(() => {
     if (data && tab === 'piptown' && !canShowTown) {
       selectTab('today')
@@ -340,7 +355,15 @@ function Shell() {
               )}
               {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
               {tab === 'us' && <UsView active />}
-              {tab === 'piptown' && canShowTown && <PipTownView householdBots={householdTownBots ?? undefined} />}
+              {tab === 'piptown' && canShowTown && (
+                <PipTownView
+                  householdBots={householdTownBots ?? undefined}
+                  householdId={householdId ?? null}
+                  currentPersonId={currentPersonId}
+                  onSendMessage={handleSendTownReply}
+                  sendMessage={api.sendMessage}
+                />
+              )}
             </>
           )}
         </div>
