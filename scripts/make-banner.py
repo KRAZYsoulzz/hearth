@@ -32,11 +32,11 @@ def parse_weekly_filename(filename: str, current_year: int = 2026, prev_start_mo
     """
     Parse filename like 'Week 01 (Oct 25-31) - Halloween Week Pumpkin Carving.jpg'
     """
-    m = re.match(r'^Week\s+(\d+)\s*\(([^)]+)\)\s*-\s*(.+?)\.jpe?g$', filename, re.IGNORECASE)
+    m = re.match(r'^(?:.*?-\s*)?Week\s+(\d+)\s*\(([^)]+)\)\s*-\s*(.+?)\.jpe?g$', filename, re.IGNORECASE)
     if not m:
         return None
     week_num, date_range_str, title = m.groups()
-    file_key = f"week-{int(week_num):02d}"
+    file_key = f"{os.environ.get('BANNER_PREFIX', '')}week-{int(week_num):02d}"
 
     rm = re.match(r'^([A-Za-z]+)\s+(\d+)\s*-\s*([A-Za-z]+)?\s*(\d+)$', date_range_str.strip())
     if not rm:

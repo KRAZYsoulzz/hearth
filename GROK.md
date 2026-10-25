@@ -286,7 +286,7 @@ Hilltop Hearth (`household_id = "f81ab9b2-0de0-4451-afc1-ce767859de41"`) display
    ```bash
    python3 scripts/make-banner.py /path/to/image.jpg
    ```
-   `src/banner/manifest.json` is keyed by household_id. The script writes Hilltop by default; set `BANNER_HOUSEHOLD=<household_id>` to give another household its own set. Households with no key (e.g. Lolly's Hearth) show no banner and no gap.
+   `src/banner/manifest.json` is keyed by household_id. The script writes Hilltop by default; set `BANNER_HOUSEHOLD=<household_id>` to give another household its own set. Lolly's Hearth has its own set (`BANNER_PREFIX=lolly-` files, source /workspace/hearth-scene/weekly-mom). Households with no key show no banner and no gap.
 3. **Bump cache-busting version**:
    If replacing existing images for an active week, bump `version` in `src/banner.ts` (e.g., `version: '20261025'`).
 4. **Verify and commit**:
