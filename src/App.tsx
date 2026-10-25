@@ -21,6 +21,10 @@ import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
+import { PipTownView } from './piptown/PipTownView.tsx'
+import { isPipTownHousehold } from './piptown/timeAndGate.ts'
+import { shouldShowTownTab, fetchHouseholdTownBots } from './piptown/householdTown.ts'
+import type { PipBot } from './piptown/types.ts'
 
 const TITLES: Record<Tab, string> = {
   today: 'Today',
@@ -28,6 +32,7 @@ const TITLES: Record<Tab, string> = {
   meals: 'Meals',
   week: 'Week',
   us: 'Us',
+  piptown: 'Town',
 }
 
 export default function App() {
@@ -214,6 +219,36 @@ function Shell() {
   }
 
   const data = api.data
+  const householdId = data?.household.id
+  const [householdTownBots, setHouseholdTownBots] = useState<PipBot[] | null>(null)
+
+  useEffect(() => {
+    if (!householdId) {
+      setHouseholdTownBots(null)
+      return
+    }
+    if (isPipTownHousehold(householdId)) {
+      setHouseholdTownBots(null)
+      return
+    }
+    let active = true
+    void fetchHouseholdTownBots(householdId).then((bots) => {
+      if (active) {
+        setHouseholdTownBots(bots)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [householdId])
+
+  const canShowTown = shouldShowTownTab(householdId, householdTownBots)
+
+  useEffect(() => {
+    if (data && tab === 'piptown' && !canShowTown) {
+      selectTab('today')
+    }
+  }, [data, tab, canShowTown])
 
   if (!api.ready) return <Loading />
   if (api.needsGate) return <Gate />
@@ -225,7 +260,7 @@ function Shell() {
 
   return (
     <div className="app">
-      <TabBar tab={tab} badge={badge} onChange={selectTab} />
+      <TabBar tab={tab} badge={badge} onChange={selectTab} householdId={data.household.id} showTown={canShowTown} />
       <div className="scroll">
         <HilltopBanner householdId={data.household.id} />
         <header className="top">
@@ -305,6 +340,7 @@ function Shell() {
               )}
               {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
               {tab === 'us' && <UsView active />}
+              {tab === 'piptown' && canShowTown && <PipTownView householdBots={householdTownBots ?? undefined} />}
             </>
           )}
         </div>
