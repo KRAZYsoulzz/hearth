@@ -1,8 +1,8 @@
 {
-  "version": "1.3.6",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.6",
-  "releaseNotes": "Full notification text, tap opens the exact message, live message refresh",
+  "version": "1.3.7",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.7",
+  "releaseNotes": "Daily chores fill every day; Pip Town Mark Handled; replies hidden from Us",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-25",
-  "checksum": "9b535516ef3774d48c41a7376ddf3d7c63abd588e4633853c7ae031cab249391"
+  "checksum": "82216c3fe5e2f034734a293e1cb200af1e6bfbbe9a29a38314e95e4b12871666"
 }
