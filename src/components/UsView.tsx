@@ -124,14 +124,18 @@ export function UsView({
   }, [])
 
   // Live refresh while messages screen is open
+  const apiRef = useRef(api)
+  apiRef.current = api
   useEffect(() => {
     if (!active) return
 
     const triggerRefresh = () => {
-      if (api.reload) {
-        void api.reload()
-      } else if (api.refresh) {
-        api.refresh()
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+      const current = apiRef.current
+      if (current.reload) {
+        void current.reload()
+      } else if (current.refresh) {
+        current.refresh()
       }
     }
 
@@ -166,7 +170,7 @@ export function UsView({
         void capSub.then((h) => h.remove())
       }
     }
-  }, [active, api])
+  }, [active])
 
   // Init push endpoint and calendar permissions
   useEffect(() => {
