@@ -3,10 +3,17 @@ import type { ChicagoTimeDetails } from './timeAndGate.ts'
 
 export const WORLD_W = 1120
 export const WORLD_H = 380
-export const GROUND_Y = 270
+export const GROUND_Y = 252
 
 // Helper pixel rect
-export function rect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string) {
+export function rect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fill: string
+) {
   ctx.fillStyle = fill
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
 }
@@ -24,9 +31,14 @@ export interface TownAnimState {
   smokeParticles: { x: number; y: number; r: number; vy: number; vx: number; alpha: number }[]
   sparks: { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; color: string }[]
   fireflies: { x: number; y: number; phase: number; speed: number }[]
+  fountainDrops: { x: number; y: number; vx: number; vy: number; life: number }[]
   golfBallX: number
   golfBallDir: 1 | -1
   golfBallTimer: number
+  clipPipX: number
+  clipPipDir: 1 | -1
+  speechTimer: number
+  speechBotIndex: number
 }
 
 export function createInitialAnimState(): TownAnimState {
@@ -38,29 +50,35 @@ export function createInitialAnimState(): TownAnimState {
     catState: 'walk',
     catTimer: 0,
     birdX: -60,
-    birdY: 55,
+    birdY: 50,
     clouds: [
-      { x: 30, y: 25, speed: 0.15, w: 70 },
-      { x: 280, y: 45, speed: 0.1, w: 90 },
-      { x: 620, y: 20, speed: 0.18, w: 80 },
-      { x: 920, y: 40, speed: 0.12, w: 100 },
+      { x: 30, y: 20, speed: 0.14, w: 75 },
+      { x: 280, y: 38, speed: 0.10, w: 90 },
+      { x: 620, y: 18, speed: 0.16, w: 80 },
+      { x: 920, y: 35, speed: 0.12, w: 95 },
     ],
     smokeParticles: [],
     sparks: [],
-    fireflies: Array.from({ length: 12 }, (_, i) => ({
-      x: 40 + i * 90 + (Math.sin(i * 1.7) * 30),
-      y: 280 + (Math.cos(i * 2.3) * 35),
-      phase: i * 0.5,
-      speed: 0.8 + (i % 3) * 0.3,
+    fireflies: Array.from({ length: 14 }, (_, i) => ({
+      x: 60 + i * 75,
+      y: 200 + (i % 5) * 22,
+      phase: i * 0.7,
+      speed: 1.2 + (i % 3) * 0.4,
     })),
+    fountainDrops: [],
     golfBallX: 1048,
     golfBallDir: 1,
     golfBallTimer: 0,
+    clipPipX: 370,
+    clipPipDir: 1,
+    speechTimer: 2.0,
+    speechBotIndex: 0,
   }
 }
 
 /**
- * Draws the sky, sun/moon, stars, mountains/hills, and ground
+ * Draws the sky, sun/moon, stars, drifting clouds, birds,
+ * parallax background hills with pine & oak trees, and cobblestone street.
  */
 export function drawEnvironment(
   ctx: CanvasRenderingContext2D,
@@ -74,15 +92,13 @@ export function drawEnvironment(
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, WORLD_W, GROUND_Y)
 
-  // 2. Stars
+  // 2. Stars at night/dawn/dusk
   if (timeInfo.starsOpacity > 0.05) {
     ctx.save()
-    ctx.globalAlpha = timeInfo.starsOpacity
-    // Deterministic twinkling stars
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 50; i++) {
       const sx = (i * 47 + 23) % WORLD_W
-      const sy = (i * 29 + 17) % (GROUND_Y - 90)
-      const twinkle = Math.sin(state.time * 2 + i * 1.3) * 0.4 + 0.6
+      const sy = (i * 29 + 17) % (GROUND_Y - 95)
+      const twinkle = Math.sin(state.time * 2.5 + i * 1.3) * 0.4 + 0.6
       ctx.fillStyle = i % 7 === 0 ? '#ffe082' : i % 5 === 0 ? '#b3e5fc' : '#ffffff'
       ctx.globalAlpha = timeInfo.starsOpacity * twinkle
       ctx.fillRect(sx, sy, 2, 2)
@@ -92,42 +108,78 @@ export function drawEnvironment(
 
   // 3. Sun or Moon
   if (timeInfo.isNight) {
-    // Glowing crescent moon
+    // Glowing Moon with craters and soft halo
     const mx = 980
-    const my = 48
+    const my = 44
     ctx.save()
-    // Soft outer glow
+    // Outer halo
     ctx.fillStyle = 'rgba(255, 250, 220, 0.12)'
     ctx.beginPath()
-    ctx.arc(mx, my, 22, 0, Math.PI * 2)
+    ctx.arc(mx, my, 26, 0, Math.PI * 2)
     ctx.fill()
-
-    // Moon body
+    // Inner halo
+    ctx.fillStyle = 'rgba(255, 250, 220, 0.22)'
+    ctx.beginPath()
+    ctx.arc(mx, my, 18, 0, Math.PI * 2)
+    ctx.fill()
+    // Moon disc
     ctx.fillStyle = '#fff9db'
     ctx.beginPath()
     ctx.arc(mx, my, 14, 0, Math.PI * 2)
     ctx.fill()
-    // Moon shadow for crescent
+    // Soft crater details
+    ctx.fillStyle = '#e8dfb8'
+    ctx.fillRect(mx - 6, my - 4, 3, 3)
+    ctx.fillRect(mx + 2, my - 7, 4, 3)
+    ctx.fillRect(mx - 2, my + 3, 5, 4)
+    // Night sky crescent cut
     ctx.fillStyle = timeInfo.skyGradient[0]
     ctx.beginPath()
-    ctx.arc(mx + 6, my - 2, 12, 0, Math.PI * 2)
+    ctx.arc(mx + 7, my - 2, 12, 0, Math.PI * 2)
     ctx.fill()
     ctx.restore()
   } else {
-    // Sun
-    const sunX = Math.round(((timeInfo.decimalHour - 6) / 13) * (WORLD_W - 120) + 60)
-    const sunY = 50 - Math.sin(((timeInfo.decimalHour - 6) / 13) * Math.PI) * 25
+    // Sun with radiant corona rays
+    const progress = Math.max(0, Math.min(1, (timeInfo.decimalHour - 6) / 13))
+    const sunX = Math.round(progress * (WORLD_W - 140) + 70)
+    const sunY = 48 - Math.sin(progress * Math.PI) * 22
     ctx.save()
-    // Corona
-    ctx.fillStyle = timeInfo.period === 'dawn' || timeInfo.period === 'dusk' ? 'rgba(255, 160, 60, 0.2)' : 'rgba(255, 230, 120, 0.22)'
+    // Pulsing outer corona
+    const pulse = state.reducedMotion ? 0 : Math.sin(state.time * 2) * 3
+    ctx.fillStyle =
+      timeInfo.period === 'dawn' || timeInfo.period === 'dusk'
+        ? 'rgba(255, 150, 50, 0.20)'
+        : 'rgba(255, 225, 100, 0.24)'
     ctx.beginPath()
-    ctx.arc(sunX, sunY, 26, 0, Math.PI * 2)
+    ctx.arc(sunX, sunY, 30 + pulse, 0, Math.PI * 2)
     ctx.fill()
+
+    // Middle glow
+    ctx.fillStyle =
+      timeInfo.period === 'dawn' || timeInfo.period === 'dusk'
+        ? 'rgba(255, 175, 75, 0.35)'
+        : 'rgba(255, 235, 130, 0.45)'
+    ctx.beginPath()
+    ctx.arc(sunX, sunY, 20, 0, Math.PI * 2)
+    ctx.fill()
+
     // Core
-    ctx.fillStyle = timeInfo.period === 'dawn' || timeInfo.period === 'dusk' ? '#ff9e64' : '#ffe17d'
+    ctx.fillStyle =
+      timeInfo.period === 'dawn' || timeInfo.period === 'dusk' ? '#ff9f43' : '#fed330'
     ctx.beginPath()
-    ctx.arc(sunX, sunY, 15, 0, Math.PI * 2)
+    ctx.arc(sunX, sunY, 13, 0, Math.PI * 2)
     ctx.fill()
+
+    // Sunbeams (cardinal)
+    ctx.fillStyle = 'rgba(255, 235, 130, 0.4)'
+    for (let r = 0; r < 8; r++) {
+      const angle = (r * Math.PI) / 4 + (state.reducedMotion ? 0 : state.time * 0.15)
+      const rx1 = sunX + Math.cos(angle) * 16
+      const ry1 = sunY + Math.sin(angle) * 16
+      const rx2 = sunX + Math.cos(angle) * 26
+      const ry2 = sunY + Math.sin(angle) * 26
+      ctx.fillRect(Math.round((rx1 + rx2) / 2) - 1, Math.round((ry1 + ry2) / 2) - 1, 3, 3)
+    }
     ctx.restore()
   }
 
@@ -136,21 +188,110 @@ export function drawEnvironment(
   for (const cloud of state.clouds) {
     const cx = Math.round(cloud.x)
     const cy = Math.round(cloud.y)
-    const cloudColor = timeInfo.isNight ? 'rgba(40, 52, 75, 0.65)' : timeInfo.period === 'dusk' ? 'rgba(255, 210, 180, 0.8)' : 'rgba(255, 255, 255, 0.85)'
+    const cloudColor = timeInfo.isNight
+      ? 'rgba(35, 48, 70, 0.70)'
+      : timeInfo.period === 'dusk'
+        ? 'rgba(255, 205, 175, 0.85)'
+        : 'rgba(255, 255, 255, 0.90)'
     ctx.fillStyle = cloudColor
-    // Pixel cloud shape
     ctx.fillRect(cx + 8, cy, cloud.w - 16, 12)
-    ctx.fillRect(cx, cy + 6, cloud.w, 14)
-    ctx.fillRect(cx + 14, cy - 6, cloud.w - 30, 12)
+    ctx.fillRect(cx, cy + 5, cloud.w, 14)
+    ctx.fillRect(cx + 14, cy - 6, cloud.w - 28, 12)
+    // Cloud highlight
+    if (!timeInfo.isNight) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)'
+      ctx.fillRect(cx + 12, cy - 4, cloud.w - 32, 4)
+    }
   }
   ctx.restore()
 
-  // 5. Birds in day
+  // 5. Parallax Background Hills & Ridge
+  const farHillColor = timeInfo.isNight
+    ? '#131e2f'
+    : timeInfo.period === 'dusk'
+      ? '#4d405d'
+      : '#94c29c'
+  ctx.fillStyle = farHillColor
+  ctx.beginPath()
+  ctx.moveTo(0, GROUND_Y)
+  for (let x = 0; x <= WORLD_W; x += 35) {
+    const y = 168 + Math.sin(x * 0.005 + 0.3) * 26 + Math.cos(x * 0.011) * 16
+    ctx.lineTo(x, y)
+  }
+  ctx.lineTo(WORLD_W, GROUND_Y)
+  ctx.closePath()
+  ctx.fill()
+
+  // Midground Hills with Pine Trees and Oak Trees
+  const midHillColor = timeInfo.isNight
+    ? '#18273b'
+    : timeInfo.period === 'dusk'
+      ? '#645468'
+      : '#6eae78'
+  ctx.fillStyle = midHillColor
+  ctx.beginPath()
+  ctx.moveTo(0, GROUND_Y)
+  for (let x = 0; x <= WORLD_W; x += 25) {
+    const y = 195 + Math.sin(x * 0.008 + 1.1) * 20 + Math.cos(x * 0.018) * 12
+    ctx.lineTo(x, y)
+  }
+  ctx.lineTo(WORLD_W, GROUND_Y)
+  ctx.closePath()
+  ctx.fill()
+
+  // Background Trees along hill crests
+  const treeTrunkColor = timeInfo.isNight ? '#101720' : '#4a3224'
+  const pineGreen = timeInfo.isNight ? '#14251e' : '#2d6a4f'
+  const pineGreenLight = timeInfo.isNight ? '#1b3228' : '#40916c'
+  const oakGreen = timeInfo.isNight ? '#192b21' : '#52b788'
+
+  // Clusters of pine trees peaking behind buildings
+  const treeClusters = [
+    { x: 10, y: 175, type: 'pine', h: 36 },
+    { x: 118, y: 182, type: 'oak', h: 32 },
+    { x: 220, y: 178, type: 'pine', h: 38 },
+    { x: 325, y: 184, type: 'pine', h: 34 },
+    { x: 440, y: 176, type: 'oak', h: 35 },
+    { x: 550, y: 180, type: 'pine', h: 38 },
+    { x: 650, y: 184, type: 'pine', h: 32 },
+    { x: 742, y: 178, type: 'oak', h: 34 },
+    { x: 840, y: 182, type: 'pine', h: 36 },
+    { x: 935, y: 176, type: 'oak', h: 36 },
+    { x: 1025, y: 174, type: 'pine', h: 42 },
+    { x: 1100, y: 172, type: 'pine', h: 40 },
+  ]
+
+  for (const t of treeClusters) {
+    rect(ctx, t.x + 4, t.y + t.h - 12, 4, 12, treeTrunkColor)
+    if (t.type === 'pine') {
+      // 3 tiered pine needles
+      for (let layer = 0; layer < 3; layer++) {
+        const ly = t.y + layer * 9
+        const lw = 22 - layer * 5
+        rect(ctx, t.x + 6 - lw / 2, ly, lw, 9, pineGreen)
+        rect(ctx, t.x + 6 - lw / 2 + 2, ly + 2, lw - 4, 3, pineGreenLight)
+      }
+    } else {
+      // Fluffy rounded oak canopy
+      ctx.fillStyle = oakGreen
+      ctx.beginPath()
+      ctx.arc(t.x + 6, t.y + 10, 14, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(t.x + 14, t.y + 12, 11, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.beginPath()
+      ctx.arc(t.x - 2, t.y + 12, 11, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  // 6. Flying Birds by day
   if (!timeInfo.isNight && timeInfo.period !== 'dusk') {
     const bx = Math.round(state.birdX)
     const by = Math.round(state.birdY)
     const flap = Math.sin(state.time * 8) > 0 ? 2 : -2
-    ctx.fillStyle = '#453831'
+    ctx.fillStyle = '#3d2e26'
     for (let b = 0; b < 3; b++) {
       const ox = bx + b * 16
       const oy = by + b * 6 + Math.sin(state.time * 2 + b) * 3
@@ -160,60 +301,109 @@ export function drawEnvironment(
     }
   }
 
-  // 6. Rolling Hills (Background & Midground)
-  const backHillColor = timeInfo.isNight ? '#162338' : timeInfo.period === 'dusk' ? '#5a4d6b' : '#a3cca8'
-  ctx.fillStyle = backHillColor
-  ctx.beginPath()
-  ctx.moveTo(0, GROUND_Y)
-  for (let x = 0; x <= WORLD_W; x += 40) {
-    const y = 195 + Math.sin(x * 0.006 + 0.4) * 24 + Math.cos(x * 0.012) * 14
-    ctx.lineTo(x, y)
-  }
-  ctx.lineTo(WORLD_W, GROUND_Y)
-  ctx.closePath()
-  ctx.fill()
-
-  const midHillColor = timeInfo.isNight ? '#1d2f44' : timeInfo.period === 'dusk' ? '#786675' : '#7dbb84'
-  ctx.fillStyle = midHillColor
-  ctx.beginPath()
-  ctx.moveTo(0, GROUND_Y)
-  for (let x = 0; x <= WORLD_W; x += 30) {
-    const y = 222 + Math.sin(x * 0.009 + 1.2) * 18 + Math.cos(x * 0.02) * 10
-    ctx.lineTo(x, y)
-  }
-  ctx.lineTo(WORLD_W, GROUND_Y)
-  ctx.closePath()
-  ctx.fill()
-
-  // 7. Ground / Cobblestone Road
-  const groundBase = timeInfo.isNight ? '#1c242c' : '#5c7a52'
+  // 7. Ground / Rich Cobblestone Street & Lower Half
+  const groundBase = timeInfo.isNight ? '#161d26' : '#527347'
   rect(ctx, 0, GROUND_Y, WORLD_W, WORLD_H - GROUND_Y, groundBase)
 
-  // Cobblestone Main Street
-  const pathColor = timeInfo.isNight ? '#272c35' : '#dec4a2'
-  const pathShadow = timeInfo.isNight ? '#1a1f26' : '#cbb08d'
-  rect(ctx, 0, GROUND_Y + 14, WORLD_W, 70, pathColor)
-  // Cobblestone pattern
-  for (let x = 0; x < WORLD_W; x += 18) {
-    for (let y = GROUND_Y + 16; y < GROUND_Y + 80; y += 10) {
-      const offset = (Math.floor(y / 10) % 2) * 9
-      rect(ctx, x + offset, y, 16, 8, (x + y) % 3 === 0 ? pathShadow : pathColor)
+  // Raised stone foundation shelf along all buildings
+  const shelfColor = timeInfo.isNight ? '#222934' : '#887460'
+  rect(ctx, 0, GROUND_Y - 2, WORLD_W, 6, shelfColor)
+
+  // Cobblestone Main Street (from y = GROUND_Y + 14 to WORLD_H - 10)
+  const streetTop = GROUND_Y + 12
+  const streetH = WORLD_H - streetTop - 8
+  const stoneLight = timeInfo.isNight ? '#2a313d' : '#dec4a2'
+  const stoneMid = timeInfo.isNight ? '#212833' : '#cbb08d'
+  const stoneDark = timeInfo.isNight ? '#171c24' : '#b29574'
+  const mortarColor = timeInfo.isNight ? '#11161d' : '#8d7256'
+
+  // Street base fill
+  rect(ctx, 0, streetTop, WORLD_W, streetH, mortarColor)
+
+  // Cobblestone stone pattern with realistic texture & highlights
+  for (let y = streetTop + 2; y < streetTop + streetH - 4; y += 11) {
+    const row = Math.floor((y - streetTop) / 11)
+    const rowOffset = (row % 2) * 10
+    for (let x = -10; x < WORLD_W + 10; x += 20) {
+      const sx = x + rowOffset
+      const sw = 18
+      const sh = 9
+      const stoneVariant = (Math.abs(sx * 3 + y * 7)) % 3
+      const fill = stoneVariant === 0 ? stoneLight : stoneVariant === 1 ? stoneMid : stoneDark
+
+      rect(ctx, sx, y, sw, sh, fill)
+      // Top stone highlight
+      if (!timeInfo.isNight) {
+        rect(ctx, sx + 1, y, sw - 2, 1, 'rgba(255, 255, 255, 0.45)')
+      }
+      // Bottom stone shadow
+      rect(ctx, sx + 1, y + sh - 1, sw - 2, 1, 'rgba(0, 0, 0, 0.22)')
     }
   }
 
-  // Grassy roadside bottom border
-  rect(ctx, 0, GROUND_Y + 84, WORLD_W, WORLD_H - (GROUND_Y + 84), groundBase)
+  // Stone curbs along top and bottom of street
+  const curbColor = timeInfo.isNight ? '#323c4a' : '#735a46'
+  const curbHighlight = timeInfo.isNight ? '#404c5e' : '#a3846b'
+  rect(ctx, 0, streetTop - 2, WORLD_W, 3, curbColor)
+  rect(ctx, 0, streetTop - 2, WORLD_W, 1, curbHighlight)
+  rect(ctx, 0, streetTop + streetH - 1, WORLD_W, 3, curbColor)
+  rect(ctx, 0, streetTop + streetH - 1, WORLD_W, 1, curbHighlight)
 
-  // Swaying grass tufts along the curb
-  const grassColor = timeInfo.isNight ? '#25352c' : '#75a66b'
+  // Swaying grass & flowers along roadside borders
+  const grassColor = timeInfo.isNight ? '#1d2a23' : '#689d5d'
   const sway = state.reducedMotion ? 0 : Math.sin(state.time * 4) * 2
-  for (let x = 8; x < WORLD_W; x += 22) {
-    rect(ctx, x, GROUND_Y + 12, 3, 4, grassColor)
-    rect(ctx, x + sway, GROUND_Y + 9, 2, 4, grassColor)
-    // Tiny roadside flowers occasionally
-    if (x % 66 === 0) {
-      rect(ctx, x + 1, GROUND_Y + 7, 3, 3, timeInfo.isNight ? '#7a6a94' : '#f9a859')
+  for (let x = 6; x < WORLD_W; x += 18) {
+    // Upper curb tufts
+    rect(ctx, x, GROUND_Y + 5, 3, 5, grassColor)
+    rect(ctx, x + sway, GROUND_Y + 3, 2, 4, grassColor)
+    // Lower curb tufts
+    rect(ctx, x + 8, WORLD_H - 7, 3, 5, grassColor)
+    rect(ctx, x + 8 + sway, WORLD_H - 9, 2, 4, grassColor)
+
+    // Colorful roadside blooming flowers
+    if (x % 36 === 0) {
+      const flowerHue =
+        x % 108 === 0 ? '#ff7675' : x % 72 === 0 ? '#fed330' : '#a55eea'
+      rect(ctx, x + 1, GROUND_Y + 1, 4, 4, flowerHue)
+      rect(ctx, x + 2, GROUND_Y + 2, 2, 2, '#ffffff')
     }
+    if ((x + 14) % 48 === 0) {
+      rect(ctx, x + 9, WORLD_H - 11, 4, 4, '#fd9644')
+      rect(ctx, x + 10, WORLD_H - 10, 2, 2, '#fff')
+    }
+  }
+
+  // Ornamental flower planters and park benches along the street
+  drawBenchesAndPlanters(ctx, timeInfo)
+}
+
+/**
+ * Draws cozy park benches and flower planters in town
+ */
+function drawBenchesAndPlanters(ctx: CanvasRenderingContext2D, timeInfo: ChicagoTimeDetails) {
+  const benchPositions = [105, 515, 815]
+  for (const bx of benchPositions) {
+    const by = GROUND_Y + 16
+    // Cast iron frame / legs
+    rect(ctx, bx + 2, by + 4, 2, 10, '#2d3436')
+    rect(ctx, bx + 20, by + 4, 2, 10, '#2d3436')
+    // Slats
+    rect(ctx, bx, by + 4, 24, 3, '#8b572a')
+    rect(ctx, bx, by + 8, 24, 3, '#a06535')
+    rect(ctx, bx, by - 2, 24, 3, '#8b572a')
+  }
+
+  // Large terracotta flower planter boxes
+  const planterPositions = [195, 310, 435, 650, 930]
+  for (const px of planterPositions) {
+    const py = GROUND_Y + 14
+    rect(ctx, px, py, 18, 10, '#b33927')
+    rect(ctx, px - 1, py, 20, 3, '#d64d36')
+    rect(ctx, px + 2, py - 4, 14, 5, timeInfo.isNight ? '#1e2d24' : '#27ae60')
+    // Blooms
+    rect(ctx, px + 3, py - 6, 3, 3, '#ff9ff3')
+    rect(ctx, px + 8, py - 7, 3, 3, '#feca57')
+    rect(ctx, px + 13, py - 6, 3, 3, '#48dbfb')
   }
 }
 
@@ -238,17 +428,15 @@ function drawWindow(
     rect(ctx, x + Math.floor(w / 2), y, 1, h, '#9c7042')
     rect(ctx, x, y + Math.floor(h / 2), w, 1, '#9c7042')
     if (isNight) {
-      // Glow spill
-      ctx.fillStyle = 'rgba(255, 230, 130, 0.18)'
-      ctx.fillRect(x - 3, y - 3, w + 6, h + 6)
+      ctx.fillStyle = 'rgba(255, 230, 130, 0.22)'
+      ctx.fillRect(x - 4, y - 4, w + 8, h + 8)
     }
   } else if (isNight) {
-    // Dark nighttime window
-    rect(ctx, x, y, w, h, '#192132')
-    rect(ctx, x + Math.floor(w / 2), y, 1, h, '#111724')
-    rect(ctx, x, y + Math.floor(h / 2), w, 1, '#111724')
+    rect(ctx, x, y, w, h, '#17202e')
+    rect(ctx, x + Math.floor(w / 2), y, 1, h, '#0f1621')
+    rect(ctx, x, y + Math.floor(h / 2), w, 1, '#0f1621')
   } else {
-    // Day glass with soft blue reflection
+    // Soft blue sky reflection
     rect(ctx, x, y, w, h, '#a8d7eb')
     rect(ctx, x + 1, y + 1, 3, h - 2, '#d6effa')
     rect(ctx, x + Math.floor(w / 2), y, 1, h, '#5c4637')
@@ -257,7 +445,7 @@ function drawWindow(
 }
 
 /**
- * Draws chimney with puffing smoke
+ * Draws chimney
  */
 function drawChimney(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   rect(ctx, x, y, w, h, '#7c5847')
@@ -266,7 +454,7 @@ function drawChimney(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
 }
 
 /**
- * Draws all the village buildings
+ * Draws all the village buildings + Town Square Fountain + Putting Green + Pond
  */
 export function drawBuildings(
   ctx: CanvasRenderingContext2D,
@@ -278,436 +466,476 @@ export function drawBuildings(
   const overnightMap = new Map(bots.map((b) => [b.place, b.overnight]))
 
   // -------------------------------------------------------------
-  // 1. TOWN HALL (x = 20 to 115) - Pip
+  // 1. TOWN HALL (x = 20 to 118) - Pip
   // -------------------------------------------------------------
   const thX = 20
-  // Foundation & steps
-  rect(ctx, thX - 4, GROUND_Y - 4, 100, 18, '#828d99')
-  rect(ctx, thX, GROUND_Y - 10, 92, 6, '#9ba7b4')
-  // Main building body
-  rect(ctx, thX + 6, 155, 80, 105, '#e8ded1')
-  rect(ctx, thX + 6, 155, 80, 6, '#b8a896')
-  // Pillars
-  for (let p = 0; p < 4; p++) {
-    const px = thX + 12 + p * 20
-    rect(ctx, px, 161, 8, 99, '#fffdfa')
-    rect(ctx, px + 6, 161, 2, 99, '#ddd2c4') // shadow
-    rect(ctx, px - 1, 161, 10, 4, '#b8a896') // capital
-    rect(ctx, px - 1, 255, 10, 5, '#b8a896') // base
+  // Steps
+  rect(ctx, thX - 4, GROUND_Y - 4, 102, 18, '#828d99')
+  rect(ctx, thX, GROUND_Y - 10, 94, 6, '#9ba7b4')
+  // Main facade
+  rect(ctx, thX + 4, 130, 86, GROUND_Y - 130, '#dbe2e9')
+  // Classical columns
+  const colX = [thX + 8, thX + 28, thX + 60, thX + 80]
+  for (const cx of colX) {
+    rect(ctx, cx, 150, 7, GROUND_Y - 160, '#f1f4f8')
+    rect(ctx, cx - 1, 147, 9, 3, '#c2cbd5')
+    rect(ctx, cx - 1, GROUND_Y - 13, 9, 3, '#c2cbd5')
   }
-  // Pediment / Triangular roof
-  ctx.fillStyle = '#6b4f40'
+  // Pediment / triangular roof
+  ctx.fillStyle = '#b0bec5'
   ctx.beginPath()
-  ctx.moveTo(thX + 2, 155)
-  ctx.lineTo(thX + 46, 120)
-  ctx.lineTo(thX + 90, 155)
+  ctx.moveTo(thX + 2, 130)
+  ctx.lineTo(thX + 47, 90)
+  ctx.lineTo(thX + 92, 130)
   ctx.closePath()
   ctx.fill()
-  // Town hall clock tower
-  rect(ctx, thX + 32, 75, 28, 45, '#d4c7b8')
-  rect(ctx, thX + 30, 72, 32, 5, '#6b4f40')
-  // Clock tower steeple
-  ctx.fillStyle = '#4c6572'
+  // Clock tower
+  rect(ctx, thX + 35, 62, 24, 30, '#cfd8dc')
+  rect(ctx, thX + 32, 58, 30, 4, '#90a4ae')
+  // Gold cupola roof
+  ctx.fillStyle = '#fbc531'
   ctx.beginPath()
-  ctx.moveTo(thX + 30, 72)
-  ctx.lineTo(thX + 46, 40)
-  ctx.lineTo(thX + 62, 72)
+  ctx.moveTo(thX + 33, 58)
+  ctx.lineTo(thX + 47, 40)
+  ctx.lineTo(thX + 61, 58)
   ctx.closePath()
   ctx.fill()
   // Clock face
-  rect(ctx, thX + 37, 85, 18, 18, '#fffdfa')
-  rect(ctx, thX + 39, 87, 14, 14, '#fffae8')
-  // Clock hands showing Chicago time
-  const hourAngle = ((timeInfo.hour % 12) + timeInfo.minute / 60) * (Math.PI / 6) - Math.PI / 2
-  const minuteAngle = (timeInfo.minute / 60) * (Math.PI * 2) - Math.PI / 2
-  const clockCenterX = thX + 46
-  const clockCenterY = 94
-  ctx.strokeStyle = '#3c2a22'
-  ctx.lineWidth = 1.5
-  ctx.beginPath()
-  ctx.moveTo(clockCenterX, clockCenterY)
-  ctx.lineTo(clockCenterX + Math.cos(hourAngle) * 4, clockCenterY + Math.sin(hourAngle) * 4)
-  ctx.moveTo(clockCenterX, clockCenterY)
-  ctx.lineTo(clockCenterX + Math.cos(minuteAngle) * 6, clockCenterY + Math.sin(minuteAngle) * 6)
-  ctx.stroke()
-  // Town Hall Door
-  rect(ctx, thX + 38, 205, 16, 55, '#523829')
-  rect(ctx, thX + 40, 207, 12, 53, '#3c271b')
-  // Sign
-  rect(ctx, thX + 28, 165, 36, 10, '#2e4a5e')
+  rect(ctx, thX + 41, 68, 12, 12, '#ffffff')
+  rect(ctx, thX + 46, 70, 2, 5, '#2f3542')
+  rect(ctx, thX + 46, 74, 4, 2, '#2f3542')
+  // Grand entrance door
+  rect(ctx, thX + 40, 190, 14, 52, '#3c271b')
+  rect(ctx, thX + 40, 184, 14, 8, '#fbc531')
+  // Windows
+  const thLit = isNight ? Boolean(overnightMap.get('town_hall')) : false
+  drawWindow(ctx, thX + 16, 170, 10, 16, thLit, isNight)
+  drawWindow(ctx, thX + 68, 170, 10, 16, thLit, isNight)
+
+  // SIGN: Fitted perfectly to prevent "TOWN HAL" clipping!
+  rect(ctx, thX + 20, 152, 54, 12, '#1b3a4b')
+  rect(ctx, thX + 21, 153, 52, 10, '#2e5b70')
   ctx.fillStyle = '#ffeaa7'
-  ctx.font = '600 7px sans-serif'
-  ctx.fillText('TOWN HALL', thX + 30, 173)
+  ctx.font = '700 8px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('TOWN HALL', thX + 47, 161)
+  ctx.textAlign = 'start'
 
   // -------------------------------------------------------------
   // 2. THE FORGE (x = 130 to 220) - Code Pip
   // -------------------------------------------------------------
   const fX = 130
-  // Chimney
-  drawChimney(ctx, fX + 14, 120, 16, 45)
-  // Stone forge building
-  rect(ctx, fX, 165, 85, 105, '#63656d')
-  // Stone texture details
-  for (let bx = 0; bx < 85; bx += 14) {
-    for (let by = 168; by < 265; by += 12) {
-      rect(ctx, fX + bx + ((by % 24 === 0) ? 6 : 0), by, 12, 10, (bx + by) % 5 === 0 ? '#54565e' : '#6d707a')
-    }
-  }
-  // Slanted slate roof
-  ctx.fillStyle = '#3a3b42'
+  drawChimney(ctx, fX + 12, 115, 12, 45)
+  // Stone masonry
+  rect(ctx, fX, 150, 90, GROUND_Y - 150, '#57606f')
+  rect(ctx, fX + 4, 154, 82, GROUND_Y - 158, '#747d8c')
+  // Timber roof
+  ctx.fillStyle = '#4b4b4b'
   ctx.beginPath()
-  ctx.moveTo(fX - 6, 165)
-  ctx.lineTo(fX + 42, 135)
-  ctx.lineTo(fX + 91, 165)
+  ctx.moveTo(fX - 4, 150)
+  ctx.lineTo(fX + 45, 120)
+  ctx.lineTo(fX + 94, 150)
   ctx.closePath()
   ctx.fill()
-  // Forge Open Fire Aperture / Hearth
-  rect(ctx, fX + 16, 215, 32, 45, '#2e1c14')
-  // Glowing forge fire
-  const fireFlicker = Math.sin(state.time * 12) * 3
-  rect(ctx, fX + 20, 235 + fireFlicker * 0.3, 24, 25, '#d63031')
-  rect(ctx, fX + 23, 240 + fireFlicker * 0.5, 18, 20, '#e17055')
-  rect(ctx, fX + 26, 245 + fireFlicker, 12, 15, '#ffeaa7')
-  // Forge window (lit if overnight or night)
-  const forgeLit = (overnightMap.get('forge') || isNight) ?? false
-  drawWindow(ctx, fX + 58, 185, 18, 20, forgeLit, isNight)
-  // Sign "FORGE"
-  rect(ctx, fX + 24, 172, 38, 12, '#3c2a22')
-  ctx.fillStyle = '#ff9f43'
-  ctx.font = '700 8px sans-serif'
-  ctx.fillText('FORGE', fX + 28, 181)
+  // Glowing forge fire archway
+  rect(ctx, fX + 28, 195, 34, 47, '#2f3542')
+  const glow = state.reducedMotion ? 0.8 : 0.7 + Math.sin(state.time * 8) * 0.3
+  ctx.fillStyle = `rgba(255, 121, 63, ${glow})`
+  ctx.fillRect(fX + 32, 212, 26, 30)
+  ctx.fillStyle = '#fed330'
+  ctx.fillRect(fX + 36, 222, 18, 20)
+  // Anvil outside
+  rect(ctx, fX + 54, GROUND_Y - 14, 14, 14, '#2f3542')
+  rect(ctx, fX + 50, GROUND_Y - 14, 22, 4, '#57606f')
+  // Sign
+  rect(ctx, fX + 26, 170, 38, 11, '#3d3d3d')
+  ctx.fillStyle = '#fed330'
+  ctx.font = '700 7px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('FORGE', fX + 45, 178)
+  ctx.textAlign = 'start'
 
   // -------------------------------------------------------------
-  // 3. POST OFFICE (x = 230 to 315) - Publish Pip
+  // 3. TOWN SQUARE FOUNTAIN (x = 225 to 275)
+  // -------------------------------------------------------------
+  drawTownSquareFountain(ctx, 250, GROUND_Y + 36, state, timeInfo)
+
+  // -------------------------------------------------------------
+  // 4. POST OFFICE (x = 230 to 318) - Publish Pip
   // -------------------------------------------------------------
   const poX = 230
-  // Post office wood building
-  rect(ctx, poX, 170, 80, 100, '#e5d9c5')
-  // Blue timber trim
-  rect(ctx, poX, 170, 80, 6, '#3867d6')
-  rect(ctx, poX, 170, 5, 100, '#3867d6')
-  rect(ctx, poX + 75, 170, 5, 100, '#3867d6')
-  // Blue pitched roof
-  ctx.fillStyle = '#2d55b8'
+  // Red brick body
+  rect(ctx, poX, 150, 88, GROUND_Y - 150, '#c0392b')
+  rect(ctx, poX + 4, 154, 80, GROUND_Y - 158, '#d63031')
+  // Slate roof
+  ctx.fillStyle = '#2c3e50'
   ctx.beginPath()
-  ctx.moveTo(poX - 5, 170)
-  ctx.lineTo(poX + 40, 142)
-  ctx.lineTo(poX + 85, 170)
+  ctx.moveTo(poX - 4, 150)
+  ctx.lineTo(poX + 44, 124)
+  ctx.lineTo(poX + 92, 150)
   ctx.closePath()
   ctx.fill()
-  // Post office windows
-  const poLit = (overnightMap.get('post_office') || isNight) ?? false
-  drawWindow(ctx, poX + 10, 190, 18, 22, poLit, isNight)
-  drawWindow(ctx, poX + 52, 190, 18, 22, poLit, isNight)
-  // Door & Mail slot
-  rect(ctx, poX + 32, 218, 16, 52, '#4b6584')
-  rect(ctx, poX + 35, 238, 10, 3, '#fed330') // brass mail slot
-  // Postal sign
-  rect(ctx, poX + 18, 154, 44, 13, '#3867d6')
+  // Windows & Door
+  const poLit = isNight ? Boolean(overnightMap.get('post_office')) : false
+  drawWindow(ctx, poX + 12, 170, 14, 18, poLit, isNight)
+  rect(ctx, poX + 54, 188, 16, 54, '#795548')
+  // Mail slot
+  rect(ctx, poX + 58, 214, 8, 3, '#fed330')
+  // Charming blue postal collection box out front
+  rect(ctx, poX + 76, GROUND_Y - 20, 10, 20, '#0984e3')
+  rect(ctx, poX + 75, GROUND_Y - 22, 12, 4, '#74b9ff')
+  rect(ctx, poX + 78, GROUND_Y - 17, 6, 2, '#dfe6e9')
+  // Sign
+  rect(ctx, poX + 18, 152, 54, 11, '#0984e3')
   ctx.fillStyle = '#ffffff'
   ctx.font = '700 7px sans-serif'
-  ctx.fillText('POST OFFICE', poX + 20, 163)
+  ctx.textAlign = 'center'
+  ctx.fillText('POST OFFICE', poX + 45, 160)
+  ctx.textAlign = 'start'
 
   // -------------------------------------------------------------
-  // 4. GAGE'S COTTAGE & FRONT DOOR (x = 330 to 430)
+  // 5. GAGE'S COTTAGE & FRONT DOOR (x = 330 to 435)
   // -------------------------------------------------------------
   const gX = 330
-  // Chimney
-  drawChimney(ctx, gX + 68, 115, 16, 50)
-  // Two-story cottage
-  rect(ctx, gX, 160, 95, 110, '#f5ebe0')
-  // Timber cross beams
-  rect(ctx, gX, 160, 95, 5, '#5d4037')
-  rect(ctx, gX, 210, 95, 4, '#5d4037')
-  rect(ctx, gX + 28, 160, 4, 110, '#5d4037')
-  rect(ctx, gX + 64, 160, 4, 110, '#5d4037')
-  // Red tile roof
-  ctx.fillStyle = '#c0392b'
+  drawChimney(ctx, gX + 66, 108, 14, 46)
+  // Cream clapboard body
+  rect(ctx, gX, 152, 105, GROUND_Y - 152, '#f8eed9')
+  rect(ctx, gX + 4, 156, 97, GROUND_Y - 160, '#fffaeb')
+  // Sage green gabled roof
+  ctx.fillStyle = '#4a6b57'
   ctx.beginPath()
-  ctx.moveTo(gX - 8, 160)
-  ctx.lineTo(gX + 48, 122)
-  ctx.lineTo(gX + 103, 160)
+  ctx.moveTo(gX - 6, 152)
+  ctx.lineTo(gX + 52, 115)
+  ctx.lineTo(gX + 111, 152)
   ctx.closePath()
   ctx.fill()
-  // Windows
-  drawWindow(ctx, gX + 8, 175, 16, 18, isNight, isNight)
-  drawWindow(ctx, gX + 72, 175, 16, 18, isNight, isNight)
-  // Flower boxes below windows
-  rect(ctx, gX + 6, 193, 20, 4, '#5d4037')
-  rect(ctx, gX + 7, 191, 5, 3, '#eb4d4b')
-  rect(ctx, gX + 14, 191, 5, 3, '#f9ca24')
-  rect(ctx, gX + 70, 193, 20, 4, '#5d4037')
-  rect(ctx, gX + 72, 191, 5, 3, '#6ab04c')
-  rect(ctx, gX + 78, 191, 5, 3, '#eb4d4b')
-  // Front Porch & Oak Door
-  rect(ctx, gX + 34, 212, 28, 58, '#5d4037') // Doorframe
-  rect(ctx, gX + 36, 214, 24, 56, '#3e2723') // Oak door
-  rect(ctx, gX + 54, 242, 3, 3, '#f1c40f') // Brass knob
-  // Porch roof awning
-  rect(ctx, gX + 30, 208, 36, 5, '#8b0000')
-  // Welcome mat
-  rect(ctx, gX + 36, 267, 24, 4, '#795548')
-  // Front Porch Sign "GAGE'S HEARTH"
-  rect(ctx, gX + 31, 197, 34, 9, '#ffffff')
-  ctx.fillStyle = '#5d4037'
-  ctx.font = '700 6px sans-serif'
-  ctx.fillText("GAGE'S DOOR", gX + 33, 204)
+  // Flower boxes under windows
+  drawWindow(ctx, gX + 65, 172, 16, 20, isNight, isNight)
+  rect(ctx, gX + 63, 194, 20, 5, '#b86b43')
+  rect(ctx, gX + 65, 192, 16, 3, '#ff7675')
+
+  // Front Porch & Door
+  rect(ctx, gX + 14, GROUND_Y - 8, 48, 8, '#795548') // porch floor
+  rect(ctx, gX + 18, 192, 40, 52, '#f8eed9')
+  // Front Door
+  rect(ctx, gX + 24, 196, 26, 48, '#6c3e2e')
+  rect(ctx, gX + 44, 218, 3, 3, '#fed330') // knob
+  // Porch lantern
+  rect(ctx, gX + 16, 202, 4, 6, '#fed330')
+  if (timeInfo.lampPostsOn) {
+    ctx.fillStyle = 'rgba(254, 211, 48, 0.45)'
+    ctx.fillRect(gX + 12, 198, 12, 14)
+  }
+
+  // GAGE'S FRONT DOOR SIGN - Gently bouncing and glowing so it is obviously tappable!
+  const doorBounce = state.reducedMotion ? 0 : Math.sin(state.time * 4) * 2.5
+  const signY = 176 + doorBounce
+  ctx.save()
+  // Pulsing glow halo
+  const haloPulse = state.reducedMotion ? 0.3 : 0.35 + Math.sin(state.time * 5) * 0.2
+  ctx.fillStyle = `rgba(255, 165, 2, ${haloPulse})`
+  ctx.fillRect(gX + 13, signY - 3, 50, 18)
+  // Golden border & cream signboard
+  rect(ctx, gX + 15, signY - 1, 46, 14, '#e67e22')
+  rect(ctx, gX + 16, signY, 44, 12, '#fff9e6')
+  // Sparkle stars
+  ctx.fillStyle = '#f39c12'
+  ctx.fillText('✨', gX + 17, signY + 9)
+  ctx.fillText('✨', gX + 50, signY + 9)
+  // Text
+  ctx.fillStyle = '#b33927'
+  ctx.font = '800 6.5px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText("GAGE'S DOOR", gX + 38, signY + 9)
+  ctx.textAlign = 'start'
+  ctx.restore()
 
   // -------------------------------------------------------------
-  // 5. PRODUCTION STUDIO (x = 445 to 540) - Script Pip & Visuals Pip
+  // 6. PRODUCTION STUDIO (x = 450 to 545) - Script & Visuals
   // -------------------------------------------------------------
-  const sX = 445
-  rect(ctx, sX, 170, 90, 100, '#34495e')
-  // Brick roofline
-  rect(ctx, sX - 4, 166, 98, 6, '#2c3e50')
-  // Large studio glass wall / window
-  drawWindow(ctx, sX + 12, 185, 30, 36, true, isNight)
-  drawWindow(ctx, sX + 50, 185, 30, 36, true, isNight)
-  // Neon "STUDIO" Sign
-  const neonGlow = Math.sin(state.time * 3) * 0.2 + 0.8
-  rect(ctx, sX + 24, 148, 44, 16, '#1e272e')
-  ctx.fillStyle = `rgba(165, 94, 234, ${neonGlow})`
-  ctx.font = '800 9px sans-serif'
-  ctx.fillText('STUDIO', sX + 29, 160)
-  // Studio Door
-  rect(ctx, sX + 36, 228, 20, 42, '#2c3e50')
-  rect(ctx, sX + 38, 230, 16, 40, '#4b6584')
-
-  // -------------------------------------------------------------
-  // 6. CHEF PIP'S KITCHEN & BAKERY (x = 555 to 645) - Chef Pip
-  // -------------------------------------------------------------
-  const kX = 555
-  // Kitchen Chimney
-  drawChimney(ctx, kX + 65, 125, 15, 45)
-  // Brick bakery walls
-  rect(ctx, kX, 170, 85, 100, '#d35400')
-  for (let bx = 0; bx < 85; bx += 12) {
-    for (let by = 172; by < 270; by += 10) {
-      rect(ctx, kX + bx + ((by % 20 === 0) ? 6 : 0), by, 10, 8, '#e67e22')
-    }
-  }
-  // Striped Awning (white & red)
-  for (let a = 0; a < 8; a++) {
-    rect(ctx, kX + a * 11, 165, 11, 12, a % 2 === 0 ? '#e74c3c' : '#ffffff')
-  }
-  // Kitchen Windows
-  drawWindow(ctx, kX + 10, 190, 24, 26, true, isNight)
-  // Door
-  rect(ctx, kX + 50, 215, 20, 55, '#78281f')
-  // Menu Chalkboard Sign on the path
-  rect(ctx, kX + 4, 242, 38, 26, '#2c3e50')
-  rect(ctx, kX + 2, 240, 42, 3, '#795548') // Frame
-  ctx.fillStyle = '#f1f2f6'
-  ctx.font = '700 5.5px sans-serif'
-  ctx.fillText("TONIGHT'S DINNER", kX + 5, 249)
-  ctx.fillStyle = '#feca57'
-  ctx.font = '600 6px sans-serif'
-  ctx.fillText('Dinner TBD', kX + 8, 258)
-
-  // -------------------------------------------------------------
-  // 7. LIGHTBULB WORKSHOP (x = 660 to 735) - Spark
-  // -------------------------------------------------------------
-  const lX = 660
-  rect(ctx, lX, 175, 75, 95, '#57606f')
-  rect(ctx, lX - 3, 172, 81, 6, '#2f3542')
-  // Brass pipes along wall
-  rect(ctx, lX + 6, 185, 4, 80, '#eccc68')
-  rect(ctx, lX + 6, 210, 20, 4, '#eccc68')
-  // Glowing Edison Lightbulbs hanging outside
-  const bulbGlow = Math.sin(state.time * 5) * 0.3 + 0.7
-  for (let b = 0; b < 3; b++) {
-    const bx = lX + 18 + b * 20
-    rect(ctx, bx + 2, 168, 1, 10, '#2f3542') // wire
-    rect(ctx, bx, 178, 5, 6, `rgba(255, 214, 10, ${bulbGlow})`)
-    if (isNight) {
-      ctx.fillStyle = 'rgba(255, 214, 10, 0.2)'
-      ctx.beginPath()
-      ctx.arc(bx + 2.5, 181, 9, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-  // Workshop Window
-  drawWindow(ctx, lX + 38, 195, 24, 22, true, isNight)
-  // Door
-  rect(ctx, lX + 12, 222, 18, 48, '#2f3542')
+  const sX = 450
+  rect(ctx, sX, 148, 95, GROUND_Y - 148, '#706fd3')
+  rect(ctx, sX + 4, 152, 87, GROUND_Y - 156, '#8854d0')
+  // Slanted glass skylight roof
+  ctx.fillStyle = '#341f97'
+  ctx.beginPath()
+  ctx.moveTo(sX - 4, 148)
+  ctx.lineTo(sX + 48, 120)
+  ctx.lineTo(sX + 99, 148)
+  ctx.closePath()
+  ctx.fill()
+  drawWindow(ctx, sX + 14, 168, 20, 26, isNight, isNight)
+  drawWindow(ctx, sX + 62, 168, 20, 26, isNight, isNight)
+  rect(ctx, sX + 40, 204, 16, 38, '#2c2c54')
   // Sign
-  rect(ctx, lX + 16, 156, 42, 12, '#eccc68')
-  ctx.fillStyle = '#2f3542'
+  rect(ctx, sX + 30, 150, 36, 11, '#341f97')
+  ctx.fillStyle = '#f1f2f6'
+  ctx.font = '700 7px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('STUDIO', sX + 48, 158)
+  ctx.textAlign = 'start'
+
+  // -------------------------------------------------------------
+  // 7. CHEF PIP'S KITCHEN & BISTRO (x = 560 to 655) - Chef Pip
+  // -------------------------------------------------------------
+  const kX = 560
+  drawChimney(ctx, kX + 68, 118, 12, 42)
+  rect(ctx, kX, 156, 95, GROUND_Y - 156, '#f7f1e3')
+  rect(ctx, kX + 4, 160, 87, GROUND_Y - 164, '#ffffff')
+  // Striped bistro awning (red & white)
+  for (let a = 0; a < 8; a++) {
+    rect(ctx, kX - 2 + a * 12, 156, 12, 14, a % 2 === 0 ? '#ff5252' : '#ffffff')
+  }
+  // Kitchen door & warm bakery window
+  drawWindow(ctx, kX + 12, 178, 26, 24, true, isNight)
+  rect(ctx, kX + 54, 192, 18, 50, '#33d9b2')
+  // Blackboard menu sign outside
+  rect(ctx, kX + 76, GROUND_Y - 32, 22, 32, '#2c3437')
+  rect(ctx, kX + 78, GROUND_Y - 30, 18, 28, '#1e272e')
+  ctx.fillStyle = '#feca57'
+  ctx.font = '700 4.5px sans-serif'
+  ctx.fillText("TONIGHT'S", kX + 80, GROUND_Y - 22)
+  ctx.fillText('DINNER', kX + 81, GROUND_Y - 16)
+  ctx.fillStyle = '#ffffff'
+  ctx.fillText('Dinner TBD', kX + 79, GROUND_Y - 8)
+
+  // -------------------------------------------------------------
+  // 8. LIGHTBULB WORKSHOP (x = 670 to 745) - Spark
+  // -------------------------------------------------------------
+  const lX = 670
+  rect(ctx, lX, 158, 75, GROUND_Y - 158, '#f5cd79')
+  rect(ctx, lX + 4, 162, 67, GROUND_Y - 166, '#f7d794')
+  // Metal dome roof
+  ctx.fillStyle = '#e77f67'
+  ctx.beginPath()
+  ctx.arc(lX + 37, 158, 38, Math.PI, 0)
+  ctx.fill()
+  // GIANT GLOWING LIGHTBULB atop the roof!
+  const bulbGlow = state.reducedMotion ? 0.8 : 0.75 + Math.sin(state.time * 6) * 0.25
+  ctx.save()
+  ctx.fillStyle = `rgba(254, 211, 48, ${bulbGlow * 0.4})`
+  ctx.beginPath()
+  ctx.arc(lX + 37, 114, 18, 0, Math.PI * 2)
+  ctx.fill()
+  rect(ctx, lX + 33, 118, 8, 6, '#b2bec3') // socket
+  ctx.fillStyle = '#fed330'
+  ctx.beginPath()
+  ctx.arc(lX + 37, 112, 10, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+  // Sign
+  rect(ctx, lX + 16, 168, 42, 11, '#e15f41')
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '700 7px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('IDEAS LAB', lX + 37, 176)
+  ctx.textAlign = 'start'
+
+  // -------------------------------------------------------------
+  // 9. THE BANK (x = 760 to 840) - Penny
+  // -------------------------------------------------------------
+  const bX = 760
+  // Marble pillars
+  rect(ctx, bX - 2, GROUND_Y - 6, 84, 16, '#95a5a6')
+  rect(ctx, bX, 152, 80, GROUND_Y - 152, '#ecf0f1')
+  const bankCols = [bX + 4, bX + 24, bX + 50, bX + 70]
+  for (const bc of bankCols) {
+    rect(ctx, bc, 168, 6, GROUND_Y - 174, '#bdc3c7')
+  }
+  // Pediment with gold coin emblem
+  ctx.fillStyle = '#7f8c8d'
+  ctx.beginPath()
+  ctx.moveTo(bX - 4, 152)
+  ctx.lineTo(bX + 40, 126)
+  ctx.lineTo(bX + 84, 152)
+  ctx.closePath()
+  ctx.fill()
+  // Gold crest $
+  rect(ctx, bX + 32, 134, 16, 14, '#f1c40f')
+  ctx.fillStyle = '#d35400'
+  ctx.font = '800 11px sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText('$', bX + 40, 145)
+  ctx.textAlign = 'start'
+
+  // -------------------------------------------------------------
+  // 10. WAREHOUSE & DEPOT (x = 855 to 940) - Drop Ship Pip
+  // -------------------------------------------------------------
+  const wX = 855
+  rect(ctx, wX, 154, 85, GROUND_Y - 154, '#e58e26')
+  rect(ctx, wX + 4, 158, 77, GROUND_Y - 162, '#fa983a')
+  // Corrugated roof
+  ctx.fillStyle = '#4a69bd'
+  ctx.beginPath()
+  ctx.moveTo(wX - 4, 154)
+  ctx.lineTo(wX + 42, 130)
+  ctx.lineTo(wX + 89, 154)
+  ctx.closePath()
+  ctx.fill()
+  // Large rolling garage door & loading bay
+  rect(ctx, wX + 16, 184, 46, 58, '#b8e994')
+  for (let g = 0; g < 7; g++) {
+    rect(ctx, wX + 16, 186 + g * 8, 46, 2, '#78e08f')
+  }
+  // Pallets with cardboard shipping boxes outside
+  rect(ctx, wX + 66, GROUND_Y - 16, 16, 16, '#b71540')
+  rect(ctx, wX + 68, GROUND_Y - 26, 12, 12, '#e55039')
+  // Sign
+  rect(ctx, wX + 18, 160, 48, 11, '#0c2461')
+  ctx.fillStyle = '#fed330'
   ctx.font = '700 6.5px sans-serif'
-  ctx.fillText('IDEAS LAB', lX + 19, 165)
+  ctx.textAlign = 'center'
+  ctx.fillText('LOGISTICS', wX + 42, 168)
+  ctx.textAlign = 'start'
 
   // -------------------------------------------------------------
-  // 8. THE BANK (x = 750 to 830) - Penny
+  // 11. HOUSE PIP'S COTTAGE (x = 950 to 1020) - House Pip
   // -------------------------------------------------------------
-  const bX = 750
-  // Neoclassical stone building
-  rect(ctx, bX - 2, GROUND_Y - 4, 84, 16, '#a4b0be')
-  rect(ctx, bX, 168, 80, 102, '#ced6e0')
-  // Marble Pillars
-  for (let p = 0; p < 3; p++) {
-    rect(ctx, bX + 8 + p * 28, 174, 8, 92, '#f1f2f6')
-    rect(ctx, bX + 6 + p * 28, 172, 12, 3, '#a4b0be')
-  }
-  // Pediment
-  ctx.fillStyle = '#747d8c'
+  const cX = 950
+  drawChimney(ctx, cX + 44, 125, 10, 35)
+  rect(ctx, cX, 162, 70, GROUND_Y - 162, '#f8eed9')
+  rect(ctx, cX + 4, 166, 62, GROUND_Y - 170, '#fffdf9')
+  // Thatched straw roof
+  ctx.fillStyle = '#e1b12c'
   ctx.beginPath()
-  ctx.moveTo(bX - 4, 168)
-  ctx.lineTo(bX + 40, 140)
-  ctx.lineTo(bX + 84, 168)
+  ctx.moveTo(cX - 4, 162)
+  ctx.lineTo(cX + 35, 134)
+  ctx.lineTo(cX + 74, 162)
   ctx.closePath()
   ctx.fill()
-  // Gold Coin Emblem in Pediment
-  ctx.fillStyle = '#ffa502'
-  ctx.beginPath()
-  ctx.arc(bX + 40, 155, 7, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = '#747d8c'
-  ctx.font = '700 7px sans-serif'
-  ctx.fillText('$', bX + 38, 158)
-  // Bank Door / Vault
-  rect(ctx, bX + 30, 215, 20, 52, '#2f3542')
-  rect(ctx, bX + 33, 218, 14, 46, '#57606f')
-  ctx.fillStyle = '#ffa502'
-  ctx.beginPath()
-  ctx.arc(bX + 40, 240, 4, 0, Math.PI * 2)
-  ctx.fill()
+  drawWindow(ctx, cX + 10, 182, 14, 16, true, isNight)
+  rect(ctx, cX + 38, 194, 16, 48, '#44bd32')
+  // Picket garden fence
+  for (let f = 0; f < 5; f++) {
+    rect(ctx, cX + 56 + f * 5, GROUND_Y - 14, 3, 14, '#ffffff')
+  }
 
   // -------------------------------------------------------------
-  // 9. WAREHOUSE (x = 845 to 925) - Drop Ship Pip
+  // 12. PUTTS PIP'S PUTTING GREEN & DUCK POND (x = 1025 to 1115)
   // -------------------------------------------------------------
-  const wX = 845
-  // Corrugated Warehouse
-  rect(ctx, wX, 175, 80, 95, '#7f8c8d')
-  for (let wx = 0; wx < 80; wx += 6) {
-    rect(ctx, wX + wx, 175, 2, 95, '#95a5a6')
-  }
-  // Industrial angled roof
-  ctx.fillStyle = '#34495e'
-  ctx.beginPath()
-  ctx.moveTo(wX - 4, 175)
-  ctx.lineTo(wX + 40, 152)
-  ctx.lineTo(wX + 84, 175)
-  ctx.closePath()
-  ctx.fill()
-  // Roll-up bay door
-  rect(ctx, wX + 16, 212, 36, 58, '#bdc3c7')
-  for (let r = 216; r < 270; r += 6) {
-    rect(ctx, wX + 16, r, 36, 2, '#7f8c8d')
-  }
-  // Stacked Wooden Shipping Crates outside
-  rect(ctx, wX + 56, 245, 14, 14, '#d35400')
-  rect(ctx, wX + 57, 246, 12, 12, '#e67e22')
-  rect(ctx, wX + 57, 252, 12, 1, '#ba4a00')
-  rect(ctx, wX + 66, 233, 13, 13, '#e67e22')
-  rect(ctx, wX + 67, 234, 11, 11, '#f39c12')
-  // Warehouse Sign
-  rect(ctx, wX + 18, 185, 44, 12, '#2c3e50')
-  ctx.fillStyle = '#f1c40f'
-  ctx.font = '700 7px sans-serif'
-  ctx.fillText('DEPOT & LOGISTICS', wX + 20, 194)
-
-  // -------------------------------------------------------------
-  // 10. HOUSE PIP'S COTTAGE (x = 940 to 1010) - House Pip
-  // -------------------------------------------------------------
-  const hpX = 940
-  // Cozy thatched cottage
-  rect(ctx, hpX, 178, 65, 92, '#f5deb3')
-  // Thatched roof
-  ctx.fillStyle = '#b8860b'
-  ctx.beginPath()
-  ctx.moveTo(hpX - 6, 178)
-  ctx.lineTo(hpX + 32, 145)
-  ctx.lineTo(hpX + 71, 178)
-  ctx.closePath()
-  ctx.fill()
-  // Windows
-  drawWindow(ctx, hpX + 8, 195, 16, 18, isNight, isNight)
-  // Door
-  rect(ctx, hpX + 38, 222, 16, 48, '#6b4f40')
-  // Picket fence
-  for (let f = 0; f < 6; f++) {
-    rect(ctx, hpX - 16 + f * 7, 256, 3, 14, '#ffffff')
-  }
-  rect(ctx, hpX - 18, 260, 42, 2, '#ffffff')
-
-  // -------------------------------------------------------------
-  // 11. PUTTING GREEN (x = 1020 to 1105) - Putts Pip
-  // -------------------------------------------------------------
-  const pgX = 1020
-  // Lush Putting Green turf
-  rect(ctx, pgX, GROUND_Y - 5, 88, 30, '#27ae60')
-  rect(ctx, pgX + 4, GROUND_Y - 7, 80, 5, '#2ecc71')
-  // Sand Bunker
-  rect(ctx, pgX + 10, GROUND_Y + 14, 22, 8, '#f1c40f')
-  rect(ctx, pgX + 12, GROUND_Y + 16, 18, 5, '#f39c12')
-  // Putting Hole & Pin Flag
-  const holeX = pgX + 68
-  const holeY = GROUND_Y + 4
-  rect(ctx, holeX, holeY, 6, 2, '#1e272e')
-  // Flagstick
-  rect(ctx, holeX + 2, holeY - 26, 2, 26, '#f1f2f6')
-  // Fluttering Red Flag
-  const flagFlutter = state.reducedMotion ? 0 : Math.sin(state.time * 6) * 2
-  ctx.fillStyle = '#e74c3c'
-  ctx.beginPath()
-  ctx.moveTo(holeX + 4, holeY - 26)
-  ctx.lineTo(holeX + 14 + flagFlutter, holeY - 21)
-  ctx.lineTo(holeX + 4, holeY - 16)
-  ctx.closePath()
-  ctx.fill()
-
-  // -------------------------------------------------------------
-  // LAMP POSTS ALONG THE ROAD
-  // -------------------------------------------------------------
-  const lampXs = [118, 320, 545, 738, 930]
-  for (const lx of lampXs) {
-    drawLampPost(ctx, lx, GROUND_Y - 32, timeInfo.lampPostsOn, state)
-  }
+  drawPuttingGreenAndPond(ctx, state, timeInfo)
 }
 
 /**
- * Draws an ornate Victorian pixel lamp post
+ * Draws the Town Square stone fountain with bubbling water spray & ripples
  */
-function drawLampPost(
+function drawTownSquareFountain(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  isOn: boolean,
-  state: TownAnimState
+  fx: number,
+  fy: number,
+  state: TownAnimState,
+  timeInfo: ChicagoTimeDetails
 ) {
-  // Post base & shaft
-  rect(ctx, x - 2, y + 42, 6, 4, '#2f3542')
-  rect(ctx, x - 1, y + 8, 4, 34, '#2f3542')
-  // Lantern bracket & frame
-  rect(ctx, x - 4, y + 4, 10, 4, '#2f3542')
-  rect(ctx, x - 5, y - 4, 12, 8, '#2f3542')
-  // Cap
-  rect(ctx, x - 3, y - 8, 8, 4, '#2f3542')
+  // Stone basin outer ring
+  rect(ctx, fx - 22, fy - 2, 44, 16, '#718093')
+  rect(ctx, fx - 24, fy, 48, 12, '#95a5a6')
+  // Water pool in basin
+  rect(ctx, fx - 20, fy + 2, 40, 8, timeInfo.isNight ? '#1b4d6e' : '#00a8ff')
+  rect(ctx, fx - 16, fy + 3, 32, 6, timeInfo.isNight ? '#276891' : '#4cd137')
+  rect(ctx, fx - 18, fy + 3, 36, 5, '#48dbfb')
 
-  if (isOn) {
-    const flicker = Math.sin(state.time * 7 + x) * 0.08 + 0.92
-    // Glowing lantern core
-    rect(ctx, x - 3, y - 2, 8, 6, '#ffeaa7')
-    rect(ctx, x - 2, y - 1, 6, 4, '#ffffff')
-    // Radial warm illumination pool on the street
-    ctx.save()
-    const glowGrad = ctx.createRadialGradient(x + 1, y, 4, x + 1, y + 36, 48)
-    glowGrad.addColorStop(0, `rgba(255, 234, 167, ${0.45 * flicker})`)
-    glowGrad.addColorStop(0.5, `rgba(255, 204, 100, ${0.18 * flicker})`)
-    glowGrad.addColorStop(1, 'rgba(255, 204, 100, 0)')
-    ctx.fillStyle = glowGrad
-    ctx.beginPath()
-    ctx.arc(x + 1, y + 16, 46, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-  } else {
-    // Unlit daytime glass
-    rect(ctx, x - 3, y - 2, 8, 6, '#a4b0be')
+  // Center tiered pillar
+  rect(ctx, fx - 4, fy - 16, 8, 16, '#bdc3c7')
+  rect(ctx, fx - 10, fy - 12, 20, 4, '#7f8c8d')
+  rect(ctx, fx - 2, fy - 20, 4, 6, '#bdc3c7')
+
+  // Water jets & splashing droplets
+  const dropletCount = 6
+  for (let d = 0; d < dropletCount; d++) {
+    const angle = (d / dropletCount) * Math.PI * 2
+    const dist = state.reducedMotion ? 8 : 6 + (Math.sin(state.time * 6 + d) + 1) * 4
+    const dx = fx + Math.cos(angle) * dist
+    const dy = fy - 10 + Math.sin(angle) * (dist * 0.4)
+    rect(ctx, dx, dy, 2, 2, '#ffffff')
+  }
+
+  // Center spout bubbling spray
+  const sprayY = state.reducedMotion ? -22 : -22 - Math.sin(state.time * 10) * 3
+  rect(ctx, fx - 1, fy + sprayY, 3, 4, '#ffffff')
+  rect(ctx, fx, fy + sprayY - 2, 1, 2, '#74b9ff')
+}
+
+/**
+ * Draws manicured Putting Green, Hole Cup, Waving Flag, and Duck Pond for Putts Pip
+ */
+function drawPuttingGreenAndPond(
+  ctx: CanvasRenderingContext2D,
+  state: TownAnimState,
+  timeInfo: ChicagoTimeDetails
+) {
+  const gx = 1030
+  const gy = GROUND_Y - 4
+
+  // Putting green emerald turf
+  ctx.fillStyle = timeInfo.isNight ? '#163824' : '#2ed573'
+  ctx.beginPath()
+  ctx.ellipse(gx + 40, gy + 12, 44, 20, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // Lighter turf center
+  ctx.fillStyle = timeInfo.isNight ? '#1f4d32' : '#7bed9f'
+  ctx.beginPath()
+  ctx.ellipse(gx + 40, gy + 12, 32, 12, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Putting Cup
+  const cupX = 1088
+  const cupY = gy + 12
+  rect(ctx, cupX - 3, cupY - 2, 6, 4, '#2f3542')
+  // Pin / Flagpole
+  rect(ctx, cupX, cupY - 28, 2, 28, '#ffffff')
+  // Waving Red Pennant Flag ("18")
+  const wave = state.reducedMotion ? 0 : Math.sin(state.time * 5) * 2
+  ctx.fillStyle = '#ff4757'
+  ctx.beginPath()
+  ctx.moveTo(cupX + 2, cupY - 28)
+  ctx.lineTo(cupX + 16 + wave, cupY - 22)
+  ctx.lineTo(cupX + 2, cupY - 16)
+  ctx.closePath()
+  ctx.fill()
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '700 5px sans-serif'
+  ctx.fillText('18', cupX + 4, cupY - 20)
+
+  // Animated Golf Ball on green
+  rect(ctx, state.golfBallX, gy + 12, 3, 3, '#ffffff')
+
+  // Natural Duck Pond (in the lower half at x = 1035 to 1105, y = GROUND_Y + 32)
+  const px = 1070
+  const py = GROUND_Y + 48
+  // River rock rim
+  ctx.fillStyle = timeInfo.isNight ? '#222934' : '#8395a7'
+  ctx.beginPath()
+  ctx.ellipse(px, py, 36, 16, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // Pond water
+  ctx.fillStyle = timeInfo.isNight ? '#183a54' : '#00a8ff'
+  ctx.beginPath()
+  ctx.ellipse(px, py, 32, 13, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // Shimmer
+  ctx.fillStyle = '#70a1ff'
+  ctx.beginPath()
+  ctx.ellipse(px + 4, py - 1, 24, 7, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Water lily pads with pink blossoms
+  rect(ctx, px - 18, py - 3, 6, 4, '#2ed573')
+  rect(ctx, px - 17, py - 4, 3, 3, '#ff9ff3')
+  rect(ctx, px + 10, py + 2, 7, 4, '#2ed573')
+  rect(ctx, px + 12, py + 1, 3, 3, '#ff9ff3')
+
+  // Swaying reeds / cattails at pond edge
+  const reedSway = state.reducedMotion ? 0 : Math.sin(state.time * 4) * 2
+  for (let r = 0; r < 4; r++) {
+    const rx = px + 22 + r * 4
+    rect(ctx, rx + reedSway, py - 12, 2, 14, '#4cd137')
+    rect(ctx, rx + reedSway - 1, py - 16, 4, 6, '#8b572a') // brown corndog cattail
   }
 }
 
 /**
- * Draws a cute pixel Pip character
+ * Scaled villagers (~2x) with chunky pixel features, eyes, hats, props per bot,
+ * idle bobbing, walking cycles, and occasional activity speech bubbles!
  */
 export function drawBot(
   ctx: CanvasRenderingContext2D,
@@ -715,26 +943,38 @@ export function drawBot(
   y: number,
   bot: PipBot,
   state: TownAnimState,
-  isAtFrontDoor = false
+  isAtFrontDoor = false,
+  showSpeechBubble = false
 ) {
   const isReduced = state.reducedMotion
-  const walkBob = isReduced ? 0 : Math.sin(state.time * 6 + x) * 1.5
+  // Subtle idle breathing/bob
+  const idleBob = isReduced ? 0 : Math.sin(state.time * 4 + x * 0.1) * 1.8
 
   ctx.save()
-  ctx.translate(Math.round(x), Math.round(y + walkBob))
+  ctx.translate(Math.round(x), Math.round(y + idleBob))
 
-  // 1. Shadow underneath
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)'
+  // 1. Soft character shadow underneath
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
   ctx.beginPath()
-  ctx.ellipse(8, 24, 7, 3, 0, 0, Math.PI * 2)
+  ctx.ellipse(14, 38, 12, 4.5, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  // 2. Base Character Body (16x22 px)
-  // Legs/Shoes
-  rect(ctx, 4, 18, 3, 5, '#2f3542')
-  rect(ctx, 9, 18, 3, 5, '#2f3542')
+  // 2. Walking Cycle & Feet / Legs (~2x chunky)
+  let legOffsetL = 0
+  let legOffsetR = 0
+  const isWalking = bot.id === 'clip_pip' && !isAtFrontDoor
+  if (isWalking && !isReduced) {
+    const walkPhase = state.time * 10
+    legOffsetL = Math.sin(walkPhase) * 4
+    legOffsetR = -Math.sin(walkPhase) * 4
+  }
 
-  // Body / Clothes customized per bot
+  // Legs / Boots
+  const shoeColor = '#2d3436'
+  rect(ctx, 7, 28 + legOffsetL, 5, 8, shoeColor)
+  rect(ctx, 16, 28 + legOffsetR, 5, 8, shoeColor)
+
+  // 3. Torso / Outfit (Chunky pixel block 18px wide x 16px tall)
   let bodyColor = '#57606f'
   let hatColor = ''
   let specialProp = ''
@@ -746,48 +986,38 @@ export function drawBot(
       specialProp = 'hammer'
       break
     case 'publish_pip':
-      bodyColor = '#2980b9' // postman blue
+      bodyColor = '#2980b9' // postal blue
       hatColor = '#2980b9'
-      specialProp = 'letter'
+      specialProp = 'mail_bag'
       break
     case 'pip':
-      bodyColor = '#8e44ad' // mayor purple / Hearth crest
+      bodyColor = '#8e44ad' // mayor purple
       hatColor = '#f39c12'
-      specialProp = 'clipboard'
+      specialProp = 'mayor_sash'
       break
     case 'chef_pip':
-      bodyColor = '#c0392b' // chef apron
+      bodyColor = '#ffffff' // white chef coat
       hatColor = '#ffffff'
-      specialProp = 'ladle'
+      specialProp = 'toque'
       break
     case 'house_pip':
-      bodyColor = '#27ae60' // maid / housekeeper apron
+      bodyColor = '#27ae60' // green housekeeper dress
       hatColor = '#16a085'
       specialProp = 'broom'
       break
     case 'clip_pip':
-      bodyColor = '#d35400' // active runner
-      hatColor = '#e67e22'
+      bodyColor = '#e67e22' // active orange jacket
+      hatColor = '#d35400'
       specialProp = 'camera'
       break
-    case 'visuals_pip':
-      bodyColor = '#8854d0' // creative violet
-      hatColor = '#a55eea'
-      specialProp = 'palette'
-      break
-    case 'script_pip':
-      bodyColor = '#4b6584' // writer slate
-      hatColor = '#778ca3'
-      specialProp = 'quill'
-      break
     case 'drop_ship_pip':
-      bodyColor = '#fa8231' // logistics orange
+      bodyColor = '#fa8231' // logistics vest
       hatColor = '#fed330'
       specialProp = 'box'
       break
     case 'penny':
-      bodyColor = '#20bf6b' // banker green
-      hatColor = '#26de81'
+      bodyColor = '#20bf6b' // banker emerald
+      hatColor = '#10ac84'
       specialProp = 'coin'
       break
     case 'putts_pip':
@@ -796,129 +1026,254 @@ export function drawBot(
       specialProp = 'putter'
       break
     case 'spark':
-      bodyColor = '#f7b731' // workshop yellow
-      hatColor = '#eb3b5a'
-      specialProp = 'goggles'
+      bodyColor = '#f7b731' // workshop yellow overalls
+      hatColor = '#d35400'
+      specialProp = 'glowing_bulb'
+      break
+    case 'script_pip':
+      bodyColor = '#4b6584' // writer slate robe
+      hatColor = '#778ca3'
+      specialProp = 'quill'
+      break
+    case 'visuals_pip':
+      bodyColor = '#8854d0' // creative violet
+      hatColor = '#a55eea'
+      specialProp = 'paintbrush'
+      break
+    default:
+      bodyColor = '#0984e3'
+      hatColor = '#74b9ff'
+      specialProp = 'general'
       break
   }
 
-  // Torso / Outfit
-  rect(ctx, 3, 9, 10, 10, bodyColor)
-  // Head / Face
-  rect(ctx, 3, 1, 10, 9, '#ffeaa7')
+  // Torso
+  rect(ctx, 5, 14, 18, 15, bodyColor)
+
+  // 4. Chunky Head & Face (20px wide x 16px tall)
+  rect(ctx, 4, 0, 20, 15, '#ffeaa7')
   // Rosy cheeks
-  rect(ctx, 3, 6, 2, 2, '#ffb8b8')
-  rect(ctx, 11, 6, 2, 2, '#ffb8b8')
-  // Eyes (blink periodically)
-  const isBlinking = !isReduced && Math.sin(state.time * 2 + x) > 0.94
+  rect(ctx, 4, 8, 3, 3, '#ffb8b8')
+  rect(ctx, 17, 8, 3, 3, '#ffb8b8')
+
+  // Chunky Eyes (3x3 px) with periodic blinking
+  const isBlinking = !isReduced && Math.sin(state.time * 2.2 + x) > 0.93
   if (isBlinking) {
-    rect(ctx, 5, 5, 2, 1, '#2f3542')
-    rect(ctx, 9, 5, 2, 1, '#2f3542')
+    rect(ctx, 8, 7, 3, 1, '#2f3542')
+    rect(ctx, 15, 7, 3, 1, '#2f3542')
   } else {
-    rect(ctx, 5, 4, 2, 2, '#2f3542')
-    rect(ctx, 9, 4, 2, 2, '#2f3542')
+    rect(ctx, 8, 5, 3, 3, '#2f3542')
+    rect(ctx, 15, 5, 3, 3, '#2f3542')
+    // Highlight glints
+    rect(ctx, 9, 5, 1, 1, '#ffffff')
+    rect(ctx, 16, 5, 1, 1, '#ffffff')
   }
 
-  // Hats & Headgear
-  if (bot.id === 'chef_pip') {
-    // Tall chef toque
-    rect(ctx, 2, -6, 12, 7, '#ffffff')
-    rect(ctx, 3, -8, 10, 3, '#ffffff')
-  } else if (bot.id === 'spark') {
+  // 5. Hats & Headgear per Bot
+  if (specialProp === 'toque') {
+    // Tall pleated Chef Toque
+    rect(ctx, 3, -12, 22, 13, '#ffffff')
+    rect(ctx, 5, -16, 18, 5, '#ffffff')
+    // Toque pleats
+    rect(ctx, 8, -13, 2, 10, '#dfe6e9')
+    rect(ctx, 14, -13, 2, 10, '#dfe6e9')
+    rect(ctx, 19, -13, 2, 10, '#dfe6e9')
+    // Red chef neckerchief
+    rect(ctx, 9, 13, 10, 3, '#e74c3c')
+  } else if (specialProp === 'glowing_bulb') {
     // Brass goggles on forehead
-    rect(ctx, 3, 1, 10, 3, '#d35400')
-    rect(ctx, 4, 1, 3, 2, '#00d2d3')
-    rect(ctx, 9, 1, 3, 2, '#00d2d3')
-    // Floating idea spark lightbulb
-    const sparkPulse = Math.sin(state.time * 8) * 2
-    rect(ctx, 6, -8 + sparkPulse, 4, 5, '#fed330')
+    rect(ctx, 4, 1, 20, 4, '#d35400')
+    rect(ctx, 6, 1, 6, 4, '#00d2d3')
+    rect(ctx, 16, 1, 6, 4, '#00d2d3')
+    // GLOWING LIGHTBULB atop head with pulsing ambient halo
+    const bulbPulse = isReduced ? 0.8 : 0.75 + Math.sin(state.time * 8) * 0.25
+    ctx.save()
+    ctx.fillStyle = `rgba(254, 211, 48, ${bulbPulse * 0.45})`
+    ctx.beginPath()
+    ctx.arc(14, -10, 14, 0, Math.PI * 2)
+    ctx.fill()
+    rect(ctx, 12, -4, 4, 4, '#7f8c8d') // metal base
+    rect(ctx, 10, -14, 8, 10, '#fed330') // glass bulb
+    rect(ctx, 11, -12, 6, 6, '#fff4b8') // glowing filament
+    ctx.restore()
+  } else if (specialProp === 'mayor_sash') {
+    // Mayor Top Hat with Gold Band
+    rect(ctx, 2, -3, 24, 4, '#2d3436')
+    rect(ctx, 6, -14, 16, 12, '#2d3436')
+    rect(ctx, 6, -5, 16, 3, '#f1c40f') // gold band
+    // Golden Mayor Sash diagonally across torso
+    ctx.fillStyle = '#f1c40f'
+    ctx.beginPath()
+    ctx.moveTo(6, 14)
+    ctx.lineTo(10, 14)
+    ctx.lineTo(22, 28)
+    ctx.lineTo(18, 28)
+    ctx.closePath()
+    ctx.fill()
+    // Golden rosette seal
+    rect(ctx, 17, 25, 4, 4, '#e67e22')
+  } else if (specialProp === 'paintbrush') {
+    // Artist Purple Beret
+    rect(ctx, 2, -2, 24, 5, '#8854d0')
+    rect(ctx, 5, -6, 20, 5, '#6c5ce7')
+    rect(ctx, 14, -8, 2, 3, '#a55eea') // stem
   } else if (hatColor) {
-    // Cap/Visor
-    rect(ctx, 2, 0, 12, 3, hatColor)
-    rect(ctx, 11, 2, 4, 1, hatColor) // brim
+    // Cap with visor
+    rect(ctx, 3, -1, 22, 4, hatColor)
+    rect(ctx, 18, 1, 7, 2, hatColor) // brim
   }
 
-  // Props & Custom Animations
+  // 6. Character Props & Custom Animations
   if (specialProp === 'hammer' && !isAtFrontDoor) {
+    // Code Pip: Blacksmith Apron straps + Hammer
+    rect(ctx, 9, 14, 2, 14, '#b8860b')
+    rect(ctx, 17, 14, 2, 14, '#b8860b')
     // Hammer raised or striking
-    const hammerAngle = isReduced ? 0 : Math.sin(state.time * 8)
-    if (hammerAngle > 0.2) {
-      rect(ctx, 13, 2, 5, 3, '#7f8c8d')
-      rect(ctx, 13, 5, 2, 8, '#8e44ad')
+    const hammerHit = isReduced ? 0 : Math.sin(state.time * 8)
+    if (hammerHit > 0.3) {
+      rect(ctx, 22, 3, 9, 5, '#7f8c8d') // hammer head
+      rect(ctx, 21, 6, 3, 13, '#8e44ad') // handle
     } else {
-      rect(ctx, 14, 14, 5, 3, '#7f8c8d')
-      rect(ctx, 12, 12, 3, 4, '#8e44ad')
+      rect(ctx, 23, 19, 9, 5, '#7f8c8d')
+      rect(ctx, 20, 16, 4, 6, '#8e44ad')
     }
-  } else if (specialProp === 'letter') {
-    // White envelope with red seal
-    rect(ctx, 12, 11, 6, 5, '#ffffff')
-    rect(ctx, 14, 13, 2, 2, '#e74c3c')
+  } else if (specialProp === 'mail_bag') {
+    // Publish Pip: Mail satchel strap + letter bag
+    ctx.fillStyle = '#8b572a'
+    ctx.beginPath()
+    ctx.moveTo(6, 14)
+    ctx.lineTo(9, 14)
+    ctx.lineTo(22, 26)
+    ctx.lineTo(19, 26)
+    ctx.closePath()
+    ctx.fill()
+    // Leather mail pouch
+    rect(ctx, 18, 20, 10, 8, '#6c3e2e')
+    // White envelope with red seal poking out
+    rect(ctx, 20, 16, 7, 6, '#ffffff')
+    rect(ctx, 22, 18, 3, 3, '#e74c3c')
   } else if (specialProp === 'broom' && !isAtFrontDoor) {
-    // Sweeping motion
-    const sweep = isReduced ? 0 : Math.sin(state.time * 7) * 3
-    rect(ctx, 11 + sweep, 10, 2, 12, '#b8860b')
-    rect(ctx, 10 + sweep, 21, 6, 4, '#e1b12c')
+    // House Pip: Sweeping motion
+    const sweep = isReduced ? 0 : Math.sin(state.time * 7) * 4
+    rect(ctx, 19 + sweep, 10, 3, 18, '#b8860b')
+    rect(ctx, 17 + sweep, 28, 9, 7, '#e1b12c')
   } else if (specialProp === 'camera') {
-    // Camera
-    rect(ctx, 11, 10, 6, 5, '#2f3542')
-    rect(ctx, 15, 11, 2, 3, '#00d2d3')
-    // Occasional camera flash snap
+    // Clip Pip: Chunky camera + lens + occasional flash snap!
+    rect(ctx, 16, 16, 10, 8, '#2f3542')
+    rect(ctx, 21, 18, 3, 4, '#00d2d3')
+    // Camera flash snap
     if (!isReduced && Math.sin(state.time * 4) > 0.95) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
       ctx.beginPath()
-      ctx.arc(17, 12, 10, 0, Math.PI * 2)
+      ctx.arc(24, 18, 14, 0, Math.PI * 2)
       ctx.fill()
     }
-  } else if (specialProp === 'ladle') {
-    rect(ctx, 12, 8, 2, 8, '#795548')
-    rect(ctx, 13, 7, 3, 3, '#95a5a6')
   } else if (specialProp === 'box') {
-    rect(ctx, 10, 10, 7, 7, '#d35400')
-    rect(ctx, 11, 11, 5, 5, '#e67e22')
+    // Drop Ship Pip: Cardboard shipping box
+    rect(ctx, 14, 16, 12, 12, '#d35400')
+    rect(ctx, 15, 17, 10, 10, '#e67e22')
+    rect(ctx, 14, 21, 12, 2, '#fa8231') // packing tape
+    rect(ctx, 17, 19, 4, 3, '#ffffff') // shipping label
   } else if (specialProp === 'coin') {
-    rect(ctx, 12, 9, 5, 5, '#f1c40f')
-    rect(ctx, 13, 10, 3, 3, '#f39c12')
+    // Penny: Gleaming giant gold coin with sparkle
+    rect(ctx, 18, 14, 9, 9, '#f1c40f')
+    rect(ctx, 19, 15, 7, 7, '#fed330')
+    ctx.fillStyle = '#d35400'
+    ctx.font = '700 7px sans-serif'
+    ctx.fillText('$', 21, 21)
   } else if (specialProp === 'putter' && !isAtFrontDoor) {
-    rect(ctx, 12, 10, 2, 12, '#95a5a6')
-    rect(ctx, 11, 22, 5, 2, '#34495e')
+    // Putts Pip: Golf putter
+    rect(ctx, 19, 14, 2, 18, '#bdc3c7')
+    rect(ctx, 17, 32, 7, 3, '#2f3542')
+  } else if (specialProp === 'quill') {
+    // Script Pip: Feather quill pen & scroll
+    rect(ctx, 18, 16, 8, 8, '#ffeaa7') // parchment
+    // White feather quill
+    ctx.fillStyle = '#f5f6fa'
+    ctx.beginPath()
+    ctx.moveTo(22, 18)
+    ctx.lineTo(26, 6)
+    ctx.lineTo(24, 6)
+    ctx.closePath()
+    ctx.fill()
+  } else if (specialProp === 'paintbrush') {
+    // Visuals Pip: Artist palette + wet paintbrush
+    rect(ctx, 18, 18, 9, 8, '#cd6133') // wooden palette
+    rect(ctx, 19, 19, 2, 2, '#eb2f06') // red dot
+    rect(ctx, 23, 19, 2, 2, '#f6b93b') // yellow dot
+    rect(ctx, 21, 22, 2, 2, '#38ada9') // teal dot
+    // Slender brush
+    rect(ctx, 17, 8, 2, 10, '#b8860b')
+    rect(ctx, 16, 6, 4, 3, '#38ada9') // wet paint tip
   }
 
-  // 3. NeedsGage Sign (When at Gage's front door or needsGage = true)
+  // 7. Gage's Front Door Signs (When holding a sign at Gage's front door)
   if (bot.needsGage && isAtFrontDoor) {
-    // Signpost in hands
-    rect(ctx, -5, 0, 2, 18, '#8b572a') // pole
-    // Big Signboard
-    const hop = isReduced ? 0 : Math.sin(state.time * 6) * 2
-    rect(ctx, -14, -14 + hop, 20, 14, '#fffae6')
-    rect(ctx, -15, -15 + hop, 22, 16, '#e17055') // amber alert border
-    rect(ctx, -13, -13 + hop, 18, 12, '#fffae6')
-    // Big exclamation or question mark
-    ctx.fillStyle = '#d63031'
-    ctx.font = '800 10px monospace'
-    ctx.fillText('?!', -11, -3 + hop)
+    // Wooden signpost in hand
+    rect(ctx, -8, 2, 3, 28, '#8b572a')
+    // Signboard with gentle bouncing hop and golden amber glow
+    const hop = isReduced ? 0 : Math.sin(state.time * 6 + x * 0.1) * 3
+    ctx.save()
+    // Pulsing halo
+    ctx.fillStyle = 'rgba(255, 165, 2, 0.35)'
+    ctx.fillRect(-22, -22 + hop, 32, 22)
+    // Outer border
+    rect(ctx, -20, -20 + hop, 28, 18, '#e67e22')
+    // Card face
+    rect(ctx, -18, -18 + hop, 24, 14, '#fffae6')
+    // Bold alert text
+    ctx.fillStyle = '#c0392b'
+    ctx.font = '800 8px sans-serif'
+    ctx.fillText('?!', -13, -8 + hop)
+    ctx.restore()
   }
 
-  // Name tag above head
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)'
-  const tagW = Math.max(28, bot.name.length * 4.8)
-  rect(ctx, 8 - tagW / 2, -10, tagW, 8, 'rgba(30, 25, 22, 0.75)')
-  ctx.fillStyle = bot.needsGage ? '#ffeaa7' : '#ffffff'
-  ctx.font = '700 6px sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText(bot.name, 8, -4)
-  ctx.textAlign = 'start'
+  // 8. Speech Bubble with Activity Occasionally
+  if (showSpeechBubble && bot.activity) {
+    drawSpeechBubble(ctx, 14, -16, bot.activity)
+  }
 
   ctx.restore()
 }
 
 /**
- * Draws ambient animals (cozy cat)
+ * Draws a cute pixel speech bubble with an activity snippet
+ */
+function drawSpeechBubble(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  text: string
+) {
+  // Format short snippet
+  const snippet = text.length > 20 ? `${text.slice(0, 18)}…` : text
+  ctx.save()
+  ctx.font = '600 6.5px sans-serif'
+  const textW = Math.max(34, ctx.measureText(snippet).width + 10)
+  const textH = 13
+  const bx = Math.round(cx - textW / 2)
+  const by = Math.round(cy - textH)
+
+  // Bubble background & border
+  rect(ctx, bx - 1, by - 1, textW + 2, textH + 2, '#2f3542')
+  rect(ctx, bx, by, textW, textH, '#ffffff')
+  // Speech stem pointing down
+  rect(ctx, cx - 2, by + textH, 4, 3, '#2f3542')
+  rect(ctx, cx - 1, by + textH - 1, 2, 3, '#ffffff')
+
+  ctx.fillStyle = '#2f3542'
+  ctx.textAlign = 'center'
+  ctx.fillText(snippet, cx, by + 9)
+  ctx.restore()
+}
+
+/**
+ * Draws ambient animals (cozy cat walking & sitting)
  */
 export function drawCat(ctx: CanvasRenderingContext2D, state: TownAnimState) {
   const cx = Math.round(state.catX)
-  const cy = GROUND_Y + 44
+  const cy = GROUND_Y + 18
   const dir = state.catDir
-  const isReduced = state.reducedMotion
 
   ctx.save()
   ctx.translate(cx, cy)
@@ -926,46 +1281,40 @@ export function drawCat(ctx: CanvasRenderingContext2D, state: TownAnimState) {
     ctx.scale(-1, 1)
   }
 
-  // Orange tabby cat
-  const catColor = '#e67e22'
-  const stripeColor = '#d35400'
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.2)'
+  ctx.beginPath()
+  ctx.ellipse(6, 10, 7, 3, 0, 0, Math.PI * 2)
+  ctx.fill()
 
+  // Ginger cat body
+  rect(ctx, 1, 3, 9, 6, '#e67e22')
+  // Head
+  rect(ctx, 7, 0, 6, 6, '#e67e22')
+  // Ears
+  rect(ctx, 8, -2, 2, 2, '#d35400')
+  rect(ctx, 11, -2, 2, 2, '#d35400')
+  // Eyes
+  rect(ctx, 10, 2, 1, 1, '#2f3542')
+  // Legs
   if (state.catState === 'walk') {
-    const legSwing = isReduced ? 0 : Math.sin(state.time * 8) * 2
-    // Body
-    rect(ctx, 2, 2, 11, 6, catColor)
-    rect(ctx, 5, 2, 2, 5, stripeColor)
-    rect(ctx, 9, 2, 2, 5, stripeColor)
-    // Head & Ears
-    rect(ctx, 11, -1, 6, 6, catColor)
-    rect(ctx, 12, -4, 2, 3, catColor)
-    rect(ctx, 16, -4, 2, 3, catColor)
-    // Eyes
-    rect(ctx, 15, 1, 1, 1, '#2c3e50')
-    // Legs
-    rect(ctx, 3 + legSwing, 8, 2, 4, catColor)
-    rect(ctx, 10 - legSwing, 8, 2, 4, catColor)
-    // Tail
-    const tailWag = isReduced ? 0 : Math.sin(state.time * 6) * 2
-    rect(ctx, -1, 1 + tailWag, 3, 2, catColor)
-    rect(ctx, -3, -1 + tailWag, 3, 2, catColor)
+    const leg = Math.sin(state.time * 12) * 2
+    rect(ctx, 2, 8 + leg, 2, 3, '#d35400')
+    rect(ctx, 7, 8 - leg, 2, 3, '#d35400')
   } else {
-    // Sitting & swishing tail
-    rect(ctx, 2, 2, 8, 8, catColor)
-    rect(ctx, 4, -3, 6, 6, catColor)
-    rect(ctx, 5, -6, 2, 3, catColor)
-    rect(ctx, 8, -6, 2, 3, catColor)
-    rect(ctx, 7, -1, 1, 1, '#2c3e50') // eyes
-    // Curled Tail
-    const tailSwish = isReduced ? 0 : Math.sin(state.time * 4) * 3
-    rect(ctx, 9 + tailSwish, 6, 4, 2, catColor)
+    rect(ctx, 2, 8, 2, 3, '#d35400')
+    rect(ctx, 7, 8, 2, 3, '#d35400')
   }
+  // Tail
+  const tailSway = Math.sin(state.time * 6) * 2
+  rect(ctx, -2, 2 + tailSway, 3, 2, '#e67e22')
+  rect(ctx, -4, 0 + tailSway, 3, 2, '#e67e22')
 
   ctx.restore()
 }
 
 /**
- * Draws dynamic particles: chimney smoke, forge sparks, fireflies
+ * Draws chimney smoke, forge sparks, and night fireflies
  */
 export function drawParticles(
   ctx: CanvasRenderingContext2D,
@@ -975,7 +1324,9 @@ export function drawParticles(
   // 1. Chimney Smoke
   ctx.save()
   for (const p of state.smokeParticles) {
-    ctx.fillStyle = `rgba(220, 225, 235, ${p.alpha * (timeInfo.isNight ? 0.35 : 0.6)})`
+    ctx.fillStyle = timeInfo.isNight
+      ? `rgba(180, 190, 210, ${p.alpha * 0.5})`
+      : `rgba(240, 240, 240, ${p.alpha * 0.75})`
     ctx.beginPath()
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
     ctx.fill()
@@ -986,30 +1337,22 @@ export function drawParticles(
   ctx.save()
   for (const s of state.sparks) {
     ctx.fillStyle = s.color
-    ctx.fillRect(Math.round(s.x), Math.round(s.y), 2, 2)
+    ctx.fillRect(Math.round(s.x), Math.round(s.y), 2.5, 2.5)
   }
   ctx.restore()
 
   // 3. Fireflies at night
   if (timeInfo.firefliesOn) {
     ctx.save()
-    for (const f of state.fireflies) {
-      const glow = Math.sin(state.time * f.speed + f.phase) * 0.5 + 0.5
-      if (glow > 0.15) {
-        ctx.fillStyle = `rgba(186, 255, 41, ${glow * 0.85})`
-        ctx.fillRect(Math.round(f.x), Math.round(f.y), 2, 2)
-        ctx.fillStyle = `rgba(230, 255, 120, ${glow * 0.25})`
+    for (const ff of state.fireflies) {
+      const alpha = (Math.sin(state.time * ff.speed + ff.phase) + 1) * 0.5
+      if (alpha > 0.15) {
+        ctx.fillStyle = `rgba(254, 211, 48, ${alpha * 0.85})`
         ctx.beginPath()
-        ctx.arc(f.x + 1, f.y + 1, 5, 0, Math.PI * 2)
+        ctx.arc(ff.x, ff.y + Math.sin(state.time + ff.phase) * 6, 2, 0, Math.PI * 2)
         ctx.fill()
       }
     }
     ctx.restore()
   }
-
-  // 4. Golf Ball on putting green
-  ctx.fillStyle = '#ffffff'
-  ctx.beginPath()
-  ctx.arc(state.golfBallX, GROUND_Y + 4, 2, 0, Math.PI * 2)
-  ctx.fill()
 }
