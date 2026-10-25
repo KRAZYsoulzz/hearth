@@ -19,7 +19,7 @@ export type DedupeCandidate = CandidateEvent & {
 
 export type DedupeResult =
   | { action: 'skip_ignored' }
-  | { action: 'skip_duplicate'; reason: 'external_id' | 'legacy_manual' | 'prevent_duplicates' }
+  | { action: 'skip_duplicate'; reason: 'external_id' | 'legacy_manual' | 'prevent_duplicates' | 'manual_override' }
   | { action: 'update'; existing: CalendarEvent }
   | { action: 'insert' }
 
@@ -114,6 +114,37 @@ export function findExistingByExternalId(
   )
 }
 
+export function hasManualOverride(
+  candidate: CandidateEvent,
+  existingEvents: CalendarEvent[],
+): boolean {
+  const candDate = cleanDate(candidate.eventDate)
+  if (!candDate) return false
+
+  const candTitle = cleanTitle(candidate.title)
+  const candNorm = normalizeEventTitle(candidate.title)
+
+  return existingEvents.some((existing) => {
+    if (existing.source === 'device' || existing.externalId) return false
+
+    const existDate = cleanDate(existing.eventDate)
+    if (!existDate) return false
+    const existEndDate = cleanDate(existing.endDate)
+    if (existEndDate && existEndDate >= existDate) {
+      if (candDate < existDate || candDate > existEndDate) return false
+    } else if (existDate !== candDate) {
+      return false
+    }
+
+    const existTitle = cleanTitle(existing.title)
+    const existNorm = normalizeEventTitle(existing.title)
+    const sameTitle =
+      (Boolean(candNorm) && Boolean(existNorm) && candNorm === existNorm) ||
+      existTitle === candTitle
+    return sameTitle
+  })
+}
+
 export function checkEventDedupe(
   candidate: DedupeCandidate,
   existingEvents: CalendarEvent[],
@@ -146,6 +177,9 @@ export function checkEventDedupe(
       existing.externalId !== candidate.externalId
 
     if (changed) {
+      if (hasManualOverride(candidate, existingEvents)) {
+        return { action: 'skip_duplicate', reason: 'manual_override' }
+      }
       return { action: 'update', existing }
     }
     return { action: 'skip_duplicate', reason: 'external_id' }
@@ -156,7 +190,12 @@ export function checkEventDedupe(
     return { action: 'skip_duplicate', reason: 'legacy_manual' }
   }
 
-  // 4. Standard duplicate prevention (if enabled)
+  // 4. Manual override: never duplicate manual fixes on candidate's eventDate
+  if (hasManualOverride(candidate, existingEvents)) {
+    return { action: 'skip_duplicate', reason: 'manual_override' }
+  }
+
+  // 5. Standard duplicate prevention (if enabled)
   if (settings?.preventDuplicates) {
     const candTitle = cleanTitle(candidate.title)
     const candNorm = normalizeEventTitle(candidate.title)
