@@ -1,8 +1,8 @@
 {
-  "version": "1.3.3",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.3",
-  "releaseNotes": "Pip Town tab for Hilltop",
+  "version": "1.3.4",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.3.4",
+  "releaseNotes": "Pip Town reply, Mom's Town, bigger messages",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-25",
-  "checksum": "0d84fcceb7c618ca183008fd2e9a1e2a2be5330ea547aa919d4ecdb9f011e87f"
+  "checksum": "b654c1aa2aad2763db5cfb9964eb886a4a14c91b3e5e76f4f6d583d040d78691"
 }
