@@ -270,7 +270,9 @@ async function freshReplies(db, householdId, since) {
     .eq('household_id', householdId)
     .eq('author_kind', 'assistant')
     .gte('created_at', since)
-  return result.data ?? []
+  return (result.data ?? []).filter(
+    (row) => !row.body || (!/^@[^\n\r]+? \(Pip Town reply\):/.test(row.body.trim()) && !row.body.includes('(Pip Town reply):'))
+  )
 }
 
 async function freshChores(db, householdId, since) {

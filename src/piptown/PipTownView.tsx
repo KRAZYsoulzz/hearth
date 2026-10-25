@@ -4,8 +4,10 @@ import type { PipBot, PipTownStatusData } from './types.ts'
 import type { MessageAddressee } from '../types.ts'
 import { PipTownCanvas } from './PipTownCanvas.tsx'
 import { PipTownSheet } from './PipTownSheet.tsx'
-import { getChicagoTimeDetails, type ChicagoTimeDetails } from './timeAndGate.ts'
+import { getChicagoTimeDetails, type ChicagoTimeDetails, isPipTownHousehold } from './timeAndGate.ts'
 import { soundEngine } from './audio.ts'
+import { applyHandled, loadHandledSet, markHandledInSet, saveHandledSet } from './handled.ts'
+import { markHouseholdBotHandled } from './householdTown.ts'
 
 interface PipTownViewProps {
   householdBots?: PipBot[]
@@ -22,13 +24,18 @@ export function PipTownView({
   onSendMessage,
   sendMessage,
 }: PipTownViewProps) {
+  const [handledSet, setHandledSet] = useState<Set<string>>(() => loadHandledSet())
+
   // Use householdBots if provided (for custom households); otherwise fallback to bundled status.json for Hilltop
-  const bots: PipBot[] =
+  const rawBots: PipBot[] =
     householdBots && householdBots.length > 0
       ? householdBots
       : (statusData as PipTownStatusData).bots
 
-  const [selectedBot, setSelectedBot] = useState<PipBot | null>(null)
+  const bots: PipBot[] = applyHandled(rawBots, handledSet)
+
+  const [selectedBotId, setSelectedBotId] = useState<string | null>(null)
+  const selectedBot = selectedBotId ? (bots.find((b) => b.id === selectedBotId) ?? null) : null
   const [isAskMode, setIsAskMode] = useState(false)
   const [soundOn, setSoundOn] = useState(soundEngine.isEnabled())
   const [timeInfo, setTimeInfo] = useState<ChicagoTimeDetails>(() => getChicagoTimeDetails())
@@ -42,13 +49,44 @@ export function PipTownView({
   }, [])
 
   const handleSelectBot = (bot: PipBot, isAsk = false) => {
-    setSelectedBot(bot)
+    setSelectedBotId(bot.id)
     setIsAskMode(isAsk)
   }
 
   const handleToggleSound = () => {
     const next = soundEngine.toggle()
     setSoundOn(next)
+  }
+
+  const handleMarkHandled = async (bot: PipBot): Promise<{ ok: boolean; error?: string }> => {
+    const prevSet = handledSet
+    const nextSet = markHandledInSet(handledSet, bot.id, bot.ask)
+
+    // 1. Instantly update local state optimistically
+    setHandledSet(nextSet)
+
+    // 2. Hilltop household uses bundled status.json, persist to localStorage set
+    if (isPipTownHousehold(householdId)) {
+      saveHandledSet(nextSet)
+      return { ok: true }
+    }
+
+    // 3. Other households persist to Supabase piptown_status
+    if (householdId) {
+      const charIdentifier = bot.characterId || bot.id
+      const res = await markHouseholdBotHandled(householdId, charIdentifier)
+      if (!res.ok) {
+        // Roll back optimistic state on error
+        setHandledSet(prevSet)
+        return { ok: false, error: res.error || 'Failed to update status on server.' }
+      }
+      // On success, also save to localStorage set
+      saveHandledSet(nextSet)
+      return { ok: true }
+    }
+
+    saveHandledSet(nextSet)
+    return { ok: true }
   }
 
   const needsGageBots = bots.filter((b) => b.needsGage)
@@ -214,15 +252,16 @@ export function PipTownView({
 
       {/* Bot Details & Ask Bottom Sheet */}
       <PipTownSheet
-        key={selectedBot?.id ?? 'none'}
+        key={selectedBotId ?? 'none'}
         bot={selectedBot}
         open={selectedBot !== null}
-        onClose={() => setSelectedBot(null)}
+        onClose={() => setSelectedBotId(null)}
         isAskMode={isAskMode}
         householdId={householdId}
         currentPersonId={currentPersonId}
         onSendMessage={onSendMessage}
         sendMessage={sendMessage}
+        onMarkHandled={handleMarkHandled}
       />
     </div>
   )

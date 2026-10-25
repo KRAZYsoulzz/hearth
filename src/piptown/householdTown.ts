@@ -51,6 +51,7 @@ export function mapHouseholdTownBots(
 
     const bot: PipBot = {
       id: char.slug || char.id,
+      characterId: char.id,
       name: char.name || 'Villager',
       place: char.place || 'village_path',
       activity: s.activity ?? '',
@@ -119,5 +120,55 @@ export async function fetchHouseholdTownBots(householdId: string): Promise<PipBo
     return mapHouseholdTownBots(characters, statuses)
   } catch {
     return []
+  }
+}
+
+/**
+ * Updates piptown_status setting needs_gage = false for a given household and character.
+ * Resolves characterSlugOrId to the character's database ID if a slug was passed.
+ */
+export async function markHouseholdBotHandled(
+  householdId: string,
+  characterSlugOrId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!householdId || !characterSlugOrId) {
+    return { ok: false, error: 'Missing household or character ID' }
+  }
+
+  let characterId = characterSlugOrId
+
+  // If characterSlugOrId is not a UUID, resolve via piptown_characters table
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(characterSlugOrId)
+  if (!isUuid) {
+    try {
+      const { data, error } = await supabase
+        .from('piptown_characters')
+        .select('id')
+        .eq('household_id', householdId)
+        .eq('slug', characterSlugOrId)
+        .maybeSingle()
+
+      if (!error && data?.id) {
+        characterId = data.id
+      }
+    } catch {
+      // Keep characterSlugOrId if lookup fails
+    }
+  }
+
+  try {
+    const { error } = await supabase
+      .from('piptown_status')
+      .update({ needs_gage: false })
+      .eq('household_id', householdId)
+      .eq('character_id', characterId)
+
+    if (error) {
+      return { ok: false, error: error.message }
+    }
+    return { ok: true }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err)
+    return { ok: false, error: msg }
   }
 }

@@ -13,6 +13,7 @@ interface PipTownSheetProps {
   currentPersonId?: string | null
   onSendMessage?: (text: string, addressee: MessageAddressee) => Promise<{ ok: boolean; error?: string } | void> | void
   sendMessage?: (personId: string, text: string, addressee?: MessageAddressee) => void | string | Promise<void | string>
+  onMarkHandled?: (bot: PipBot) => Promise<{ ok: boolean; error?: string } | void> | void
 }
 
 export function PipTownSheet({
@@ -24,7 +25,10 @@ export function PipTownSheet({
   currentPersonId,
   onSendMessage,
   sendMessage,
+  onMarkHandled,
 }: PipTownSheetProps) {
+  const [handleError, setHandleError] = useState<string | null>(null)
+  const [localHandled, setLocalHandled] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
   const [replyOpen, setReplyOpen] = useState(false)
   const [replyText, setReplyText] = useState('')
@@ -34,6 +38,11 @@ export function PipTownSheet({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
+    setLocalHandled(false)
+    setHandleError(null)
+  }, [bot?.id, bot?.ask, open])
+
+  useEffect(() => {
     if (replyOpen) {
       setTimeout(() => textareaRef.current?.focus(), 50)
     }
@@ -41,12 +50,28 @@ export function PipTownSheet({
 
   if (!bot) return null
 
-  const handleAcknowledge = () => {
-    setAcknowledged(true)
-    setTimeout(() => {
-      setAcknowledged(false)
-      onClose()
-    }, 600)
+  const handleAcknowledge = async () => {
+    if (!bot) return
+    setHandleError(null)
+    setLocalHandled(true)
+
+    try {
+      if (onMarkHandled) {
+        const res = await onMarkHandled(bot)
+        if (res && typeof res === 'object' && 'ok' in res && !res.ok) {
+          throw new Error(res.error || 'Failed to mark handled.')
+        }
+      }
+      setAcknowledged(true)
+      setTimeout(() => {
+        setAcknowledged(false)
+        onClose()
+      }, 300)
+    } catch (err: unknown) {
+      setLocalHandled(false)
+      const msg = err instanceof Error ? err.message : String(err)
+      setHandleError(msg || 'Failed to mark handled.')
+    }
   }
 
   const handleSendReply = async () => {
@@ -91,7 +116,8 @@ export function PipTownSheet({
     }
   }
 
-  const title = isAskMode && bot.needsGage ? `Ask from ${bot.name}` : bot.name
+  const isNeedsGage = Boolean(bot.needsGage && !localHandled)
+  const title = isAskMode && isNeedsGage ? `Ask from ${bot.name}` : bot.name
 
   return (
     <Sheet open={open} title={title} onClose={onClose}>
@@ -140,8 +166,26 @@ export function PipTownSheet({
           </div>
         )}
 
+        {/* Inline Error if Mark Handled fails */}
+        {handleError && (
+          <div
+            role="alert"
+            style={{
+              padding: '10px 14px',
+              borderRadius: '12px',
+              background: '#fff2f0',
+              border: '1.5px solid #ffa39e',
+              color: '#cf1322',
+              fontSize: '0.86rem',
+              fontWeight: 600,
+            }}
+          >
+            ⚠️ {handleError}
+          </div>
+        )}
+
         {/* Needs Gage Callout / Ask Box */}
-        {bot.needsGage && bot.ask && (
+        {isNeedsGage && bot.ask && (
           <div
             style={{
               padding: '14px',

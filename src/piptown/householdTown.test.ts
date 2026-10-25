@@ -10,6 +10,7 @@ import {
   mapHouseholdTownBots,
   shouldShowTownTab,
   fetchHouseholdTownBots,
+  markHouseholdBotHandled,
   type DbPipCharacter,
   type DbPipStatus,
 } from './householdTown.ts'
@@ -192,6 +193,92 @@ describe('fetchHouseholdTownBots Supabase query error handling', () => {
     const otherHousehold = 'b9999999-1111-2222-3333-444444444444'
     const result = await fetchHouseholdTownBots(otherHousehold)
     expect(result).toEqual([])
+
+    fromSpy.mockRestore()
+  })
+})
+
+describe('markHouseholdBotHandled', () => {
+  it('returns false error if householdId or characterId is missing', async () => {
+    const res1 = await markHouseholdBotHandled('', 'char-1')
+    expect(res1.ok).toBe(false)
+
+    const res2 = await markHouseholdBotHandled('hh-1', '')
+    expect(res2.ok).toBe(false)
+  })
+
+  it('updates piptown_status directly when characterSlugOrId is a UUID', async () => {
+    const updateSpy = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ error: null }),
+      }),
+    })
+
+    const fromSpy = vi.spyOn(supabase, 'from').mockImplementation(((table: string) => {
+      if (table === 'piptown_status') {
+        return { update: updateSpy }
+      }
+      return {}
+    }) as any)
+
+    const uuid = '11111111-2222-3333-4444-555555555555'
+    const res = await markHouseholdBotHandled('hh-123', uuid)
+    expect(res.ok).toBe(true)
+    expect(updateSpy).toHaveBeenCalledWith({ needs_gage: false })
+
+    fromSpy.mockRestore()
+  })
+
+  it('resolves slug to character id before updating piptown_status', async () => {
+    const updateSpy = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ error: null }),
+      }),
+    })
+
+    const fromSpy = vi.spyOn(supabase, 'from').mockImplementation(((table: string) => {
+      if (table === 'piptown_characters') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: () => Promise.resolve({ data: { id: 'resolved-uuid-456' }, error: null }),
+              }),
+            }),
+          }),
+        }
+      }
+      if (table === 'piptown_status') {
+        return { update: updateSpy }
+      }
+      return {}
+    }) as any)
+
+    const res = await markHouseholdBotHandled('hh-123', 'chef_pip')
+    expect(res.ok).toBe(true)
+    expect(updateSpy).toHaveBeenCalledWith({ needs_gage: false })
+
+    fromSpy.mockRestore()
+  })
+
+  it('returns ok:false with error message when update returns error', async () => {
+    const updateSpy = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        eq: vi.fn().mockResolvedValue({ error: { message: 'Database connection failed' } }),
+      }),
+    })
+
+    const fromSpy = vi.spyOn(supabase, 'from').mockImplementation(((table: string) => {
+      if (table === 'piptown_status') {
+        return { update: updateSpy }
+      }
+      return {}
+    }) as any)
+
+    const uuid = '11111111-2222-3333-4444-555555555555'
+    const res = await markHouseholdBotHandled('hh-123', uuid)
+    expect(res.ok).toBe(false)
+    expect(res.error).toBe('Database connection failed')
 
     fromSpy.mockRestore()
   })
