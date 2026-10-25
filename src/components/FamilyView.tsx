@@ -36,10 +36,10 @@ export function FamilyView() {
   }
 
   return (
-    <div className="stack">
-      <div className="card" style={{ padding: '14px 16px' }}>
-        <p className="kicker" style={{ marginBottom: '4px' }}>Household</p>
-        {editingHouseName ? (
+    <div className="stack" id="family">
+      {editingHouseName && (
+        <div className="card" style={{ padding: '14px 16px' }}>
+          <p className="kicker" style={{ marginBottom: '4px' }}>Rename Household</p>
           <form
             className="stack"
             style={{ gap: '8px' }}
@@ -67,40 +67,25 @@ export function FamilyView() {
               </button>
             </div>
           </form>
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-            <h2 style={{ margin: 0, fontSize: '1.4rem' }}>{data.household.name}</h2>
-            <button
-              className="icon-btn"
-              type="button"
-              onClick={startEditHouseName}
-              aria-label="Rename household"
-              title="Rename household"
-              style={{
-                border: '1px solid var(--line)',
-                background: '#fffaf4',
-                borderRadius: '999px',
-                width: '34px',
-                height: '34px',
-                display: 'grid',
-                placeItems: 'center',
-                fontSize: '0.9rem',
-                cursor: 'pointer',
-              }}
-            >
-              ✏️
-            </button>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       <section className="stack" style={{ gap: '10px' }}>
-        <div>
-          <h2>Our people</h2>
-          <p className="hint">
-            {namesSummary ? `${namesSummary} share one list.` : 'Your family shares one list.'} Tap anyone below to customize their look, or tap + to add someone.
-          </p>
+        <div className="section-row">
+          <h2 className="subhead" style={{ margin: 0, fontSize: '1.25rem' }}>Our people</h2>
+          {!editingHouseName && (
+            <button
+              className="text-btn"
+              type="button"
+              onClick={startEditHouseName}
+            >
+              Rename house
+            </button>
+          )}
         </div>
+        <p className="hint">
+          {namesSummary ? `${namesSummary} share one list.` : 'Your family shares one list.'} Tap anyone below to customize their look, or tap + to add someone.
+        </p>
 
         <div
           role="group"
@@ -256,9 +241,11 @@ export function FamilyView() {
 
       <div className="section-row" style={{ marginTop: '6px' }}>
         <p className="pill">{api.mode === 'local' ? 'On this phone' : 'Synced with the family'}</p>
-        <button className="btn secondary" type="button" onClick={() => api.retrySync()}>
-          Check family sync
-        </button>
+        {(api.mode === 'local' || Boolean(api.notice)) && (
+          <button className="btn secondary" type="button" onClick={() => api.retrySync()}>
+            Reconnect
+          </button>
+        )}
       </div>
       {api.notice && <p className="hint">{api.notice}</p>}
       {api.mode === 'local' &&
