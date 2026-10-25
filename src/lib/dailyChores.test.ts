@@ -55,6 +55,7 @@ describe('daily chores', () => {
       timesPerWeek: 7,
       durationMinutes: 10,
       sortOrder: 0,
+      daysOfWeek: null,
     }
     // Existing instance on Thursday 2026-10-22
     const existingInstance: ChoreInstance = {
@@ -143,9 +144,9 @@ describe('daily chores', () => {
     const data = createEmptyWeekData()
     const weekStart = '2026-10-18'
 
-    const chore1: Chore = { id: 'c1', name: 'Trash', timesPerWeek: 1, durationMinutes: 10, sortOrder: 0 }
-    const chore2: Chore = { id: 'c2', name: 'Dust', timesPerWeek: 2, durationMinutes: 20, sortOrder: 1 }
-    const chore3: Chore = { id: 'c3', name: 'Dishes', timesPerWeek: 7, durationMinutes: 15, sortOrder: 2 }
+    const chore1: Chore = { id: 'c1', name: 'Trash', timesPerWeek: 1, durationMinutes: 10, sortOrder: 0, daysOfWeek: null }
+    const chore2: Chore = { id: 'c2', name: 'Dust', timesPerWeek: 2, durationMinutes: 20, sortOrder: 1, daysOfWeek: null }
+    const chore3: Chore = { id: 'c3', name: 'Dishes', timesPerWeek: 7, durationMinutes: 15, sortOrder: 2, daysOfWeek: null }
 
     // Existing instance for chore1 on Tuesday 2026-10-20
     const existingInstance: ChoreInstance = {
@@ -193,7 +194,7 @@ describe('daily chores', () => {
   it('updateChore to daily mid-week fills remaining days', () => {
     const data = createEmptyWeekData()
     const choreId = 'c-weekly'
-    const chore: Chore = { id: choreId, name: 'Plants', timesPerWeek: 1, durationMinutes: 10, sortOrder: 0 }
+    const chore: Chore = { id: choreId, name: 'Plants', timesPerWeek: 1, durationMinutes: 10, sortOrder: 0, daysOfWeek: null }
     const initialData: Data = { ...data, chores: [chore], instances: [] }
 
     // Updating to daily (7x/week) on Wednesday 2026-10-21
@@ -209,5 +210,120 @@ describe('daily chores', () => {
     const instances = result.data.instances.filter((i) => i.choreId === choreId)
     const dates = instances.map((i) => i.date).sort()
     expect(dates).toEqual(['2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'])
+  })
+
+  it('fills only picked days when chore has specific weekdays', () => {
+    const data = createEmptyWeekData()
+    // Week runs 2026-10-18 (Sun) to 2026-10-24 (Sat). Today is 2026-10-21 (Wed, day 3).
+    // Picked days: Mon (1), Wed (3), Fri (5).
+    const addResult = addChore(
+      data,
+      { name: 'Laundry', durationMinutes: 30, daysOfWeek: [1, 3, 5] },
+      '2026-10-21',
+    )
+    expect(addResult.error).toBeUndefined()
+    const chore = addResult.data.chores[0]
+    expect(chore.timesPerWeek).toBe(3)
+    expect(chore.daysOfWeek).toEqual([1, 3, 5])
+
+    // Mid-week Wed (3): Mon (1) is in past, so only Wed (2026-10-21) and Fri (2026-10-23) get filled.
+    const instances = addResult.data.instances.filter((i) => i.choreId === chore.id)
+    const dates = instances.map((i) => i.date).sort()
+    expect(dates).toEqual(['2026-10-21', '2026-10-23'])
+
+    // planWeek on fresh week places instances ONLY on Mon, Wed, Fri
+    const planResult = planWeek({ ...data, chores: [chore] }, '2026-10-18')
+    const plannedDates = planResult.data.instances.map((i) => i.date).sort()
+    expect(plannedDates).toEqual(['2026-10-19', '2026-10-21', '2026-10-23'])
+  })
+
+  it('Sweep/Vacuum all 7 fills all remaining days and all 7 on planWeek', () => {
+    const data = createEmptyWeekData()
+    // Add Sweep/Vacuum with all 7 days on Wednesday 2026-10-21
+    const addResult = addChore(
+      data,
+      { name: 'Sweep/Vacuum', durationMinutes: 20, daysOfWeek: [0, 1, 2, 3, 4, 5, 6] },
+      '2026-10-21',
+    )
+    expect(addResult.error).toBeUndefined()
+    const chore = addResult.data.chores[0]
+    expect(chore.timesPerWeek).toBe(7)
+    expect(chore.daysOfWeek).toEqual([0, 1, 2, 3, 4, 5, 6])
+
+    // Should fill Wed, Thu, Fri, Sat (remaining days)
+    const midWeekDates = addResult.data.instances.map((i) => i.date).sort()
+    expect(midWeekDates).toEqual(['2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'])
+
+    // When planned on a fresh week, it fills all 7 days
+    const planResult = planWeek({ ...data, chores: [chore] }, '2026-10-18')
+    const allWeekDates = planResult.data.instances.map((i) => i.date).sort()
+    expect(allWeekDates).toEqual([
+      '2026-10-18',
+      '2026-10-19',
+      '2026-10-20',
+      '2026-10-21',
+      '2026-10-22',
+      '2026-10-23',
+      '2026-10-24',
+    ])
+  })
+
+  it('legacy times>=7 still daily fills remaining days and plans all 7', () => {
+    const data = createEmptyWeekData()
+    // Legacy chore without daysOfWeek column (daysOfWeek: null)
+    const legacyChore: Chore = {
+      id: 'legacy-daily-1',
+      name: 'Daily wipe down',
+      timesPerWeek: 7,
+      durationMinutes: 15,
+      sortOrder: 0,
+      daysOfWeek: null,
+    }
+    const initialData: Data = { ...data, chores: [legacyChore] }
+
+    // fillDailyChores fills remaining days from Wednesday 2026-10-21
+    const fillResult = fillDailyChores(initialData, '2026-10-18', '2026-10-21')
+    expect(fillResult.error).toBeUndefined()
+    const dates = fillResult.data.instances.map((i) => i.date).sort()
+    expect(dates).toEqual(['2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'])
+
+    // planWeek plans all 7 days for legacy times>=7
+    const planResult = planWeek(initialData, '2026-10-18')
+    expect(planResult.data.instances).toHaveLength(7)
+  })
+
+  it('never deletes existing instances when changing days and fills new days', () => {
+    const data = createEmptyWeekData()
+    // Chore created with Tuesday (2) and Thursday (4)
+    const addResult = addChore(
+      data,
+      { name: 'Water plants', durationMinutes: 10, daysOfWeek: [2, 4] },
+      '2026-10-18',
+    )
+    const choreId = addResult.data.chores[0].id
+    expect(addResult.data.instances).toHaveLength(2)
+    const tuesdayInstanceId = addResult.data.instances.find((i) => i.date === '2026-10-20')!.id
+
+    // Update chore to Tuesday (2), Thursday (4), and Saturday (6) on Wednesday 2026-10-21
+    const updateResult = updateChore(
+      addResult.data,
+      choreId,
+      { name: 'Water plants', durationMinutes: 10, daysOfWeek: [2, 4, 6] },
+      '2026-10-21',
+    )
+    expect(updateResult.error).toBeUndefined()
+
+    // Tuesday instance from before today is NOT deleted
+    const tuesdayInstance = updateResult.data.instances.find((i) => i.date === '2026-10-20')
+    expect(tuesdayInstance).toBeDefined()
+    expect(tuesdayInstance?.id).toBe(tuesdayInstanceId)
+
+    // Saturday is newly added
+    const saturdayInstance = updateResult.data.instances.find((i) => i.date === '2026-10-24')
+    expect(saturdayInstance).toBeDefined()
+
+    // Thursday was already present, still present
+    const thursdayInstance = updateResult.data.instances.find((i) => i.date === '2026-10-22')
+    expect(thursdayInstance).toBeDefined()
   })
 })
