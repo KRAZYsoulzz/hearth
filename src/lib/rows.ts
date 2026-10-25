@@ -44,6 +44,11 @@ function asDays(value: unknown): number[] {
   return value.map(Number).filter((day) => day >= 0 && day <= 6)
 }
 
+function asChoreDays(value: unknown): number[] | null {
+  if (!Array.isArray(value)) return null
+  return value.map(Number).filter((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+}
+
 function clock(value: string | null | undefined): string | null {
   if (!value) return null
   return value.slice(0, 5)
@@ -76,13 +81,22 @@ export function mapPerson(row: { id: string; name: string; color: string; avatar
   }
 }
 
-export function mapChore(row: { id: string; name: string; times_per_week: number; duration_minutes: number; sort_order: number }): Chore {
+export function mapChore(row: {
+  id: string
+  name: string
+  times_per_week: number
+  duration_minutes: number
+  sort_order: number
+  days_of_week?: unknown
+}): Chore {
+  const daysOfWeek = asChoreDays(row.days_of_week)
   return {
     id: row.id,
     name: row.name,
-    timesPerWeek: row.times_per_week,
+    timesPerWeek: daysOfWeek && daysOfWeek.length > 0 ? daysOfWeek.length : row.times_per_week,
     durationMinutes: row.duration_minutes,
     sortOrder: row.sort_order,
+    daysOfWeek,
   }
 }
 
@@ -309,13 +323,15 @@ export function personToRow(person: Person, householdId: string) {
 }
 
 export function choreToRow(chore: Chore, householdId: string) {
+  const daysOfWeek = chore.daysOfWeek ?? null
   return {
     id: chore.id,
     household_id: householdId,
     name: chore.name,
-    times_per_week: chore.timesPerWeek,
+    times_per_week: daysOfWeek && daysOfWeek.length > 0 ? daysOfWeek.length : chore.timesPerWeek,
     duration_minutes: chore.durationMinutes,
     sort_order: chore.sortOrder,
+    days_of_week: daysOfWeek,
   }
 }
 

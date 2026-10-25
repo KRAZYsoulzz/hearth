@@ -21,11 +21,11 @@ export function createSeed(): Data {
     { id: lilahId, name: 'Lilah', color: '#f4a3c2', avatar: 'lilah', sortOrder: 2, notify: { ...DEFAULT_NOTIFY } },
   ]
   const chores: Chore[] = [
-    { id: bedroomsId, name: 'Clean Bedrooms', timesPerWeek: 1, durationMinutes: 45, sortOrder: 0 },
-    { id: bathroomsId, name: 'Clean Bathrooms', timesPerWeek: 1, durationMinutes: 45, sortOrder: 1 },
-    { id: kitchenId, name: 'Clean Kitchen & Living Room', timesPerWeek: 1, durationMinutes: 60, sortOrder: 2 },
-    { id: litterId, name: 'Cat Litter', timesPerWeek: 3, durationMinutes: 10, sortOrder: 3 },
-    { id: laundryId, name: 'Laundry', timesPerWeek: 4, durationMinutes: 30, sortOrder: 4 },
+    { id: bedroomsId, name: 'Clean Bedrooms', timesPerWeek: 1, durationMinutes: 45, sortOrder: 0, daysOfWeek: null },
+    { id: bathroomsId, name: 'Clean Bathrooms', timesPerWeek: 1, durationMinutes: 45, sortOrder: 1, daysOfWeek: null },
+    { id: kitchenId, name: 'Clean Kitchen & Living Room', timesPerWeek: 1, durationMinutes: 60, sortOrder: 2, daysOfWeek: null },
+    { id: litterId, name: 'Cat Litter', timesPerWeek: 3, durationMinutes: 10, sortOrder: 3, daysOfWeek: null },
+    { id: laundryId, name: 'Laundry', timesPerWeek: 4, durationMinutes: 30, sortOrder: 4, daysOfWeek: null },
   ]
   const instances: ChoreInstance[] = [
     instance('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbb0001', laundryId, '2026-10-17'),

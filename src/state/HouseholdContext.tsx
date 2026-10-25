@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { sundayOnOrBefore, todayISO } from '../dates.ts'
+import { choreDays } from '../lib/choreDays.ts'
 import {
   addChore,
   addGrocery,
@@ -60,7 +61,7 @@ import {
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
 import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, isUniqueConflict, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
-import type { AvatarId, CalendarFeed, Data, Household, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
+import type { AvatarId, CalendarFeed, Chore, Data, Household, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
 
 type State = {
   ready: boolean
@@ -86,8 +87,8 @@ export type Api = State & {
   addPerson: (input: { name: string; color: string; avatar: AvatarId }) => void
   updatePerson: (id: string, patch: Partial<{ name: string; color: string; avatar: AvatarId }>) => void
   removePerson: (id: string) => void
-  addChore: (input: { name: string; timesPerWeek: number; durationMinutes: number }) => void
-  updateChore: (id: string, input: { name: string; timesPerWeek: number; durationMinutes: number }) => void
+  addChore: (input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null }) => void
+  updateChore: (id: string, input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null }) => void
   removeChore: (id: string) => void
   addInstance: (choreId: string, date: string, assigneeIds?: string[]) => void
   setInstance: (id: string, patch: { assigneeId?: string | null; assigneeIds?: string[]; status?: Status }) => void
@@ -161,6 +162,12 @@ function recordDailyFilled(keys: string[]): void {
   } catch {
     // ignore
   }
+}
+
+function choreDaysKey(chore: Chore, weekStart: string): string {
+  const days = choreDays(chore)
+  const sig = days ? days.join(',') : 'none'
+  return `${chore.id}:${weekStart}:${sig}`
 }
 
 export function HouseholdProvider({ children }: { children: ReactNode }) {
@@ -289,12 +296,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     const today = todayISO()
     const weekStart = sundayOnOrBefore(today)
     const filled = getDailyFilled()
-    const dailyChores = state.data.chores.filter((c) => c.timesPerWeek >= 7)
-    const toFill = dailyChores.filter((c) => !filled.has(`${c.id}:${weekStart}`))
+    const targetChores = state.data.chores.filter((c) => choreDays(c) !== null)
+    const toFill = targetChores.filter((c) => !filled.has(choreDaysKey(c, weekStart)))
     if (toFill.length === 0) return
 
     const toFillIds = toFill.map((c) => c.id)
-    recordDailyFilled(toFill.map((c) => `${c.id}:${weekStart}`))
+    recordDailyFilled(toFill.map((c) => choreDaysKey(c, weekStart)))
     commit((data) => fillDailyChores(data, weekStart, today, toFillIds))
   }, [state.data, commit])
 
