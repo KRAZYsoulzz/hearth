@@ -24,6 +24,7 @@ import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
 import { PipTownView } from './piptown/PipTownView.tsx'
 import { isPipTownHousehold } from './piptown/timeAndGate.ts'
 import { shouldShowTownTab, fetchHouseholdTownBots } from './piptown/householdTown.ts'
+import { isPipTownReply } from './piptown/reply.ts'
 import type { PipBot } from './piptown/types.ts'
 
 const TITLES: Record<Tab, string> = {
@@ -298,7 +299,7 @@ function Shell() {
   if (!data) return <HouseholdWait notice={api.notice} />
 
   const reminderCount = dueReminders(data.reminders, today).length
-  const badge = data.messages.filter((message) => message.status === 'new').length + reminderCount
+  const badge = data.messages.filter((message) => !isPipTownReply(message.body) && message.status === 'new').length + reminderCount
   const weekProps = { weekStart, selected, today, onSelect: setSelected, onShift: shiftWeek, onToday: jumpToday }
 
   return (

@@ -1,4 +1,4 @@
-import { addDays, advanceDue, spreadDays } from '../dates.ts'
+import { advanceDue, spreadDays, sundayOnOrBefore, todayISO, weekDates } from '../dates.ts'
 import { findMatchingGrocery } from './groceries.ts'
 import {
   choreToRow,
@@ -152,32 +152,105 @@ export function removePerson(data: Data, id: string): Result {
   }
 }
 
-export function addChore(data: Data, input: { name: string; timesPerWeek: number; durationMinutes: number }): Result {
+export function fillDailyChores(data: Data, weekStart: string, today: string, choreIds?: string[]): Result {
+  const days = weekDates(weekStart).filter((d) => d >= today)
+  const dailyChores = data.chores.filter(
+    (c) => c.timesPerWeek >= 7 && (!choreIds || choreIds.includes(c.id)),
+  )
+  if (dailyChores.length === 0 || days.length === 0) {
+    return { data, changes: [] }
+  }
+
+  const existing = new Set(data.instances.map((i) => `${i.choreId}:${i.date}`))
+  const newInstances: ChoreInstance[] = []
+  const changes: Change[] = []
+
+  for (const chore of dailyChores) {
+    for (const date of days) {
+      const key = `${chore.id}:${date}`
+      if (!existing.has(key)) {
+        existing.add(key)
+        const instance: ChoreInstance = {
+          id: uid(),
+          choreId: chore.id,
+          date,
+          assigneeId: null,
+          assigneeIds: [],
+          status: 'todo',
+        }
+        newInstances.push(instance)
+        changes.push({
+          type: 'insert',
+          table: 'chore_instances',
+          row: instanceToRow(instance, data.household.id),
+        })
+      }
+    }
+  }
+
+  if (newInstances.length === 0) {
+    return { data, changes: [] }
+  }
+
+  return {
+    data: {
+      ...data,
+      instances: [...data.instances, ...newInstances],
+    },
+    changes,
+  }
+}
+
+export function addChore(data: Data, input: { name: string; timesPerWeek: number; durationMinutes: number }, today = todayISO()): Result {
   const name = input.name.trim()
   if (!name || name.length > 80) return fail(data, 'Name the chore.')
   const times = clamp(input.timesPerWeek, 1, 14)
   const minutes = clamp(input.durationMinutes, 1, 480)
   const chore = { id: uid(), name, timesPerWeek: times, durationMinutes: minutes, sortOrder: nextOrder(data.chores) }
+  const dataWithChore: Data = { ...data, chores: [...data.chores, chore] }
+  const choreChange: Change = { type: 'insert', table: 'chores', row: choreToRow(chore, data.household.id) }
+
+  if (times >= 7) {
+    const weekStart = sundayOnOrBefore(today)
+    const fillResult = fillDailyChores(dataWithChore, weekStart, today, [chore.id])
+    return {
+      data: fillResult.data,
+      changes: [choreChange, ...fillResult.changes],
+    }
+  }
+
   return {
-    data: { ...data, chores: [...data.chores, chore] },
-    changes: [{ type: 'insert', table: 'chores', row: choreToRow(chore, data.household.id) }],
+    data: dataWithChore,
+    changes: [choreChange],
   }
 }
 
-export function updateChore(data: Data, id: string, input: { name: string; timesPerWeek: number; durationMinutes: number }): Result {
+export function updateChore(data: Data, id: string, input: { name: string; timesPerWeek: number; durationMinutes: number }, today = todayISO()): Result {
   const current = data.chores.find((chore) => chore.id === id)
   if (!current) return fail(data, 'That chore is gone.')
   const name = input.name.trim()
   if (!name || name.length > 80) return fail(data, 'Name the chore.')
   const next = { ...current, name, timesPerWeek: clamp(input.timesPerWeek, 1, 14), durationMinutes: clamp(input.durationMinutes, 1, 480) }
+  const dataWithChore: Data = { ...data, chores: data.chores.map((chore) => (chore.id === id ? next : chore)) }
+  const choreChange: Change = {
+    type: 'update',
+    table: 'chores',
+    id,
+    patch: { name: next.name, times_per_week: next.timesPerWeek, duration_minutes: next.durationMinutes },
+  }
+
+  if (next.timesPerWeek >= 7) {
+    const weekStart = sundayOnOrBefore(today)
+    const fillResult = fillDailyChores(dataWithChore, weekStart, today, [next.id])
+    return {
+      data: fillResult.data,
+      changes: [choreChange, ...fillResult.changes],
+    }
+  }
+
   return {
-    data: { ...data, chores: data.chores.map((chore) => (chore.id === id ? next : chore)) },
-    changes: [{
-      type: 'update',
-      table: 'chores',
-      id,
-      patch: { name: next.name, times_per_week: next.timesPerWeek, duration_minutes: next.durationMinutes },
-    }],
+    data: dataWithChore,
+    changes: [choreChange],
   }
 }
 
@@ -239,17 +312,22 @@ export function removeInstance(data: Data, id: string): Result {
 }
 
 export function planWeek(data: Data, weekStart: string): Result {
-  const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
-  if (data.instances.some((item) => days.includes(item.date))) return fail(data, 'This week already has chores.')
+  const days = weekDates(weekStart)
+  const daysSet = new Set(days)
   const instances = [...data.instances]
   const changes: Change[] = []
   data.chores.forEach((chore, index) => {
-    for (const slot of spreadDays(chore.timesPerWeek, index)) {
+    if (instances.some((item) => item.choreId === chore.id && daysSet.has(item.date))) return
+    const slots = chore.timesPerWeek >= 7 ? [0, 1, 2, 3, 4, 5, 6] : spreadDays(chore.timesPerWeek, index)
+    for (const slot of slots) {
       const instance: ChoreInstance = { id: uid(), choreId: chore.id, date: days[slot] ?? days[0], assigneeId: null, assigneeIds: [], status: 'todo' }
       instances.push(instance)
       changes.push({ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) })
     }
   })
+  if (changes.length === 0) {
+    return { data, changes: [] }
+  }
   return { data: { ...data, instances }, changes }
 }
 

@@ -22,3 +22,12 @@ export function formatReplyBody(botName: string, text: string, ask?: string | nu
 export function resolveReplyAddressee(householdId?: string | null): MessageAddressee {
   return isPipTownHousehold(householdId) ? 'pip' : 'house_pip'
 }
+
+/**
+ * Detects whether a message body was produced by formatReplyBody.
+ * Matches the '@Name (Pip Town reply):' pattern.
+ */
+export function isPipTownReply(text?: string | null): boolean {
+  if (!text || typeof text !== 'string') return false
+  return /^@[^\n\r]+? \(Pip Town reply\):/.test(text.trim())
+}

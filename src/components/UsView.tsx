@@ -19,6 +19,7 @@ import { thisPhoneEndpoint } from '../lib/push.ts'
 import { formatStamp } from '../dates.ts'
 import { FamilySharePicker } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
+import { isPipTownReply } from '../piptown/reply.ts'
 
 export function UsView({
   active,
@@ -31,13 +32,14 @@ export function UsView({
 }) {
   const api = useHousehold()
   const data = api.data
+  const messages = (data?.messages ?? []).filter((m) => !isPipTownReply(m.body))
 
   // Speaker & chat state
   const [speaker, setSpeaker] = useState<string | null>(() => (typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.speaker') : null))
   const [text, setText] = useState('')
   const threadRef = useRef<HTMLDivElement>(null)
   const [highlightId, setHighlightId] = useState<string | null>(() => (
-    focusMessageId && data?.messages.some((m) => m.id === focusMessageId) ? focusMessageId : null
+    focusMessageId && messages.some((m) => m.id === focusMessageId) ? focusMessageId : null
   ))
   const highlightTimerRef = useRef<number | null>(null)
   const lastReloadAttemptRef = useRef<string | null>(null)
@@ -78,12 +80,12 @@ export function UsView({
       }, 50)
       return () => clearTimeout(timer)
     }
-  }, [active, data?.messages.length, focusMessageId])
+  }, [active, messages.length, focusMessageId])
 
   // Deep-link message focus
   useEffect(() => {
     if (!focusMessageId) return
-    const exists = data?.messages.some((m) => m.id === focusMessageId)
+    const exists = messages.some((m) => m.id === focusMessageId)
     if (exists) {
       lastReloadAttemptRef.current = null
       const el = document.getElementById(`msg-${focusMessageId}`)
@@ -113,7 +115,7 @@ export function UsView({
         api.retrySync()
       }
     }
-  }, [focusMessageId, data?.messages, api, onFocusHandled])
+  }, [focusMessageId, messages, api, onFocusHandled])
 
   useEffect(() => {
     return () => {
@@ -367,7 +369,7 @@ export function UsView({
           <h2 className="subhead" style={{ margin: 0, fontSize: '1.25rem' }}>Messages</h2>
         </div>
 
-        {data.messages.length === 0 ? (
+        {messages.length === 0 ? (
           <div className="thread-empty" style={{ minHeight: '220px', justifyContent: 'center' }}>
             <Face avatar="pip" color="#e8895a" size={38} />
             <strong>The board is quiet</strong>
@@ -379,7 +381,7 @@ export function UsView({
             className="thread"
             style={{ minHeight: '55vh', maxHeight: '70vh', overflowY: 'auto' }}
           >
-            {data.messages.map((message) => {
+            {messages.map((message) => {
               const person = data.people.find((item) => item.id === message.personId)
               const pip = message.authorKind === 'assistant'
               const authorName = pip ? (message.authorLabel || data.household.assistantName || 'House Pip') : (person?.name ?? message.authorLabel)

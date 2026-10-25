@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { sundayOnOrBefore, todayISO } from '../dates.ts'
 import {
   addChore,
   addGrocery,
@@ -11,6 +12,7 @@ import {
   clearDoneGroceries,
   completeReminder,
   dismissNote,
+  fillDailyChores,
   markPipSeen,
   planWeek,
   removeChore,
@@ -136,6 +138,31 @@ export const HouseholdContext = createContext<Api | null>(null)
 
 const initial: State = { ready: false, mode: 'local', needsGate: false, notice: null, error: null, data: null }
 
+const DAILY_FILLED_KEY = 'hearth.dailyFilled'
+
+function getDailyFilled(): Set<string> {
+  try {
+    if (typeof localStorage === 'undefined') return new Set()
+    const raw = localStorage.getItem(DAILY_FILLED_KEY)
+    if (!raw) return new Set()
+    const parsed = JSON.parse(raw)
+    return new Set(Array.isArray(parsed) ? parsed : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function recordDailyFilled(keys: string[]): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    const set = getDailyFilled()
+    for (const key of keys) set.add(key)
+    localStorage.setItem(DAILY_FILLED_KEY, JSON.stringify([...set]))
+  } catch {
+    // ignore
+  }
+}
+
 export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial)
   const [status, setStatus] = useState<string | null>(null)
@@ -256,6 +283,20 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }
     })
   }, [])
+
+  useEffect(() => {
+    if (!state.data) return
+    const today = todayISO()
+    const weekStart = sundayOnOrBefore(today)
+    const filled = getDailyFilled()
+    const dailyChores = state.data.chores.filter((c) => c.timesPerWeek >= 7)
+    const toFill = dailyChores.filter((c) => !filled.has(`${c.id}:${weekStart}`))
+    if (toFill.length === 0) return
+
+    const toFillIds = toFill.map((c) => c.id)
+    recordDailyFilled(toFill.map((c) => `${c.id}:${weekStart}`))
+    commit((data) => fillDailyChores(data, weekStart, today, toFillIds))
+  }, [state.data, commit])
 
   const adoptHousehold = useCallback(async (householdId: string) => {
     clearStoredHousehold()

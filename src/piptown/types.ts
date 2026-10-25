@@ -1,5 +1,6 @@
 export interface PipBot {
   id: string
+  characterId?: string
   name: string
   place: string
   activity: string
