@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { combineLocal, formatDue, formatStamp, splitLocal, todayISO } from '../dates.ts'
 import { repeatLabel } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { MessageAddressee, Reminder, Repeat } from '../types.ts'
+import type { Reminder, Repeat } from '../types.ts'
 import { PersonChips, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 
@@ -10,10 +10,6 @@ export function InboxView({ active }: { active: boolean }) {
   const api = useHousehold()
   const data = api.data
   const [speaker, setSpeaker] = useState<string | null>(() => localStorage.getItem('hearth.speaker'))
-  const [addressee, setAddressee] = useState<MessageAddressee>(() => {
-    const saved = localStorage.getItem('hearth.addressee')
-    return saved === 'pip' ? 'pip' : 'house_pip'
-  })
   const [text, setText] = useState('')
   const [showDone, setShowDone] = useState(false)
   const [draft, setDraft] = useState<ReminderDraft | null>(null)
@@ -40,12 +36,11 @@ export function InboxView({ active }: { active: boolean }) {
   const done = data.reminders.filter((reminder) => reminder.done).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
   return (
     <div className="stack inbox">
-      <div className="section-row">
-        <h2>Family board</h2>
+      <div className="section-row" id="inbox">
+        <h2 className="subhead" style={{ margin: 0, fontSize: '1.25rem' }}>Reminders</h2>
         <button className="btn secondary" type="button" onClick={() => setDraft(blankReminder())}>Reminder</button>
       </div>
       <section>
-        <h3 className="subhead">Reminders</h3>
         {open.length === 0 && <p className="quiet">No open reminders. Add one for a gym bag, a pickup, or anything the day should not forget.</p>}
         {open.map((reminder) => <ReminderCard key={reminder.id} reminder={reminder} onEdit={() => setDraft(fromReminder(reminder))} />)}
         {done.length > 0 && <button className="text-btn" type="button" onClick={() => setShowDone((value) => !value)}>{showDone ? 'Hide done' : `Show done (${done.length})`}</button>}
@@ -54,41 +49,14 @@ export function InboxView({ active }: { active: boolean }) {
       <section className="inbox-messages-card">
         <div className="inbox-messages-head">
           <div>
-            <h3 className="subhead">Household Chat</h3>
-            <p className="meta">Leave a note for {data.household.assistantName || 'House Pip'} or the family</p>
-          </div>
-          <div className="chips" role="group" aria-label="Addressing">
-            <button
-              type="button"
-              className="chip inbox-bot-pill"
-              aria-pressed={addressee === 'house_pip'}
-              onClick={() => {
-                setAddressee('house_pip')
-                localStorage.setItem('hearth.addressee', 'house_pip')
-              }}
-            >
-              <Face avatar="pip" color="#e8895a" size={20} />
-              {data.household.assistantName || 'House Pip'}
-            </button>
-            <button
-              type="button"
-              className="chip inbox-bot-pill"
-              aria-pressed={addressee === 'pip'}
-              onClick={() => {
-                setAddressee('pip')
-                localStorage.setItem('hearth.addressee', 'pip')
-              }}
-            >
-              <Face avatar="pip" color="#e8895a" size={20} />
-              Pip
-            </button>
+            <h2 className="subhead" style={{ margin: 0, fontSize: '1.25rem' }}>Household Chat</h2>
           </div>
         </div>
         {data.messages.length === 0 ? (
           <div className="thread-empty">
             <Face avatar="pip" color="#e8895a" size={38} />
             <strong>The board is quiet</strong>
-            <p className="meta">Ask {data.household.assistantName || 'House Pip'} to plan dinner, add to groceries, or leave a note for the house.</p>
+            <p className="meta">Ask {data.household.assistantName || 'House Pip'} to plan dinner, add to groceries, or message the house.</p>
           </div>
         ) : (
           <div ref={threadRef} className="thread">
@@ -136,7 +104,7 @@ export function InboxView({ active }: { active: boolean }) {
         <form className="composer" onSubmit={(event) => {
           event.preventDefault()
           if (!chosen) return
-          api.sendMessage(chosen, text, addressee)
+          api.sendMessage(chosen, text, 'house_pip')
           setText('')
           localStorage.setItem('hearth.speaker', chosen)
         }}>
@@ -148,7 +116,7 @@ export function InboxView({ active }: { active: boolean }) {
             <input
               value={text}
               onChange={(event) => setText(event.target.value)}
-              placeholder={!chosen ? 'Add a person first' : addressee === 'pip' ? 'Message Pip…' : `Message ${data.household.assistantName || 'House Pip'} or the family…`}
+              placeholder={!chosen ? 'Add a person first' : `Message ${data.household.assistantName || 'House Pip'} or the family…`}
               aria-label="Message"
             />
             <button className="btn" type="submit" disabled={!chosen || !text.trim()}>Send</button>
