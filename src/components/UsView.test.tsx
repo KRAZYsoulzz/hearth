@@ -135,4 +135,45 @@ describe('UsView messages section', () => {
     expect(html).toContain(`id="msg-${targetMsgId}"`)
     expect(html).toContain('bubble-focus')
   })
+
+  it('hides Pip Town reply messages while showing normal messages', () => {
+    const seed = createSeed()
+    seed.messages = [
+      {
+        id: 'msg-normal-1',
+        authorKind: 'person',
+        personId: seed.people[0].id,
+        authorLabel: seed.people[0].name,
+        body: 'Can someone grab sourdough bread from the store?',
+        status: 'new',
+        addressee: 'house_pip',
+        createdAt: '2026-10-25T12:00:00.000Z',
+      },
+      {
+        id: 'msg-piptown-reply-1',
+        authorKind: 'person',
+        personId: seed.people[0].id,
+        authorLabel: seed.people[0].name,
+        body: '@Chef Pip (Pip Town reply): Let us do tacos tonight\n— re: What should we have for dinner?',
+        status: 'new',
+        addressee: 'house_pip',
+        createdAt: '2026-10-25T12:05:00.000Z',
+      },
+    ]
+    const mockApi = createMockApi({ data: seed })
+
+    const html = renderToString(
+      <HouseholdContext.Provider value={mockApi}>
+        <UsView active />
+      </HouseholdContext.Provider>
+    )
+
+    // Normal message is displayed in thread
+    expect(html).toContain('Can someone grab sourdough bread from the store?')
+    expect(html).toContain('id="msg-msg-normal-1"')
+
+    // Pip Town reply is filtered out
+    expect(html).not.toContain('Let us do tacos tonight')
+    expect(html).not.toContain('id="msg-msg-piptown-reply-1"')
+  })
 })

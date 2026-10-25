@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatReplyBody, resolveReplyAddressee } from './reply.ts'
+import { formatReplyBody, resolveReplyAddressee, isPipTownReply } from './reply.ts'
 import { HILLTOP_HEARTH_ID } from './timeAndGate.ts'
 
 describe('Pip Town reply pure helpers', () => {
@@ -61,6 +61,48 @@ describe('Pip Town reply pure helpers', () => {
       expect(resolveReplyAddressee(null)).toBe('house_pip')
       expect(resolveReplyAddressee(undefined)).toBe('house_pip')
       expect(resolveReplyAddressee('')).toBe('house_pip')
+    })
+  })
+
+  describe('isPipTownReply', () => {
+    it('detects reply bodies produced by formatReplyBody without an ask', () => {
+      const reply = formatReplyBody('Chef Pip', 'Making soup tonight')
+      expect(isPipTownReply(reply)).toBe(true)
+    })
+
+    it('detects reply bodies produced by formatReplyBody with an ask', () => {
+      const reply = formatReplyBody(
+        'Code Pip',
+        'Tests are green',
+        'Should we merge this PR?'
+      )
+      expect(isPipTownReply(reply)).toBe(true)
+    })
+
+    it('detects reply bodies with extra leading or trailing whitespace', () => {
+      expect(isPipTownReply('  @Penny (Pip Town reply): Counted the vault  ')).toBe(true)
+    })
+
+    it('returns false for regular family messages', () => {
+      expect(isPipTownReply('Dinner is ready in 15 minutes!')).toBe(false)
+      expect(isPipTownReply('Can someone pick up milk?')).toBe(false)
+      expect(isPipTownReply('Pip Town is awesome!')).toBe(false)
+    })
+
+    it('returns false for messages mentioning a bot without the Pip Town marker', () => {
+      expect(isPipTownReply('@Chef Pip what are we eating?')).toBe(false)
+      expect(isPipTownReply('@Penny thanks for balancing the budget')).toBe(false)
+    })
+
+    it('returns false when marker is missing the leading @Name', () => {
+      expect(isPipTownReply('(Pip Town reply): hello world')).toBe(false)
+    })
+
+    it('returns false for null, undefined, empty, or whitespace strings', () => {
+      expect(isPipTownReply(null)).toBe(false)
+      expect(isPipTownReply(undefined)).toBe(false)
+      expect(isPipTownReply('')).toBe(false)
+      expect(isPipTownReply('   ')).toBe(false)
     })
   })
 })
