@@ -74,6 +74,8 @@ export type Api = State & {
   setStatus: (value: string | null) => void
   clearError: () => void
   retrySync: () => void
+  refresh: (force?: boolean) => void
+  reload: () => Promise<void>
   createHousehold: (name: string, passcode: string) => Promise<void>
   joinHousehold: (passcode: string) => Promise<void>
   renameHousehold: (name: string) => void
@@ -349,6 +351,21 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setState((prev) => ({ ...prev, ready: false, error: null }))
       refresh(true)
     },
+    refresh: (force = true) => {
+      refresh(force)
+    },
+    reload: async () => {
+      const id = state.data?.household.id
+      if (id && state.mode === 'supabase') {
+        try {
+          await reload(id)
+        } catch (err) {
+          setState((current) => ({ ...current, error: friendly(err) }))
+        }
+      } else {
+        refresh(true)
+      }
+    },
     createHousehold: async (name, passcode) => {
       const { data, error } = await supabase.rpc('create_household', { p_name: name.trim(), p_passcode: passcode })
       if (error) {
@@ -461,7 +478,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     updateCalendarFeed: (id, flags) => commit((data) => updateCalendarFeed(data, id, flags)),
     revokeCalendarFeed: (id) => commit((data) => revokeCalendarFeed(data, id)),
     }
-  }, [adoptHousehold, commit, refresh, state, status])
+  }, [adoptHousehold, commit, refresh, reload, state, status])
 
   return <HouseholdContext.Provider value={api}>{children}</HouseholdContext.Provider>
 }

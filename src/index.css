@@ -501,6 +501,20 @@ textarea { min-height: 72px; resize: vertical; }
   background: linear-gradient(180deg, #fff6eb 0%, #ffecd6 100%);
   border: 1px solid #f1cfb0;
 }
+.bubble-focus .bubble,
+.bubble-focus.bubble {
+  animation: bubbleFocusPulse 2s ease-in-out infinite;
+  outline: 2px solid #e8895a;
+  outline-offset: 2px;
+}
+@keyframes bubbleFocusPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(232, 137, 90, 0.35), 0 2px 8px rgba(90, 52, 28, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(232, 137, 90, 0.65), 0 4px 16px rgba(232, 137, 90, 0.25);
+  }
+}
 .bubble-top {
   display: flex;
   align-items: baseline;

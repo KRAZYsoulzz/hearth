@@ -69,6 +69,7 @@ export type TabRoute = {
   mealsSubView?: MealsSubView
   usSubView?: UsSubView
   recipeId?: string | null
+  messageId?: string | null
 }
 
 export function isTab(value: string): value is Tab {
@@ -86,6 +87,20 @@ export function resolveTabHash(rawHash: string): TabRoute {
       tab: 'meals',
       mealsSubView: 'recipes',
       recipeId: hash.slice('recipes/'.length),
+    }
+  }
+  if (hash.startsWith('inbox/')) {
+    return {
+      tab: 'us',
+      usSubView: 'inbox',
+      messageId: hash.slice('inbox/'.length),
+    }
+  }
+  if (hash.startsWith('us/msg/')) {
+    return {
+      tab: 'us',
+      usSubView: 'inbox',
+      messageId: hash.slice('us/msg/'.length),
     }
   }
   if (hash === 'recipes') {
@@ -112,12 +127,13 @@ export function resolveTabHash(rawHash: string): TabRoute {
   return { tab: 'today' }
 }
 
-export function mapLegacyHash(hash: string): { tab: Tab; subView?: string; recipeId?: string } {
+export function mapLegacyHash(hash: string): { tab: Tab; subView?: string; recipeId?: string; messageId?: string } {
   const route = resolveTabHash(hash)
   return {
     tab: route.tab,
     subView: route.mealsSubView ?? route.usSubView,
     recipeId: route.recipeId ?? undefined,
+    messageId: route.messageId ?? undefined,
   }
 }
 export type RecipeKind = 'dinner' | 'treat'

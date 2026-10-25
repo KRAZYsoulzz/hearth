@@ -50,6 +50,7 @@ function Shell() {
   const [tab, setTab] = useState<Tab>(initialRoute.tab)
   const [mealsSubView, setMealsSubView] = useState<MealsSubView>(initialRoute.mealsSubView ?? 'plan')
   const [recipeIdFromHash, setRecipeIdFromHash] = useState<string | null>(initialRoute.recipeId ?? null)
+  const [focusMessageId, setFocusMessageId] = useState<string | null>(initialRoute.messageId ?? null)
   const [carry, setCarry] = useState(() => window.location.hash === '#carry')
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [weekStart, setWeekStart] = useState(() => sundayOnOrBefore(today))
@@ -57,12 +58,56 @@ function Shell() {
   const [announce, setAnnounce] = useState('')
   const [celebrateCount, setCelebrateCount] = useState(0)
 
+  const handleRoute = useCallback((rawHash: string) => {
+    const hash = rawHash.replace(/^#/, '')
+    if (hash === 'carry') {
+      setCarry(true)
+      return
+    }
+    setCarry(false)
+    const route = resolveTabHash(hash)
+    setTab(route.tab)
+    if (route.mealsSubView) {
+      setMealsSubView(route.mealsSubView)
+    }
+    if (route.recipeId !== undefined) {
+      setRecipeIdFromHash(route.recipeId)
+    }
+    setFocusMessageId(route.messageId ?? null)
+    if (route.usSubView === 'family') {
+      setTimeout(() => {
+        document.getElementById('family')?.scrollIntoView({ behavior: 'smooth' })
+      }, 50)
+    }
+  }, [])
+
   useEffect(() => {
     setupNativePushListeners((hash) => {
       const clean = hash.replace(/^#/, '')
-      selectTab(clean as NavTab)
+      window.location.hash = '#' + clean
+      handleRoute(clean)
     })
-  }, [])
+  }, [handleRoute])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'hearth-navigate' && event.data.url) {
+        try {
+          const u = new URL(event.data.url, window.location.origin)
+          const clean = u.hash.replace(/^#/, '')
+          window.location.hash = '#' + clean
+          handleRoute(clean)
+        } catch {
+          // ignore
+        }
+      }
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', onMessage)
+    }
+  }, [handleRoute])
 
   useEffect(() => {
     if (!api.data || !api.ready) return
@@ -100,25 +145,7 @@ function Shell() {
   useEffect(() => {
     document.title = `Hearth · ${TITLES[tab]}`
     const onHash = () => {
-      const hash = window.location.hash.replace(/^#/, '')
-      if (hash === 'carry') {
-        setCarry(true)
-        return
-      }
-      setCarry(false)
-      const route = resolveTabHash(hash)
-      setTab(route.tab)
-      if (route.mealsSubView) {
-        setMealsSubView(route.mealsSubView)
-      }
-      if (route.recipeId !== undefined) {
-        setRecipeIdFromHash(route.recipeId)
-      }
-      if (route.usSubView === 'family') {
-        setTimeout(() => {
-          document.getElementById('family')?.scrollIntoView({ behavior: 'smooth' })
-        }, 50)
-      }
+      handleRoute(window.location.hash)
     }
     window.addEventListener('hashchange', onHash)
     window.addEventListener('popstate', onHash)
@@ -126,7 +153,7 @@ function Shell() {
       window.removeEventListener('hashchange', onHash)
       window.removeEventListener('popstate', onHash)
     }
-  }, [tab])
+  }, [tab, handleRoute])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
@@ -156,6 +183,7 @@ function Shell() {
   }, [carry, optionsOpen, tab])
 
   function selectTab(next: NavTab, subView?: MealsSubView) {
+    setFocusMessageId(null)
     if (next === 'recipes') {
       setCarry(false)
       setMealsSubView('recipes')
@@ -354,7 +382,7 @@ function Shell() {
                 </div>
               )}
               {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
-              {tab === 'us' && <UsView active />}
+              {tab === 'us' && <UsView active focusMessageId={focusMessageId} onFocusHandled={() => setFocusMessageId(null)} />}
               {tab === 'piptown' && canShowTown && (
                 <PipTownView
                   householdBots={householdTownBots ?? undefined}
