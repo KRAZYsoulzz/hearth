@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BANNER_CONFIG, BANNER_MANIFEST, getChicagoDateISO, isBannerEnabled, pickBanner, type BannerEntry } from './banner.ts'
+import { bannersFor, BANNER_CONFIG, BANNER_MANIFEST, getChicagoDateISO, isBannerEnabled, pickBanner, type BannerEntry } from './banner.ts'
 
 describe('banner household gating', () => {
   it('enables banner only for Hilltop Hearth id', () => {
@@ -82,5 +82,16 @@ describe('pickBanner selector', () => {
 
   it('returns null for an empty manifest', () => {
     expect(pickBanner([], '2026-10-25T12:00:00Z')).toBeNull()
+  })
+})
+
+describe('household-keyed banner sets', () => {
+  it('returns no banners for a household without an entry (Lolly)', () => {
+    expect(bannersFor('b26c69c0-5a09-4a6b-b0aa-df640201524a')).toEqual([])
+    expect(pickBanner(bannersFor('b26c69c0-5a09-4a6b-b0aa-df640201524a'))).toBeNull()
+    expect(isBannerEnabled('b26c69c0-5a09-4a6b-b0aa-df640201524a')).toBe(false)
+  })
+  it('Hilltop shows Week 01 on Oct 25 2026 CT', () => {
+    expect(pickBanner(bannersFor('f81ab9b2-0de0-4451-afc1-ce767859de41'), '2026-10-25T12:00:00Z')?.file).toBe('week-01')
   })
 })

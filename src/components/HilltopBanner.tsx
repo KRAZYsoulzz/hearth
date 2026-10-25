@@ -1,4 +1,4 @@
-import { BANNER_CONFIG, BANNER_MANIFEST, isBannerEnabled, pickBanner } from '../banner.ts'
+import { BANNER_CONFIG, bannersFor, isBannerEnabled, pickBanner } from '../banner.ts'
 
 interface HilltopBannerProps {
   householdId: string | null | undefined
@@ -7,7 +7,7 @@ interface HilltopBannerProps {
 export function HilltopBanner({ householdId }: HilltopBannerProps) {
   if (!isBannerEnabled(householdId)) return null
 
-  const activeEntry = pickBanner(BANNER_MANIFEST)
+  const activeEntry = pickBanner(bannersFor(householdId))
   if (!activeEntry) return null
 
   const base = BANNER_CONFIG.imageBasePath.replace(/\/+$/, '')
