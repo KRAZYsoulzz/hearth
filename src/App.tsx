@@ -4,14 +4,13 @@ import { Capacitor } from '@capacitor/core'
 import { CarryView } from './components/CarryView.tsx'
 import { ChoresView } from './components/ChoresView.tsx'
 import { ConfettiRain } from './components/Confetti.tsx'
-import { FamilyView } from './components/FamilyView.tsx'
 import { Gate, HouseholdWait, Loading } from './components/Gate.tsx'
 import { InstallButton } from './components/InstallButton.tsx'
-import { InboxView } from './components/InboxView.tsx'
 import { MealsView } from './components/MealsView.tsx'
 import { RecipesView } from './components/RecipesView.tsx'
 import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
+import { UsView } from './components/UsView.tsx'
 import { WeekView } from './components/WeekView.tsx'
 import { addDays, greeting, sundayOnOrBefore, todayISO } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
@@ -305,12 +304,7 @@ function Shell() {
                 </div>
               )}
               {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
-              {tab === 'us' && (
-                <div className="stack" style={{ gap: '24px' }}>
-                  <InboxView active />
-                  <FamilyView />
-                </div>
-              )}
+              {tab === 'us' && <UsView active />}
             </>
           )}
         </div>
