@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { App as CapApp } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
 import { AVATAR_LABELS, COLORS, PICKER_AVATARS, type AvatarId } from '../types.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
@@ -18,7 +20,15 @@ import { formatStamp } from '../dates.ts'
 import { FamilySharePicker } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 
-export function UsView({ active }: { active: boolean }) {
+export function UsView({
+  active,
+  focusMessageId,
+  onFocusHandled,
+}: {
+  active: boolean
+  focusMessageId?: string | null
+  onFocusHandled?: () => void
+}) {
   const api = useHousehold()
   const data = api.data
 
@@ -26,6 +36,11 @@ export function UsView({ active }: { active: boolean }) {
   const [speaker, setSpeaker] = useState<string | null>(() => (typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.speaker') : null))
   const [text, setText] = useState('')
   const threadRef = useRef<HTMLDivElement>(null)
+  const [highlightId, setHighlightId] = useState<string | null>(() => (
+    focusMessageId && data?.messages.some((m) => m.id === focusMessageId) ? focusMessageId : null
+  ))
+  const highlightTimerRef = useRef<number | null>(null)
+  const lastReloadAttemptRef = useRef<string | null>(null)
 
   // Family section state (collapsed by default behind "Edit family")
   const [familyOpen, setFamilyOpen] = useState(() => (typeof window !== 'undefined' ? window.location.hash.includes('family') : false))
@@ -54,6 +69,7 @@ export function UsView({ active }: { active: boolean }) {
 
   // Scroll messages to bottom on new messages
   useEffect(() => {
+    if (focusMessageId) return
     const el = threadRef.current
     if (el) {
       el.scrollTop = el.scrollHeight
@@ -62,7 +78,99 @@ export function UsView({ active }: { active: boolean }) {
       }, 50)
       return () => clearTimeout(timer)
     }
-  }, [active, data?.messages.length])
+  }, [active, data?.messages.length, focusMessageId])
+
+  // Deep-link message focus
+  useEffect(() => {
+    if (!focusMessageId) return
+    const exists = data?.messages.some((m) => m.id === focusMessageId)
+    if (exists) {
+      lastReloadAttemptRef.current = null
+      const el = document.getElementById(`msg-${focusMessageId}`)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        el.classList.add('bubble-focus')
+      }
+      setHighlightId(focusMessageId)
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current)
+      }
+      const targetEl = el
+      const targetId = focusMessageId
+      highlightTimerRef.current = window.setTimeout(() => {
+        targetEl?.classList.remove('bubble-focus')
+        setHighlightId((curr) => (curr === targetId ? null : curr))
+        highlightTimerRef.current = null
+      }, 4000)
+      onFocusHandled?.()
+    } else if (lastReloadAttemptRef.current !== focusMessageId) {
+      lastReloadAttemptRef.current = focusMessageId
+      if (api.reload) {
+        void api.reload()
+      } else if (api.refresh) {
+        api.refresh()
+      } else if (api.retrySync) {
+        api.retrySync()
+      }
+    }
+  }, [focusMessageId, data?.messages, api, onFocusHandled])
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current)
+      }
+    }
+  }, [])
+
+  // Live refresh while messages screen is open
+  const apiRef = useRef(api)
+  apiRef.current = api
+  useEffect(() => {
+    if (!active) return
+
+    const triggerRefresh = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+      const current = apiRef.current
+      if (current.reload) {
+        void current.reload()
+      } else if (current.refresh) {
+        current.refresh()
+      }
+    }
+
+    const interval = window.setInterval(triggerRefresh, 15000)
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerRefresh()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+
+    const onFocus = () => {
+      triggerRefresh()
+    }
+    window.addEventListener('focus', onFocus)
+
+    let capSub: Promise<{ remove: () => Promise<void> }> | null = null
+    if (Capacitor.isNativePlatform()) {
+      capSub = CapApp.addListener('appStateChange', (state) => {
+        if (state.isActive) {
+          triggerRefresh()
+        }
+      })
+    }
+
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', onFocus)
+      if (capSub) {
+        void capSub.then((h) => h.remove())
+      }
+    }
+  }, [active])
 
   // Init push endpoint and calendar permissions
   useEffect(() => {
@@ -276,7 +384,11 @@ export function UsView({ active }: { active: boolean }) {
               const pip = message.authorKind === 'assistant'
               const authorName = pip ? (message.authorLabel || data.household.assistantName || 'House Pip') : (person?.name ?? message.authorLabel)
               return (
-                <article key={message.id} className={`bubble-row ${pip ? 'is-pip' : 'is-person'}`}>
+                <article
+                  key={message.id}
+                  id={`msg-${message.id}`}
+                  className={`bubble-row ${pip ? 'is-pip' : 'is-person'}${highlightId === message.id ? ' bubble-focus' : ''}`}
+                >
                   <div className="bubble-avatar">
                     {pip ? <Face avatar="pip" color="#e8895a" size={26} /> : <PersonMark person={person} size={26} />}
                   </div>

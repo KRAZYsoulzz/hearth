@@ -5,11 +5,15 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = { ...payload, body: event.data ? event.data.text() : payload.body }
   }
+  const url = payload.url || '/'
   event.waitUntil(self.registration.showNotification(payload.title, {
     body: payload.body,
     icon: '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
-    data: { url: payload.url || '/' },
+    tag: payload.tag || url,
+    renotify: true,
+    requireInteraction: false,
+    data: { url },
   }))
 })
 
@@ -19,6 +23,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
     for (const windowClient of windows) {
       if ('focus' in windowClient) {
+        windowClient.postMessage({ type: 'hearth-navigate', url: target })
         if ('navigate' in windowClient) windowClient.navigate(target)
         return windowClient.focus()
       }
