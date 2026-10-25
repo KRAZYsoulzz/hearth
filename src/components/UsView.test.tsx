@@ -22,6 +22,8 @@ function createMockApi(overrides: Partial<Api> = {}): Api {
     setStatus: () => {},
     clearError: () => {},
     retrySync: () => {},
+    refresh: () => {},
+    reload: async () => {},
     createHousehold: async () => {},
     renameHousehold: () => {},
     updateHouseholdSettings: () => {},
@@ -119,5 +121,18 @@ describe('UsView messages section', () => {
     expect(html).toContain('thread-empty')
     expect(html).toContain('The board is quiet')
     expect(html).toContain('class="composer"')
+  })
+
+  it('renders articles with id="msg-<id>" and applies bubble-focus to focusMessageId', () => {
+    const mockApi = createMockApi()
+    const targetMsgId = mockApi.data!.messages[0].id
+    const html = renderToString(
+      <HouseholdContext.Provider value={mockApi}>
+        <UsView active focusMessageId={targetMsgId} />
+      </HouseholdContext.Provider>
+    )
+
+    expect(html).toContain(`id="msg-${targetMsgId}"`)
+    expect(html).toContain('bubble-focus')
   })
 })

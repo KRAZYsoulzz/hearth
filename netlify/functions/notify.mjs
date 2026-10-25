@@ -44,7 +44,7 @@ export async function runNotifySweep(db) {
     sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshReplies(db, householdId, since), 'inbox', (row) => ({
       key: `message:${row.id}`,
       personId: null,
-      payload: { title: row.author_label || 'House Pip 💬', body: clip(row.body), url: '/#inbox' },
+      payload: { title: row.author_label || 'House Pip 💬', body: clip(row.body), url: `/#inbox/${row.id}`, messageId: row.id },
     }))
     sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshChores(db, householdId, since), 'chores', (row) => ({
       key: `chore:${row.id}:${row.assignee_id}`,
@@ -158,6 +158,7 @@ export async function sendFcmMessage(db, fcmAuth, deviceId, fcmToken, payload) {
               url: payload.url || '/#today',
               title: payload.title || 'Hearth',
               body: payload.body || '',
+              ...(payload.messageId ? { messageId: String(payload.messageId) } : {}),
             },
             android: {
               priority: 'HIGH',
@@ -326,7 +327,7 @@ function vapidKeys() {
 
 function clip(value) {
   const text = String(value ?? '').replace(/\s+/g, ' ').trim()
-  return text.length > 180 ? `${text.slice(0, 177)}...` : text
+  return text.length > 1500 ? `${text.slice(0, 1499)}…` : text
 }
 
 function json(body, status = 200) {

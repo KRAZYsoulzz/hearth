@@ -79,6 +79,38 @@ describe('legacy-hash mapping and routing', () => {
     expect(mapped.subView).toBe('inbox')
   })
 
+  it('maps #inbox/<id> deep link to us tab with inbox subview and messageId', () => {
+    const route = resolveTabHash('#inbox/msg-123')
+    expect(route).toEqual({
+      tab: 'us',
+      usSubView: 'inbox',
+      messageId: 'msg-123',
+    })
+
+    const mapped = mapLegacyHash('#inbox/msg-123')
+    expect(mapped).toEqual({
+      tab: 'us',
+      subView: 'inbox',
+      messageId: 'msg-123',
+    })
+  })
+
+  it('maps #us/msg/<id> deep link to us tab with inbox subview and messageId', () => {
+    const route = resolveTabHash('#us/msg/msg-456')
+    expect(route).toEqual({
+      tab: 'us',
+      usSubView: 'inbox',
+      messageId: 'msg-456',
+    })
+
+    const mapped = mapLegacyHash('#us/msg/msg-456')
+    expect(mapped).toEqual({
+      tab: 'us',
+      subView: 'inbox',
+      messageId: 'msg-456',
+    })
+  })
+
   it('maps #family to us tab with family subview/anchor', () => {
     const route = resolveTabHash('#family')
     expect(route.tab).toBe('us')
@@ -98,6 +130,8 @@ describe('legacy-hash mapping and routing', () => {
     expect(resolveTabHash('recipes')).toEqual({ tab: 'meals', mealsSubView: 'recipes' })
     expect(resolveTabHash('recipes/xyz')).toEqual({ tab: 'meals', mealsSubView: 'recipes', recipeId: 'xyz' })
     expect(resolveTabHash('inbox')).toEqual({ tab: 'us', usSubView: 'inbox' })
+    expect(resolveTabHash('inbox/xyz')).toEqual({ tab: 'us', usSubView: 'inbox', messageId: 'xyz' })
+    expect(resolveTabHash('us/msg/xyz')).toEqual({ tab: 'us', usSubView: 'inbox', messageId: 'xyz' })
     expect(resolveTabHash('family')).toEqual({ tab: 'us', usSubView: 'family' })
     expect(resolveTabHash('meals')).toEqual({ tab: 'meals', mealsSubView: 'plan' })
   })
