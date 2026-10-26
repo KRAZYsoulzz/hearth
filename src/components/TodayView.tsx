@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { addDays, formatClock, formatDue, formatLong } from '../dates.ts'
 import { dueChoresOn } from '../lib/dueChores.ts'
 import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
+import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
 import { ChoreCard, CooksLine, Empty, PersonChips, Sheet } from './bits.tsx'
@@ -64,7 +65,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
     ? allMeals.filter((meal) => meal.cookIds.length === 0 || meal.cookIds.includes(filterPersonId))
     : allMeals
 
-  const allEvents = eventsOnDate(data.events, today)
+  const allEvents = filterHiddenEvents(eventsOnDate(data.events, today))
   const events = filterPersonId
     ? allEvents.filter((event) => !event.personId || event.personId === filterPersonId)
     : allEvents
@@ -362,14 +363,22 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
         <ul className="events">
           {events.map((event) => {
             const person = data.people.find((item) => item.id === event.personId)
+            const isForeign = Boolean(
+              (event.householdId && data.household.id && event.householdId !== data.household.id) ||
+              (event.ownerHouseholdId && data.household.id && event.ownerHouseholdId !== data.household.id)
+            )
+            const fallbackPerson = !person && (isForeign && event.personId)
+              ? { id: event.personId, name: event.personName || 'Alexa', avatar: 'alexa' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
+              : person
+            const displayName = person?.name ?? event.personName ?? (isForeign && event.personId ? 'Alexa' : 'Everyone')
             return (
               <li key={event.id} className="event-block">
                 <button className="event-open" type="button" onClick={() => setDraftEvent(fromEvent(event, today))}>
-                  <PersonMark person={person} size={34} />
+                  <PersonMark person={fallbackPerson} size={34} />
                   <div>
                     <strong>{event.title}</strong>
                     <span>
-                      {formatSpan(event)} · {person?.name ?? event.personName ?? 'Everyone'}
+                      {formatSpan(event)} · {displayName}
                       {event.shareScope === 'global' && ' · 🌐'}
                       {event.shareScope === 'household' && ' · 👥'}
                     </span>
@@ -380,7 +389,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
           })}
         </ul>
       </section>
-      <Sheet open={Boolean(draftEvent)} title={draftEvent?.ownerHouseholdId && draftEvent.ownerHouseholdId !== data.household.id ? 'Shared plan' : draftEvent?.id ? 'Edit plan' : 'Add a plan'} onClose={() => setDraftEvent(null)}>
+      <Sheet open={Boolean(draftEvent)} title={draftEvent && ((draftEvent.householdId && draftEvent.householdId !== data.household.id) || (draftEvent.ownerHouseholdId && draftEvent.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : draftEvent?.id ? 'Edit plan' : 'Add a plan'} onClose={() => setDraftEvent(null)}>
         {draftEvent && <EventForm key={draftEvent.id ?? `new-${today}`} initial={draftEvent} selected={today} onClose={() => setDraftEvent(null)} />}
       </Sheet>
       {recipeMeal && (

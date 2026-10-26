@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, formatClock, formatDayHeading, WEEKDAY_SHORT, parseISODate } from '../dates.ts'
 import { supabase } from '../lib/supabase.ts'
 import { eventsOnDate } from '../schedule.ts'
+import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import type { CalendarEvent } from '../types.ts'
 import './display.css'
 import { getDemoData } from './demoData.ts'
@@ -107,7 +108,9 @@ export function DisplayApp() {
         }
       } else {
         hasGoodData.current = true
-        setData(res as DisplayData)
+        const displayData = res as DisplayData
+        displayData.events = filterHiddenEvents(displayData.events)
+        setData(displayData)
         setIsStale(false)
         setLastFetched(Date.now())
       }
@@ -162,7 +165,8 @@ export function DisplayApp() {
   const { todayEvents, upcomingEvents } = useMemo(() => {
     if (!data) return { todayEvents: [], upcomingEvents: [] }
 
-    const calendarEvents: CalendarEvent[] = data.events.map((e) => ({
+    const safeEvents = filterHiddenEvents(data.events)
+    const calendarEvents: CalendarEvent[] = safeEvents.map((e) => ({
       id: e.id,
       title: e.title,
       personId: e.person_id ?? null,
@@ -317,7 +321,7 @@ export function DisplayApp() {
               </div>
               <div className="display-column-list">
                 {visibleSchedule.map(({ date, event, isToday }) => {
-                  const person = event.person_id ? peopleMap.get(event.person_id) : null
+                  const person = event.person_id ? (peopleMap.get(event.person_id) ?? { id: event.person_id, name: event.person_name || 'Alexa', color: '#e07a4c', avatar: 'alexa' as const }) : null
                   const dayText = isToday ? 'Today' : WEEKDAY_SHORT[parseISODate(date).getDay()]
                   const timeText = event.all_day ? 'All day' : formatClock(event.start_time) ?? 'Anytime'
 

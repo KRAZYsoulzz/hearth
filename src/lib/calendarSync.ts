@@ -1,3 +1,4 @@
+import { isHiddenEvent } from './hiddenEvents.ts'
 import { Capacitor } from '@capacitor/core'
 import { CapacitorCalendar, type Calendar, type CalendarEvent as DeviceCalendarEvent } from '@ebarooni/capacitor-calendar'
 import type { Data, Person } from '../types.ts'
@@ -171,7 +172,7 @@ export async function syncDeviceCalendar(
     let duplicateCount = 0
 
     // Only our own hearth's rows can be claimed or updated (shared/global rows belong to others).
-    const workingEvents = data.events.filter((e) => !e.ownerHouseholdId || e.ownerHouseholdId === data.household.id)
+    const workingEvents = data.events.filter((e) => (!e.householdId || e.householdId === data.household.id) && (!e.ownerHouseholdId || e.ownerHouseholdId === data.household.id))
     const syncIgnores = data.syncIgnores ?? []
 
     for (const devEvent of deviceEvents) {
@@ -185,6 +186,9 @@ export async function syncDeviceCalendar(
       }
 
       const eventTitle = (devEvent.title ?? '').trim()
+      // Hidden titles (e.g. UBC meetings) are never imported; they're filtered from data.events,
+      // so importing them would re-insert duplicates on every sync.
+      if (isHiddenEvent(eventTitle)) continue
       if (!eventTitle) continue
 
       const externalId = buildDeviceExternalId(devEvent)

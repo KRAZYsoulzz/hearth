@@ -1,5 +1,6 @@
 import { addDays, formatClock, formatMonthDay, localDateISO, weekdayIndex, WEEKDAY_SHORT } from './dates.ts'
 import type { AssistantNote, CalendarEvent, Recipe, Reminder } from './types.ts'
+import { filterHiddenEvents } from './lib/hiddenEvents.ts'
 
 export function occursOn(event: CalendarEvent, iso: string): boolean {
   if (event.exceptionDates.includes(iso)) return false
@@ -29,7 +30,7 @@ export function normalizeEventTitle(title: string): string {
 }
 
 export function eventsOnDate(events: CalendarEvent[], iso: string): CalendarEvent[] {
-  const matching = events.filter((event) => occursOn(event, iso))
+  const matching = filterHiddenEvents(events).filter((event) => occursOn(event, iso))
   matching.sort((a, b) => (b.eventDate ? 1 : 0) - (a.eventDate ? 1 : 0))
   const seen = new Set<string>()
   const deduped: CalendarEvent[] = []
