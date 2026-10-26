@@ -30,12 +30,7 @@ describe('security hardening', () => {
 
     expect(files.length).toBeGreaterThan(0)
 
-    // TEMPORARY: notify.mjs still carries the legacy fallback key until Netlify has
-    // SUPABASE_SERVICE_ROLE_KEY set (follow-up PR removes it and this exclusion).
-    const pendingRemoval = new Set(['netlify/functions/notify.mjs'])
-
     for (const filePath of files) {
-      if (pendingRemoval.has(path.relative(ROOT_DIR, filePath))) continue
       const content = fs.readFileSync(filePath, 'utf8')
       const relativePath = path.relative(ROOT_DIR, filePath)
 
