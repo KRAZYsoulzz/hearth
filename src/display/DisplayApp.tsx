@@ -95,6 +95,9 @@ export function DisplayApp() {
     }
 
     try {
+      // Note: The kitchen display chores are fed directly from the SQL RPC `get_display_data`.
+      // DisplayApp does not compute chores from instances client-side. Per architecture guidelines,
+      // the RPC is left alone and no migrations are added.
       const { data: res, error } = await supabase.rpc('get_display_data', { p_token: token })
       if (error || !res) {
         if (!hasGoodData.current) {
