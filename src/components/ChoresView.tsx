@@ -1,11 +1,19 @@
 import { useState } from 'react'
-import { addDays, formatDayHeading, spreadDays } from '../dates.ts'
-import { choreDays, isEveryDay, toggleDay } from '../lib/choreDays.ts'
+import { addDays, formatDayHeading } from '../dates.ts'
+import { isEveryDay, toggleDay } from '../lib/choreDays.ts'
+import { choreSlots, dueChoresOn, missingWeekChores } from '../lib/dueChores.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Chore, HoneyDoDetail, HoneyDoItem } from '../types.ts'
+import type { Chore, ChoreInstance, Data, HoneyDoDetail, HoneyDoItem } from '../types.ts'
 import { ChoreCard, Empty, Sheet } from './bits.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
+
+export function choresForDay(
+  data: Pick<Data, 'chores' | 'instances'>,
+  day: string,
+): ChoreInstance[] {
+  return dueChoresOn(data, day).instances
+}
 
 const WEEKDAY_BTNS = [
   { day: 0, label: 'Su' },
@@ -71,9 +79,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
     const items = data.instances.filter((item) => item.date === day)
     marks[day] = { count: items.length, done: items.length > 0 && items.every((item) => item.status === 'done') }
   }
-  const dayItems = data.instances.filter((item) => item.date === selected)
-  const core = days
-  const coreEmpty = !data.instances.some((item) => core.includes(item.date))
+  const dayItems = choresForDay(data, selected)
   const available = data.chores.filter((chore) => !dayItems.some((item) => item.choreId === chore.id))
   const catchUp = selected === addDays(weekStart, 6)
   return (
@@ -83,7 +89,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
         <h2>{formatDayHeading(selected)}</h2>
         <button className="text-btn" type="button" onClick={() => setOpen(true)}>Repeating chores</button>
       </div>
-      {coreEmpty && <button className="btn secondary" type="button" onClick={() => api.planWeek(weekStart)}>Lay out the usual chores</button>}
+      {missingWeekChores(data, weekStart).length > 0 && <button className="btn secondary" type="button" onClick={() => api.planWeek(weekStart)}>Lay out the usual chores</button>}
       {dayItems.length === 0 && (
         <Empty title={catchUp ? 'Open for catch-up' : 'Nothing planned'} body={catchUp ? 'Saturday can hold whatever slipped earlier in the week.' : 'Add a repeating chore to this day, or leave it quiet.'} />
       )}
@@ -165,9 +171,7 @@ function ChoreEditor({
     sortOrder: 0,
     daysOfWeek: null,
   }
-  const initialDays = choreObj.daysOfWeek && choreObj.daysOfWeek.length > 0
-    ? choreObj.daysOfWeek
-    : choreDays(choreObj) ?? spreadDays(choreObj.timesPerWeek, choreObj.sortOrder)
+  const initialDays = choreSlots(choreObj)
   const [draft, setDraft] = useState({
     name: choreObj.name,
     days: initialDays,

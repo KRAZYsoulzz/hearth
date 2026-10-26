@@ -1,4 +1,5 @@
-import { advanceDue, spreadDays, sundayOnOrBefore, todayISO, weekDates } from '../dates.ts'
+import { advanceDue, sundayOnOrBefore, todayISO, weekDates } from '../dates.ts'
+import { choreSlots, missingWeekChores } from './dueChores.ts'
 import { choreDays } from './choreDays.ts'
 import { findMatchingGrocery } from './groceries.ts'
 import {
@@ -168,8 +169,7 @@ export function fillDailyChores(data: Data, weekStart: string, today: string, ch
   const changes: Change[] = []
 
   for (const chore of targetChores) {
-    const days = choreDays(chore)
-    if (!days) continue
+    const days = choreSlots(chore)
     for (const dayIndex of days) {
       const date = allWeekDays[dayIndex]
       if (!date || date < today) continue
@@ -361,17 +361,18 @@ export function removeInstance(data: Data, id: string): Result {
   }
 }
 
-export function planWeek(data: Data, weekStart: string): Result {
+export function planWeek(data: Data, weekStart: string, today?: string): Result {
   const days = weekDates(weekStart)
-  const daysSet = new Set(days)
   const instances = [...data.instances]
   const changes: Change[] = []
+  const missing = new Set(missingWeekChores(data, weekStart).map((c) => c.id))
   data.chores.forEach((chore, index) => {
-    if (instances.some((item) => item.choreId === chore.id && daysSet.has(item.date))) return
-    const picked = choreDays(chore)
-    const slots = picked !== null ? picked : spreadDays(chore.timesPerWeek, index)
+    if (!missing.has(chore.id)) return
+    const slots = choreSlots(chore, index)
     for (const slot of slots) {
-      const instance: ChoreInstance = { id: uid(), choreId: chore.id, date: days[slot] ?? days[0], assigneeId: null, assigneeIds: [], status: 'todo' }
+      const date = days[slot] ?? days[0]
+      if (today && date < today) continue
+      const instance: ChoreInstance = { id: uid(), choreId: chore.id, date, assigneeId: null, assigneeIds: [], status: 'todo' }
       instances.push(instance)
       changes.push({ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) })
     }
