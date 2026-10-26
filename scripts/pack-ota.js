@@ -165,10 +165,13 @@ console.log(`  SHA-256 Checksum: ${current.checksum}`)
 console.log(`✓ Updated ${versionPath}`)
 
 // Auto-upload to Supabase Storage
-const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || 'sb_secret_11ia6KUCTiR7KD6fcr5nHA_ho0FZJzD'
+const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 async function uploadToSupabase() {
   console.log('\nUploading to public Supabase Storage (app-updates)...')
-  if (!SUPABASE_KEY) { console.log("SUPABASE_SECRET_KEY not set; skipping upload."); return }
+  if (!SUPABASE_KEY) {
+    console.error('Missing SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY')
+    process.exit(1)
+  }
   try {
     const upload = async (filename, contentType, filePath) => {
       const buf = fs.readFileSync(filePath)
