@@ -3,6 +3,7 @@ import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, 
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref } from '../lib/storage.ts'
 import { eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
+import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarEvent, EventSource, ShareScope } from '../types.ts'
 import { Empty, FamilySharePicker, PersonChips, Sheet } from './bits.tsx'
@@ -22,9 +23,11 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const activePerson = filterPersonId ? people.find((p) => p.id === filterPersonId) ?? null : null
 
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
-  const filteredEventsAll = filterPersonId
-    ? data.events.filter((e) => !e.personId || e.personId === filterPersonId)
-    : data.events
+  const filteredEventsAll = filterHiddenEvents(
+    filterPersonId
+      ? data.events.filter((e) => !e.personId || e.personId === filterPersonId)
+      : data.events
+  )
 
   const marks: Record<string, DayMark> = {}
   for (const day of days) {
@@ -140,14 +143,22 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       <ul className="events">
         {events.map((event) => {
           const person = data.people.find((item) => item.id === event.personId)
+          const isForeign = Boolean(
+            (event.householdId && data.household.id && event.householdId !== data.household.id) ||
+            (event.ownerHouseholdId && data.household.id && event.ownerHouseholdId !== data.household.id)
+          )
+          const fallbackPerson = !person && (isForeign && event.personId)
+            ? { id: event.personId, name: event.personName || 'Alexa', avatar: 'alexa' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
+            : person
+          const displayName = person?.name ?? event.personName ?? (isForeign && event.personId ? 'Alexa' : 'Everyone')
           return (
             <li key={event.id} className="event-block">
               <button className="event-open" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
-                <PersonMark person={person} size={34} />
+                <PersonMark person={fallbackPerson} size={34} />
                 <div>
                   <strong>{event.title}</strong>
                   <span>
-                    {formatSpan(event)} · {person?.name ?? event.personName ?? 'Everyone'}
+                    {formatSpan(event)} · {displayName}
                     {event.shareScope === 'global' && ' · 🌐'}
                     {event.shareScope === 'household' && ' · 👥'}
                   </span>
@@ -159,7 +170,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       </ul>
       <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates.</p>
       <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
-      <Sheet open={Boolean(draft)} title={draft?.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
+      <Sheet open={Boolean(draft)} title={draft && ((draft.householdId && draft.householdId !== data.household.id) || (draft.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>
     </div>
@@ -184,6 +195,7 @@ export type Draft = {
   shareScope: ShareScope
   sharedWithHouseholdId: string | null
   sharedWithHouseholdIds?: string[]
+  householdId?: string
   ownerHouseholdId?: string
   ownerHouseholdName?: string
   personName?: string
@@ -242,7 +254,8 @@ export function fromEvent(event: CalendarEvent, selected: string): Draft {
     shareScope,
     sharedWithHouseholdId: event.sharedWithHouseholdId ?? null,
     sharedWithHouseholdIds: event.sharedWithHouseholdIds ?? [],
-    ownerHouseholdId: event.ownerHouseholdId,
+    householdId: event.householdId ?? event.ownerHouseholdId,
+    ownerHouseholdId: event.ownerHouseholdId ?? event.householdId,
     ownerHouseholdName: event.ownerHouseholdName,
     personName: event.personName,
     source: event.source,
@@ -268,7 +281,9 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
     return []
   })
 
-  const isSharedFromOther = Boolean(draft.ownerHouseholdId && myHouseholdId && draft.ownerHouseholdId !== myHouseholdId)
+  const isSharedFromOther = Boolean(
+    ((draft.householdId || draft.ownerHouseholdId) && myHouseholdId && (draft.householdId ?? draft.ownerHouseholdId) !== myHouseholdId)
+  )
 
   useEffect(() => {
     if (myHouseholdId) {
@@ -359,7 +374,21 @@ export function EventForm({ initial, selected, onClose }: { initial: Draft; sele
       </label>
       <p className="kicker">Who</p>
       <PersonChips
-        people={people}
+        people={
+          isSharedFromOther && draft.personId && !people.some((p) => p.id === draft.personId)
+            ? [
+                ...people,
+                {
+                  id: draft.personId,
+                  name: draft.personName || 'Alexa',
+                  avatar: 'alexa' as const,
+                  color: '#e07a4c',
+                  sortOrder: 999,
+                  notify: { reminders: false, notes: false, inbox: false, chores: false },
+                },
+              ]
+            : people
+        }
         value={draft.personId}
         onChange={(personId) => {
           if (isSharedFromOther) return

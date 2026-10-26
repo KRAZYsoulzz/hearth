@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatMonthYear, monthGridDays, parseISODate } from '../dates.ts'
 import { occursOn } from '../schedule.ts'
 import type { CalendarEvent, Meal, Person } from '../types.ts'
+import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -91,7 +92,8 @@ export function MonthGrid({
         {days.map((item) => {
           const isSelected = item.iso === selected
           const isToday = item.iso === today
-          const dayEvents = events.filter((e) => occursOn(e, item.iso))
+          const safeEvents = filterHiddenEvents(events)
+          const dayEvents = safeEvents.filter((e) => occursOn(e, item.iso))
           const hasDinner = meals.some((m) => m.date === item.iso)
 
           return (

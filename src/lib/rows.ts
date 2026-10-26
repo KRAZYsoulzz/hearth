@@ -184,6 +184,7 @@ export function mapEvent(row: {
     sharedWithHouseholdId: shareScope === 'household' ? (row.shared_with_household_id ?? null) : null,
     sharedWithHouseholdName: row.shared_with_household_name ?? null,
     sharedWithHouseholdIds,
+    householdId: row.household_id ?? undefined,
     ownerHouseholdId: row.household_id ?? undefined,
     ownerHouseholdName: row.household_name ?? undefined,
     personName: row.person_name ?? undefined,

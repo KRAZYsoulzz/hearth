@@ -21,6 +21,7 @@ import {
 import { clearStoredHousehold, loadLocal } from './storage.ts'
 import type { Data, Household, Recipe } from '../types.ts'
 import { sanitizeSharedRecipe } from '../recipeStyle.ts'
+import { filterHiddenEvents } from './hiddenEvents.ts'
 
 export const supabase: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -282,7 +283,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     instances: instances.rows.map((row) => mapInstance(row as never)),
     meals: meals.rows.map((row) => mapMeal(row as never)),
     groceries: (groceries.data ?? []).map((row) => mapGrocery(row as never)),
-    events: events.rows.map((row) => mapEvent(row as never)),
+    events: filterHiddenEvents(events.rows.map((row) => mapEvent(row as never))),
     messages: (messages.data ?? []).map((row) => mapMessage(row as never)).reverse(),
     notes: (notes.data ?? []).map((row) => mapNote(row as never)),
     reminders: (reminders.data ?? []).map((row) => mapReminder(row as never)),
@@ -379,7 +380,7 @@ async function loadEventShares(): Promise<{ event_id: string; household_id: stri
   }
 }
 
-async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
+export async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extras: boolean }> {
   const shares = await loadEventShares()
   const sharedWithMeEventIds = shares
     .filter((s) => s.household_id === householdId)
@@ -425,7 +426,7 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
         person_name: p?.name,
       })
     })
-    return { rows: formatted, extras: true }
+    return { rows: filterHiddenEvents(formatted), extras: true }
   }
 
   if (!isMissingColumn(withJoinSync.error)) {
@@ -442,7 +443,7 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
           household_name: hhNames.get(hhId),
         })
       })
-      return { rows: formatted, extras: true }
+      return { rows: filterHiddenEvents(formatted), extras: true }
     }
   }
 
@@ -463,7 +464,7 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
         household_name: hh?.name || hhNames?.get(hhId),
       })
     })
-    return { rows: formatted, extras: true }
+    return { rows: filterHiddenEvents(formatted), extras: true }
   }
 
   if (!isMissingColumn(withJoin.error)) {
@@ -480,20 +481,20 @@ async function loadEvents(householdId: string): Promise<{ rows: unknown[]; extra
           household_name: hhNames.get(hhId),
         })
       })
-      return { rows: formatted, extras: true }
+      return { rows: filterHiddenEvents(formatted), extras: true }
     }
   }
 
   const extra = await supabase.from('events').select(EVENT_EXTRA).eq('household_id', householdId)
   if (!extra.error) {
     const formatted = ((extra.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
-    return { rows: formatted, extras: true }
+    return { rows: filterHiddenEvents(formatted), extras: true }
   }
   if (!isMissingColumn(extra.error)) throw extra.error
   const base = await supabase.from('events').select(EVENT_BASE).eq('household_id', householdId)
   if (base.error) throw base.error
   const formatted = ((base.data as unknown as Record<string, unknown>[]) ?? []).map(attachShares)
-  return { rows: formatted, extras: false }
+  return { rows: filterHiddenEvents(formatted), extras: false }
 }
 
 async function loadFamilyHouseholdMap(): Promise<Map<string, string>> {

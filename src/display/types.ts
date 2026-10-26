@@ -13,6 +13,7 @@ export type DisplayEvent = {
   id: string
   title: string
   person_id: string | null
+  person_name?: string | null
   start_time: string | null
   end_time: string | null
   all_day: boolean
