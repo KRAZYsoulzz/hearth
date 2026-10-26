@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { buildIcs } from './ics.mjs'
+import { filterHiddenEvents } from '../lib/hiddenEvents.mjs'
 
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://esptevwgjgfvwdxwesgs.supabase.co'
 
@@ -32,7 +33,7 @@ export default async (request) => {
 
   const ics = buildIcs({
     name: personName ? `${household.data?.name ?? 'Hearth'} · ${personName}` : (household.data?.name ?? 'Hearth'),
-    events: feed.include_events ? (events ?? []).filter((event) => !personId || !event.person_id || event.person_id === personId).map((event) => ({
+    events: feed.include_events ? filterHiddenEvents(events ?? []).filter((event) => !personId || !event.person_id || event.person_id === personId).map((event) => ({
       id: event.id,
       title: event.title,
       personName: names.get(event.person_id) ?? '',
@@ -88,9 +89,9 @@ function admin() {
 
 async function loadEvents(db, householdId) {
   const extra = await db.from('events').select('id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date, all_day, end_date, exception_dates').eq('household_id', householdId)
-  if (!extra.error) return extra.data ?? []
+  if (!extra.error) return filterHiddenEvents(extra.data ?? [])
   const base = await db.from('events').select('id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date').eq('household_id', householdId)
-  return base.data ?? []
+  return filterHiddenEvents(base.data ?? [])
 }
 
 async function loadMeals(db, householdId) {

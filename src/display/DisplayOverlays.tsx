@@ -13,7 +13,7 @@ export function EventDetailOverlay({
   people: DisplayPerson[]
   onClose: () => void
 }) {
-  const person = event.person_id ? people.find((p) => p.id === event.person_id) : null
+  const person = event.person_id ? (people.find((p) => p.id === event.person_id) ?? { id: event.person_id, name: event.person_name || 'Alexa', color: '#e07a4c', avatar: 'alexa' as const }) : null
   const dayName = WEEKDAY_NAMES[parseISODate(date).getDay()]
   const dateHeading = formatDayHeading(date)
 

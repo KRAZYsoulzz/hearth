@@ -324,6 +324,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     const deleteEventRemote = async (id: string): Promise<{ ok: boolean; error?: string }> => {
       const current = dataRef.current
       const event = current?.events.find((e) => e.id === id)
+      if (event && current?.household.id && (
+        (event.householdId && event.householdId !== current.household.id) ||
+        (event.ownerHouseholdId && event.ownerHouseholdId !== current.household.id)
+      )) {
+        return { ok: false, error: 'Shared plans cannot be deleted.' }
+      }
       const externalId = event?.externalId ?? null
 
       const removeLocally = () => {

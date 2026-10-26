@@ -236,6 +236,7 @@ export type CalendarEvent = {
   sharedWithHouseholdId?: string | null
   sharedWithHouseholdName?: string | null
   sharedWithHouseholdIds?: string[]
+  householdId?: string
   ownerHouseholdId?: string
   ownerHouseholdName?: string
   personName?: string
@@ -260,6 +261,8 @@ export type EventInput = {
   shareScope?: ShareScope
   sharedWithHouseholdId?: string | null
   sharedWithHouseholdIds?: string[]
+  householdId?: string
+  ownerHouseholdId?: string
   source?: EventSource
   externalId?: string | null
   externalCalendarId?: string | null

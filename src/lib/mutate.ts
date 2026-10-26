@@ -499,9 +499,19 @@ export type EventInput = {
   shareScope?: ShareScope
   sharedWithHouseholdId?: string | null
   sharedWithHouseholdIds?: string[]
+  householdId?: string
+  ownerHouseholdId?: string
   source?: EventSource
   externalId?: string | null
   externalCalendarId?: string | null
+}
+
+export function isForeignEvent(
+  event: { householdId?: string; ownerHouseholdId?: string },
+  currentHouseholdId: string,
+): boolean {
+  const eventHousehold = event.householdId ?? event.ownerHouseholdId
+  return Boolean(eventHousehold && eventHousehold !== currentHouseholdId)
 }
 
 export function saveEvent(data: Data, input: EventInput): Result {
@@ -557,6 +567,13 @@ export function saveEvent(data: Data, input: EventInput): Result {
     ? data.events.find((item) => item.externalId === input.externalId)
     : undefined
 
+  if (existing && isForeignEvent(existing, data.household.id)) {
+    return fail(data, 'Shared plans cannot be edited.')
+  }
+  if (isForeignEvent(input, data.household.id)) {
+    return fail(data, 'Shared plans cannot be edited.')
+  }
+
   if (
     !existing &&
     input.source === 'device' &&
@@ -596,6 +613,10 @@ export function saveEvent(data: Data, input: EventInput): Result {
     shareScope,
     sharedWithHouseholdId,
     sharedWithHouseholdIds,
+    householdId: existing?.householdId ?? data.household.id,
+    ownerHouseholdId: existing?.ownerHouseholdId ?? data.household.id,
+    ownerHouseholdName: existing?.ownerHouseholdName,
+    personName: existing?.personName,
     source,
     externalId,
     externalCalendarId,
@@ -643,6 +664,7 @@ export function saveEvent(data: Data, input: EventInput): Result {
 export function skipEventDate(data: Data, id: string, date: string): Result {
   const current = data.events.find((event) => event.id === id)
   if (!current) return fail(data, 'That plan is gone.')
+  if (isForeignEvent(current, data.household.id)) return fail(data, 'Shared plans cannot be edited.')
   if (current.exceptionDates.includes(date)) return { data, changes: [] }
   const next: CalendarEvent = { ...current, exceptionDates: [...current.exceptionDates, date].sort() }
   return {
@@ -654,6 +676,7 @@ export function skipEventDate(data: Data, id: string, date: string): Result {
 export function restoreEventDate(data: Data, id: string, date: string): Result {
   const current = data.events.find((event) => event.id === id)
   if (!current || !current.exceptionDates.includes(date)) return { data, changes: [] }
+  if (isForeignEvent(current, data.household.id)) return fail(data, 'Shared plans cannot be edited.')
   const next: CalendarEvent = { ...current, exceptionDates: current.exceptionDates.filter((item) => item !== date) }
   return {
     data: { ...data, events: data.events.map((event) => (event.id === id ? next : event)) },
@@ -669,7 +692,7 @@ export function syncPersonEvents(
   sharedWithHouseholdIds?: string[],
 ): Result {
   const eventsToUpdate = data.events.filter(
-    (e) => e.personId === personId && (!e.ownerHouseholdId || e.ownerHouseholdId === data.household.id)
+    (e) => e.personId === personId && !isForeignEvent(e, data.household.id)
   )
   if (eventsToUpdate.length === 0) return { data, changes: [] }
 
@@ -679,7 +702,7 @@ export function syncPersonEvents(
     : []
 
   const nextEvents = data.events.map((e) => {
-    if (e.personId !== personId || (e.ownerHouseholdId && e.ownerHouseholdId !== data.household.id)) return e
+    if (e.personId !== personId || isForeignEvent(e, data.household.id)) return e
     return {
       ...e,
       shareScope: effectiveScope,
@@ -1020,7 +1043,9 @@ function feedToken(): string {
 
 export function removeEvent(data: Data, id: string): Result {
   const current = data.events.find((event) => event.id === id)
-  const nextIgnores = current?.externalId && !data.syncIgnores.includes(current.externalId)
+  if (!current) return { data, changes: [] }
+  if (isForeignEvent(current, data.household.id)) return fail(data, 'Shared plans cannot be deleted.')
+  const nextIgnores = current.externalId && !data.syncIgnores.includes(current.externalId)
     ? [...data.syncIgnores, current.externalId]
     : data.syncIgnores
   return {
