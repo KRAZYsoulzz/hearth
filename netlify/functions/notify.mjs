@@ -58,7 +58,8 @@ export async function runNotifySweep(db) {
 export default async () => {
   const db = admin()
   if (!db) {
-    return json({ ok: false, reason: 'Set SUPABASE_SERVICE_ROLE_KEY on Netlify.' })
+    console.error('Missing SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY')
+    return json({ ok: false, reason: 'SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY is required.' }, 500)
   }
   const res = await runNotifySweep(db)
   return json(res)
@@ -314,8 +315,11 @@ async function loadPeople(db, householdId) {
 }
 
 export function admin() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || 'REDACTED'
-  if (!key) return null
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
+  if (!key) {
+    console.error('Missing SUPABASE_SERVICE_ROLE_KEY or SUPABASE_SECRET_KEY')
+    return null
+  }
   return createClient(SUPABASE_URL, key, { auth: { persistSession: false } })
 }
 
