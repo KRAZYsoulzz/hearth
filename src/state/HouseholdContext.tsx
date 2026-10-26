@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { sundayOnOrBefore, todayISO } from '../dates.ts'
 import { choreDays } from '../lib/choreDays.ts'
+import { choreSlots, missingWeekChores } from '../lib/dueChores.ts'
 import {
   addChore,
   addGrocery,
@@ -57,6 +58,7 @@ import {
   type RecipeInput,
   type ReminderInput,
   type Result,
+  type Change,
 } from '../lib/mutate.ts'
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
@@ -93,7 +95,7 @@ export type Api = State & {
   addInstance: (choreId: string, date: string, assigneeIds?: string[]) => void
   setInstance: (id: string, patch: { assigneeId?: string | null; assigneeIds?: string[]; status?: Status }) => void
   removeInstance: (id: string) => void
-  planWeek: (weekStart: string) => void
+  planWeek: (weekStart: string, today?: string) => void
   saveMeal: (input: MealInput) => void
   removeMeal: (id: string) => void
   addGrocery: (name: string) => void
@@ -164,9 +166,9 @@ function recordDailyFilled(keys: string[]): void {
   }
 }
 
-function choreDaysKey(chore: Chore, weekStart: string): string {
-  const days = choreDays(chore)
-  const sig = days ? days.join(',') : 'none'
+function choreDaysKey(chore: Chore, weekStart: string, index?: number): string {
+  const slots = choreSlots(chore, index ?? chore.sortOrder ?? 0)
+  const sig = slots.length > 0 ? slots.join(',') : 'none'
   return `${chore.id}:${weekStart}:${sig}`
 }
 
@@ -296,13 +298,43 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     const today = todayISO()
     const weekStart = sundayOnOrBefore(today)
     const filled = getDailyFilled()
+    const choreIdx = (c: Chore) => state.data?.chores.indexOf(c) ?? c.sortOrder
     const targetChores = state.data.chores.filter((c) => choreDays(c) !== null)
-    const toFill = targetChores.filter((c) => !filled.has(choreDaysKey(c, weekStart)))
-    if (toFill.length === 0) return
+    const toFill = targetChores.filter((c) => !filled.has(choreDaysKey(c, weekStart, choreIdx(c))))
+
+    const missing = missingWeekChores(state.data, weekStart)
+    const toTopUp = missing.filter((c) => !filled.has(choreDaysKey(c, weekStart, choreIdx(c))))
+
+    if (toFill.length === 0 && toTopUp.length === 0) return
 
     const toFillIds = toFill.map((c) => c.id)
-    recordDailyFilled(toFill.map((c) => choreDaysKey(c, weekStart)))
-    commit((data) => fillDailyChores(data, weekStart, today, toFillIds))
+    const keysToRecord = [
+      ...toFill.map((c) => choreDaysKey(c, weekStart, choreIdx(c))),
+      ...toTopUp.map((c) => choreDaysKey(c, weekStart, choreIdx(c))),
+    ]
+    recordDailyFilled(keysToRecord)
+
+    commit((data) => {
+      let current = data
+      const changes: Change[] = []
+
+      if (toFillIds.length > 0) {
+        const fillResult = fillDailyChores(current, weekStart, today, toFillIds)
+        current = fillResult.data
+        changes.push(...fillResult.changes)
+      }
+
+      if (toTopUp.length > 0) {
+        const planResult = planWeek(current, weekStart, today)
+        current = planResult.data
+        changes.push(...planResult.changes)
+      }
+
+      if (changes.length === 0) {
+        return { data, changes: [] }
+      }
+      return { data: current, changes }
+    })
   }, [state.data, commit])
 
   const adoptHousehold = useCallback(async (householdId: string) => {
@@ -454,7 +486,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     addInstance: (choreId, date, assigneeIds) => commit((data) => addInstance(data, choreId, date, assigneeIds)),
     setInstance: (id, patch) => commit((data) => setInstance(data, id, patch)),
     removeInstance: (id) => commit((data) => removeInstance(data, id)),
-    planWeek: (weekStart) => commit((data) => planWeek(data, weekStart)),
+    planWeek: (weekStart, today) => commit((data) => planWeek(data, weekStart, today)),
     saveMeal: (input) => commit((data) => saveMeal(data, input)),
     removeMeal: (id) => commit((data) => removeMeal(data, id)),
     addGrocery: (name) => commit((data) => addGrocery(data, name)),

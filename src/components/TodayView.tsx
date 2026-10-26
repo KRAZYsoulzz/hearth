@@ -1,13 +1,25 @@
 import { useState } from 'react'
 import { addDays, formatClock, formatDue, formatLong } from '../dates.ts'
+import { dueChoresOn } from '../lib/dueChores.ts'
 import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Meal, NavTab, Reminder, Repeat } from '../types.ts'
+import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
 import { ChoreCard, CooksLine, Empty, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
 import { blank, EventForm, fromEvent, type Draft } from './WeekView.tsx'
+
+export function choresForToday(
+  data: Pick<Data, 'chores' | 'instances'>,
+  today: string,
+  filterPersonId: string | null = null,
+): ChoreInstance[] {
+  const { instances: allChores } = dueChoresOn(data, today)
+  return filterPersonId
+    ? allChores.filter((item) => item.assigneeIds.length === 0 || item.assigneeIds.includes(filterPersonId))
+    : allChores
+}
 
 function defaultDueLocal(): string {
   const d = new Date()
@@ -33,10 +45,8 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
   const activePerson = filterPersonId ? people.find((p) => p.id === filterPersonId) ?? null : null
 
   const notes = visibleNotes(data.notes, today)
-  const allChores = data.instances.filter((item) => item.date === today)
-  const chores = filterPersonId
-    ? allChores.filter((item) => item.assigneeIds.length === 0 || item.assigneeIds.includes(filterPersonId))
-    : allChores
+  const { instances: allChores } = dueChoresOn(data, today)
+  const chores = choresForToday(data, today, filterPersonId)
   const done = chores.filter((item) => item.status === 'done').length
 
   const yesterday = addDays(today, -1)
