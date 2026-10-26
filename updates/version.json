@@ -1,7 +1,7 @@
 {
   "version": "1.4.0",
   "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.0",
-  "releaseNotes": "Alexa's work shifts shared with Lolly's Hearth; UBC meetings hidden",
+  "releaseNotes": "Share Alexa's work shifts, hide UBC meetings",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-26",
   "checksum": "44532ec67cae5fdadb49a5d28cfeacc1a45582b009761a051e5b048f6a385da8"
