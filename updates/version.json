@@ -1,8 +1,8 @@
 {
-  "version": "1.4.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.0",
-  "releaseNotes": "Share Alexa's work shifts, hide UBC meetings",
+  "version": "1.4.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.1",
+  "releaseNotes": "Fix: Alexa's shared work shifts now follow the Alexa chip, avatar and month dots in Lolly's Hearth",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-10-26",
-  "checksum": "44532ec67cae5fdadb49a5d28cfeacc1a45582b009761a051e5b048f6a385da8"
+  "releasedAt": "2026-10-27",
+  "checksum": "09a83c23f8f6e8a12946090a44bd39fbb6688c8fe7cf149442ebbdcb71025410"
 }
