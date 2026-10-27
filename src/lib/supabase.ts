@@ -1,3 +1,4 @@
+import { resolveSharedPeople, type SharedPerson } from './sharedPeople.ts'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { forceLocal, SUPABASE_ANON_KEY, SUPABASE_URL } from './config.ts'
 import type { Change } from './mutate.ts'
@@ -257,7 +258,7 @@ async function loadHousehold(householdId: string): Promise<Household> {
 }
 
 export async function fetchAll(householdId: string): Promise<Data> {
-  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals, syncIgnores, honeyDo] = await Promise.all([
+  const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals, syncIgnores, honeyDo, sharedPeople] = await Promise.all([
     loadHousehold(householdId),
     loadPeople(householdId),
     supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
@@ -272,18 +273,20 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadSignals(householdId),
     loadSyncIgnores(householdId),
     loadHoneyDo(householdId),
+    loadSharedEventPeople(householdId),
   ])
   const error = [chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
   noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok, signals: signals.ok })
+  const mappedPeople = people.rows.map((row) => mapPerson(row as never))
   return {
     household,
-    people: people.rows.map((row) => mapPerson(row as never)),
+    people: mappedPeople,
     chores: (chores.data ?? []).map((row) => mapChore(row as never)),
     instances: instances.rows.map((row) => mapInstance(row as never)),
     meals: meals.rows.map((row) => mapMeal(row as never)),
     groceries: (groceries.data ?? []).map((row) => mapGrocery(row as never)),
-    events: filterHiddenEvents(events.rows.map((row) => mapEvent(row as never))),
+    events: resolveSharedPeople(filterHiddenEvents(events.rows.map((row) => mapEvent(row as never))), mappedPeople, sharedPeople, householdId),
     messages: (messages.data ?? []).map((row) => mapMessage(row as never)).reverse(),
     notes: (notes.data ?? []).map((row) => mapNote(row as never)),
     reminders: (reminders.data ?? []).map((row) => mapReminder(row as never)),
@@ -293,6 +296,18 @@ export async function fetchAll(householdId: string): Promise<Data> {
     syncIgnores,
     honeyDoItems: honeyDo.items.map((row) => mapHoneyDoItem(row as never)),
     honeyDoDetails: honeyDo.details.map((row) => mapHoneyDoDetail(row as never)),
+  }
+}
+
+export async function loadSharedEventPeople(householdId: string): Promise<SharedPerson[]> {
+  try {
+    const result = await supabase.rpc('shared_event_people', { hh: householdId })
+    if (result.error || !Array.isArray(result.data)) return []
+    return (result.data as Array<{ person_id?: unknown; name?: unknown }>)
+      .filter((r) => typeof r.person_id === 'string' && typeof r.name === 'string')
+      .map((r) => ({ id: r.person_id as string, name: r.name as string }))
+  } catch {
+    return []
   }
 }
 
