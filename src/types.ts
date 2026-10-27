@@ -240,6 +240,7 @@ export type CalendarEvent = {
   ownerHouseholdId?: string
   ownerHouseholdName?: string
   personName?: string
+  sourcePersonId?: string
   source?: EventSource
   externalId?: string | null
   externalCalendarId?: string | null
