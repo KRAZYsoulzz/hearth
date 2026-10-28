@@ -134,6 +134,18 @@ The bot **MUST** check `debrief_style` and `debrief_include_tomorrow` from `hous
 3. **`debrief_include_tomorrow: true`**:
    - Append a brief "Looking ahead to tomorrow" preview at the end of the note so the house is never caught by surprise.
 
+#### Weather in the morning debrief
+Each household can have a location (`households.location_name`, `latitude`, `longitude`, `timezone`; set by the developer). Fetch today's weather with the same member credentials you use for everything else:
+```http
+GET https://hilltophearth.netlify.app/.netlify/functions/weather?household_id=<HOUSEHOLD_ID>
+Authorization: Bearer <ACCESS_TOKEN>
+apikey: <PUBLIC_KEY>
+```
+- If `available` is `true`, work `summary` into the note (e.g. "⛅ Partly cloudy · High 83°F / Low 62°F · 6% chance of rain"). Put any `alerts` up front, since a Tornado Warning matters more than the chore list. If `debrief_include_tomorrow` is true, also mention `tomorrow` (high, low, rain chance).
+- If `available` is `false` (no location yet, weather service down, anything else), say nothing about weather. **Never invent or guess the weather.**
+- Only say "no weather alerts" if `alertsChecked` is `true` and `alerts` is empty.
+- It only returns the household whose id you ask for, and only if you are a member of it.
+
 ---
 
 ### C. Honey-Do List (`honey_do_items`, `honey_do_details`)
