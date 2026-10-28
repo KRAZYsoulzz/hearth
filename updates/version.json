@@ -1,8 +1,8 @@
 {
-  "version": "1.4.2",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.2",
-  "releaseNotes": "New: today's weather (high/low, rain chance, severe alerts) in the morning brief and on Today",
+  "version": "1.4.3",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.3",
+  "releaseNotes": "Done chores now show on one line (struck through with a green ✓) in the morning note; emoji inside bullets no longer break lines.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-10-28",
-  "checksum": "ceb69ff7d282aa2bc66584ed265792b155581a4526adb9c5283dbd1c03cec7bf"
+  "checksum": "9b7c4c974526c61cedd12140211b1ce7760bca3fbb42b40252cac5a915bd9946"
 }
