@@ -8,6 +8,7 @@ import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../typ
 import { ChoreCard, CooksLine, Empty, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
+import { WeatherCard } from './WeatherCard.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
 import { blank, EventForm, fromEvent, type Draft } from './WeekView.tsx'
 
@@ -142,6 +143,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
         </div>
       )}
       <p className="date-line">{formatLong(today)}</p>
+      <WeatherCard householdId={data.household.id} />
       <section>
         <h2>From {data.household.assistantName || 'House Pip'}</h2>
         {notes.length === 0 && <Empty title="No morning note yet" body="When the house is connected, Pip can leave a debrief or a heads-up if the day bumps into itself." />}
