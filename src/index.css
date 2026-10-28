@@ -236,6 +236,20 @@ a { color: #8a4b32; }
   font-size: 1.15rem;
   line-height: 1.15;
 }
+.note-bullet-list li.is-done::before {
+  content: '✓';
+  left: 3px;
+  top: 1px;
+  color: #5f8f5b;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.45;
+}
+.note-struck {
+  text-decoration: line-through;
+  text-decoration-color: rgba(61, 44, 36, 0.45);
+  color: var(--soft);
+}
 .note-check-list li {
   display: flex;
   align-items: flex-start;

@@ -128,7 +128,7 @@ The bot **MUST** check `debrief_style` and `debrief_include_tomorrow` from `hous
 2. **`debrief_style: 'detailed'`**:
    - Provide a full rundown:
      - **No Redundant Subheadings**: When the note title is ☀️ Today's Plan – [Date], do NOT start the body with a redundant 📅 Today's Plans header; list the schedule bullets directly.
-     - 🧹 **Chores**: Who is on what.
+     - 🧹 **Chores**: Who is on what. Write each chore on its own line (`- Name`). For a chore that is already done, write it as `- ✓ ~~Sweep/Vacuum~~` (checkmark, then the name in `~~strikethrough~~`), one line per chore. Do **NOT** write `(done ☑️)` or `(done ✓)` after the name. Hearth shows done chores as a muted, struck-through line with a green ✓. (Old `(done ✓)` notes still display correctly, but write the new form.)
      - 🍽 **Dinner**: What is cooking, prep notes, dinner time.
      - 📅 **Schedule**: Today's calendar events and any overlaps.
 3. **`debrief_include_tomorrow: true`**:
