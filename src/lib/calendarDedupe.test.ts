@@ -463,6 +463,43 @@ describe('calendarDedupe pure helper', () => {
       }
     })
 
+    it('device row with changed endDate -> update (e.g. clearing outdated endDate on single-day event)', () => {
+      const existingDeviceRow: CalendarEvent = {
+        id: 'device-halloween-row',
+        title: 'Halloween',
+        personId: null,
+        startTime: null,
+        endTime: null,
+        leaveTime: null,
+        notes: '',
+        daysOfWeek: [],
+        eventDate: '2026-10-31',
+        allDay: true,
+        endDate: '2026-10-31',
+        exceptionDates: [],
+        source: 'device',
+        externalId: 'ext-halloween',
+      }
+
+      const res = checkEventDedupe(
+        {
+          externalId: 'ext-halloween',
+          title: 'Halloween',
+          eventDate: '2026-10-31',
+          startTime: null,
+          endTime: null,
+          allDay: true,
+          endDate: null,
+        },
+        [existingDeviceRow],
+        [],
+      )
+      expect(res.action).toBe('update')
+      if (res.action === 'update') {
+        expect(res.existing.id).toBe('device-halloween-row')
+      }
+    })
+
     it('ignored external id -> skip_ignored', () => {
       const manualEvent: CalendarEvent = {
         id: 'manual-work-1',

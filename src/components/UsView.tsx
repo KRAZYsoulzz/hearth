@@ -35,7 +35,7 @@ export function UsView({
   const messages = (data?.messages ?? []).filter((m) => !isPipTownReply(m.body))
 
   // Speaker & chat state
-  const [speaker, setSpeaker] = useState<string | null>(() => (typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.speaker') : null))
+  const [speaker, setSpeaker] = useState<string | null>(() => (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function' ? localStorage.getItem('hearth.speaker') : null))
   const [text, setText] = useState('')
   const threadRef = useRef<HTMLDivElement>(null)
   const [highlightId, setHighlightId] = useState<string | null>(() => (

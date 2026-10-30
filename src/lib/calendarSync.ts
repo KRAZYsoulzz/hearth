@@ -250,7 +250,7 @@ export async function syncDeviceCalendar(
           daysOfWeek: existingWithExternalId.daysOfWeek ?? [],
           eventDate,
           allDay,
-          endDate: existingWithExternalId.endDate,
+          endDate,
           exceptionDates: existingWithExternalId.exceptionDates ?? [],
           shareScope: existingWithExternalId.shareScope,
           sharedWithHouseholdId: existingWithExternalId.sharedWithHouseholdId,
@@ -266,6 +266,7 @@ export async function syncDeviceCalendar(
           existingWithExternalId.startTime = startTime
           existingWithExternalId.endTime = endTime
           existingWithExternalId.allDay = allDay
+          existingWithExternalId.endDate = endDate
           existingWithExternalId.notes = notes
           existingWithExternalId.source = 'device'
           existingWithExternalId.externalId = externalId
