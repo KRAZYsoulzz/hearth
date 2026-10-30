@@ -165,10 +165,13 @@ export function checkEventDedupe(
     const existEnd = existing.allDay ? null : cleanTime(existing.endTime)
     const candDate = cleanDate(candidate.eventDate)
     const existDate = cleanDate(existing.eventDate)
+    const candEndDate = cleanDate(candidate.endDate)
+    const existEndDate = cleanDate(existing.endDate)
 
     const changed =
       cleanTitle(existing.title) !== cleanTitle(candidate.title) ||
       existDate !== candDate ||
+      existEndDate !== candEndDate ||
       existStart !== candStart ||
       existEnd !== candEnd ||
       Boolean(existing.allDay) !== Boolean(candidate.allDay) ||
