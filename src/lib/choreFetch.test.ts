@@ -96,11 +96,34 @@ describe('chore row fetch and map', () => {
     expect(mapChore(loaded.data?.[0] as never).daysOfWeek).toBeNull()
   })
 
+  it('accepts quoted Postgres missing-column errors only for days_of_week', async () => {
+    const quoted = [
+      'column "days_of_week" does not exist',
+      'column "chores"."days_of_week" does not exist',
+    ]
+    for (const message of quoted) {
+      const recorded = queryRecording(async (columns) => {
+        if (columns.includes('days_of_week')) return { data: null, error: { code: '42703', message } }
+        return {
+          data: [{ id: 'c-legacy', name: 'Dust', times_per_week: 2, duration_minutes: 10, sort_order: 0, household_id: HOUSE }],
+          error: null,
+        }
+      })
+      const loaded = await loadChoreRows(HOUSE, recorded.query)
+      expect(recorded.calls).toHaveLength(2)
+      expect(loaded.error).toBeNull()
+      expect(mapChore(loaded.data?.[0] as never).daysOfWeek).toBeNull()
+    }
+  })
+
   it('does not retry a different missing column, a permission error, or an unnamed column error', async () => {
     const cases = [
       { code: 'PGRST204', message: "Could not find the 'sort_order' column of 'chores' in the schema cache" },
       { code: '42501', message: 'permission denied for table chores' },
       { code: '42703', message: 'column does not exist' },
+      { code: '42703', message: 'column "sort_order" does not exist' },
+      { code: '42703', message: 'column "chores"."sort_order" does not exist' },
+      { code: '42501', message: 'permission denied for column "days_of_week"' },
     ]
     for (const error of cases) {
       const recorded = queryRecording(async () => ({ data: null, error }))
