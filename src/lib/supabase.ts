@@ -747,10 +747,13 @@ function withoutBook(row: Record<string, unknown>): Record<string, unknown> {
 
 function missingColumn(error: QueryError): string | null {
   const message = error.message ?? ''
-  const quoted = message.match(/'([a-z0-9_]+)' column/i)
+  const postgrest = message.match(/'([a-z0-9_]+)' column/i)
+  if (postgrest?.[1]) return postgrest[1].toLowerCase()
+  const quoted = message.match(/column\s+(?:"[a-z0-9_]+"\s*\.\s*)?"([a-z0-9_]+)"/i)
   if (quoted?.[1]) return quoted[1].toLowerCase()
-  const qualified = message.match(/column [\w."]+\.(\w+)/i)
-  return qualified?.[1]?.toLowerCase() ?? null
+  const bare = message.match(/column\s+(?:[a-z0-9_]+\.)?([a-z0-9_]+)/i)
+  if (bare?.[1] && bare[1].toLowerCase() !== 'does') return bare[1].toLowerCase()
+  return null
 }
 
 const MULTI_KEYS: Record<string, string> = {

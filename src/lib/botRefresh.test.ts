@@ -103,6 +103,38 @@ describe('bot refresh session', () => {
     expect(saved.saved).toEqual([ROTATED])
   })
 
+  it('does not reuse a consumed token when storing the rotated token fails', async () => {
+    const calls: string[] = []
+    const logs: string[] = []
+    const lock: RefreshLock = { inflight: null, rejectedToken: null }
+    let stored = SIGNUP
+    const store: SecretStore = {
+      async readRefreshToken() {
+        return stored
+      },
+      async writeRefreshToken(token: string) {
+        throw new Error(`disk full while writing ${token}`)
+      },
+    }
+    const run = () => refreshBotSession({
+      store,
+      client: client('rotate', calls),
+      lock,
+      log: (message) => logs.push(message),
+      work: async () => {
+        throw new Error('work must not run')
+      },
+    })
+    await expect(run()).rejects.toThrow('Refresh token was rotated but not stored. Not retrying.')
+    await expect(run()).rejects.toThrow('Refresh token was rejected. Not retrying.')
+    expect(calls).toEqual([SIGNUP])
+    expect(stored).toBe(SIGNUP)
+    const blob = `${logs.join('\n')}\n${String((await run().catch((error: unknown) => error)))}`
+    expect(blob).not.toContain(SIGNUP)
+    expect(blob).not.toContain(ROTATED)
+    expect(blob).not.toContain(ACCESS)
+  })
+
   it('does not retry a rejected refresh token or run household work', async () => {
     const saved = storeFrom(SIGNUP)
     const calls: string[] = []
@@ -137,6 +169,9 @@ describe('bot refresh instructions', () => {
     expect(doc).toContain('Never write a refresh token or access token to logs.')
     expect(doc).toContain('Signup creates a new user. It does not renew an existing household member.')
     expect(doc).toContain('`scheduled_date`, `meal_date`, and `note_date` are America/Chicago calendar dates')
+    expect(doc).toContain('If storing the new refresh token fails, do not send that consumed refresh token again.')
+    expect(doc).toContain('One process may hold the refresh secret. The in-memory lock only orders overlapping calls in that process. It does not coordinate another process, another computer, or a restart.')
+    expect(doc).toContain('The secret store must durably commit the new refresh token before household work. A crash after the server rotates the token and before that commit leaves the previous token dead, and this process cannot recover it.')
     expect(doc).not.toContain('Each run, refresh the token: `POST /auth/v1/token?grant_type=refresh_token`, body `{"refresh_token": "..."}`.')
   })
 })

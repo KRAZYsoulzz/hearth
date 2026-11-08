@@ -1,3 +1,8 @@
+/**
+ * Tested contract for a bot host that already holds one refresh token.
+ * The phone app does not call this. The lock only orders overlapping calls
+ * inside one process; it does not cover another process, another computer, or a restart.
+ */
 export type SecretStore = {
   readRefreshToken(): Promise<string | null>
   writeRefreshToken(token: string): Promise<void>
@@ -18,6 +23,7 @@ export type RefreshLock = {
 const processLock: RefreshLock = { inflight: null, rejectedToken: null }
 
 const REJECTED = 'Refresh token was rejected. Not retrying.'
+const NOT_STORED = 'Refresh token was rotated but not stored. Not retrying.'
 
 async function performRefresh(
   store: SecretStore,
@@ -40,7 +46,14 @@ async function performRefresh(
     log('bot refresh rejected; not retrying')
     throw new Error(REJECTED)
   }
-  await store.writeRefreshToken(response.refreshToken)
+  // The server has consumed `current`. A later caller must not send it, even when the store write fails.
+  lock.rejectedToken = current
+  try {
+    await store.writeRefreshToken(response.refreshToken)
+  } catch {
+    log('bot refresh storage failed; not retrying the previous token')
+    throw new Error(NOT_STORED)
+  }
   log('bot refresh stored')
   return response.accessToken
 }
