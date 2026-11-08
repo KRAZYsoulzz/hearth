@@ -1,4 +1,4 @@
-import { addDays, formatClock, formatMonthDay, localDateISO, weekdayIndex, WEEKDAY_SHORT } from './dates.ts'
+import { addDays, chicagoDateISO, formatClock, formatMonthDay, weekdayIndex, WEEKDAY_SHORT } from './dates.ts'
 import type { AssistantNote, CalendarEvent, Recipe, Reminder } from './types.ts'
 import { filterHiddenEvents } from './lib/hiddenEvents.ts'
 
@@ -114,7 +114,7 @@ export function visibleNotes(notes: AssistantNote[], today: string): AssistantNo
 
 export function dueReminders(reminders: Reminder[], today: string): Reminder[] {
   return reminders
-    .filter((reminder) => !reminder.done && localDateISO(new Date(reminder.dueAt)) <= today)
+    .filter((reminder) => !reminder.done && chicagoDateISO(reminder.dueAt) <= today)
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
 }
 

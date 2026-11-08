@@ -25,9 +25,9 @@ When a Grok Bot is deployed for a household, it should execute the following set
 1. **Connect as a household member (never the service role key)**:
    - Base URL: `https://esptevwgjgfvwdxwesgs.supabase.co`
    - Public key: `sb_publishable_j7d7CLZxW9KOezSpcoIbKg_kczS6szT` (safe to share)
-   - Create a bot sign-in: `POST /auth/v1/signup` with `apikey: <public key>`, body `{}`. Save the returned `refresh_token` as a secret.
-   - Join the hearth: `POST /rest/v1/rpc/join_household` with `Authorization: Bearer <access_token>`, body `{"p_passcode": "<household passcode>"}`. It returns the `household_id`.
-   - Each run, refresh the token: `POST /auth/v1/token?grant_type=refresh_token`, body `{"refresh_token": "..."}`.
+   - Create a bot sign-in once: `POST /auth/v1/signup` with `apikey: <public key>`, body `{}`. Signup creates a new user. It does not renew an existing household member. Save that response's `refresh_token` in the bot host's secret store.
+   - Join the hearth once: `POST /rest/v1/rpc/join_household` with `Authorization: Bearer <access_token>`, body `{"p_passcode": "<household passcode>"}`. It returns the `household_id` and attaches the current user. Calling it again with the same user is a no-op. Calling it after a new signup adds a different member.
+   - Renew that same user before household work: `POST /auth/v1/token?grant_type=refresh_token` with the refresh token currently in the secret store. Only one refresh may run at a time. One process may hold the refresh secret. The in-memory lock only orders overlapping calls in that process. It does not coordinate another process, another computer, or a restart. The response is a new session for that same user and includes a new `refresh_token`. The secret store must durably commit the new refresh token before household work. A crash after the server rotates the token and before that commit leaves the previous token dead, and this process cannot recover it. Save the new refresh_token before any household read or write. If storing the new refresh token fails, do not send that consumed refresh token again. Never write a refresh token or access token to logs. Do not retry a rejected refresh token. There is no documented way to mint a session for an existing member when the stored refresh token is gone.
    - Headers on every request:
      ```http
      apikey: <PUBLIC_KEY>
@@ -119,6 +119,9 @@ POST /rest/v1/assistant_notes
   "dismissed": false
 }
 ```
+
+#### Calendar dates
+`scheduled_date`, `meal_date`, and `note_date` are America/Chicago calendar dates (`YYYY-MM-DD`), not UTC dates. After about 6pm Chicago time a UTC clock is already on the next day. Use the Chicago date for those columns and for "today" when filling chores.
 
 #### Respecting Debrief Preferences:
 The bot **MUST** check `debrief_style` and `debrief_include_tomorrow` from `households`:

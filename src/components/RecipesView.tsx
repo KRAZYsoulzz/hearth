@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
-import { formatMonthDay, todayISO } from '../dates.ts'
+import { chicagoDateISO, formatMonthDay } from '../dates.ts'
 import { cookChip, prepChip, proteinLabel } from '../recipeStyle.ts'
 import { getRecipeScale, setRecipeScale } from '../lib/storage.ts'
 import { fetchSharedRecipes } from '../lib/supabase.ts'
@@ -24,7 +24,7 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
     setOpen(initialRecipeId ? { id: initialRecipeId } : null)
   }
   const [showShared, setShowShared] = useState(false)
-  const [night, setNight] = useState(todayISO)
+  const [night, setNight] = useState(chicagoDateISO)
   const [planned, setPlanned] = useState('')
   if (!data) return null
   const recipes = [...data.recipes].sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.title.localeCompare(b.title))
