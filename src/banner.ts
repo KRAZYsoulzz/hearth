@@ -1,4 +1,5 @@
 import rawManifest from './banner/manifest.json'
+import { chicagoDateISO } from './dates.ts'
 
 export interface BannerConfig {
   householdId: string
@@ -42,17 +43,7 @@ export function isBannerEnabled(householdId: string | null | undefined): boolean
 }
 
 export function getChicagoDateISO(now: Date | string | number = new Date()): string {
-  const d = now instanceof Date ? now : new Date(now)
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Chicago',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(d)
-  const year = parts.find((p) => p.type === 'year')?.value
-  const month = parts.find((p) => p.type === 'month')?.value
-  const day = parts.find((p) => p.type === 'day')?.value
-  return `${year}-${month}-${day}`
+  return chicagoDateISO(now)
 }
 
 export function pickBanner(
