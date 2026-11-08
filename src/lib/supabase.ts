@@ -261,7 +261,10 @@ export async function fetchAll(householdId: string): Promise<Data> {
   const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals, syncIgnores, honeyDo, sharedPeople] = await Promise.all([
     loadHousehold(householdId),
     loadPeople(householdId),
-    supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
+    loadChoreRows(householdId, async (columns, id) => {
+      const result = await supabase.from('chores').select(columns).eq('household_id', id).order('sort_order')
+      return { data: result.data, error: result.error }
+    }),
     loadInstances(householdId),
     supabase.from('grocery_items').select('id, name, done, sort_order').eq('household_id', householdId).order('sort_order'),
     supabase.from('messages').select('id, author_kind, person_id, author_label, body, status, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(300),
@@ -939,6 +942,19 @@ function isPermission(error: QueryError): boolean {
   const code = error.code ?? ''
   const message = (error.message ?? '').toLowerCase()
   return code === '42501' || code === '401' || code === 'PGRST301' || message.includes('permission') || message.includes('jwt')
+}
+
+export const CHORE_COLUMNS_WITH_DAYS = 'id, name, times_per_week, duration_minutes, sort_order, days_of_week'
+export const CHORE_COLUMNS_BASE = 'id, name, times_per_week, duration_minutes, sort_order'
+
+export type ChoreQueryResult = { data: unknown[] | null; error: QueryError | null }
+export type ChoreQuery = (columns: string, householdId: string) => Promise<ChoreQueryResult>
+
+export async function loadChoreRows(householdId: string, query: ChoreQuery): Promise<ChoreQueryResult> {
+  const full = await query(CHORE_COLUMNS_WITH_DAYS, householdId)
+  if (!full.error) return full
+  if (!isMissingColumn(full.error) || missingColumn(full.error) !== 'days_of_week') return full
+  return query(CHORE_COLUMNS_BASE, householdId)
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

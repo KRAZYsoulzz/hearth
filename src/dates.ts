@@ -13,6 +13,43 @@ export function todayISO(): string {
   return localDateISO(new Date())
 }
 
+export const HEARTH_TIME_ZONE = 'America/Chicago'
+
+function chicagoInstant(now: Date | string | number): Date {
+  return now instanceof Date ? now : new Date(now)
+}
+
+/** Calendar date in America/Chicago. Independent of the device time zone. */
+export function chicagoDateISO(now: Date | string | number = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: HEARTH_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(chicagoInstant(now))
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  const day = parts.find((part) => part.type === 'day')?.value
+  return `${year}-${month}-${day}`
+}
+
+export function formatChicagoHeading(now: Date | string | number = new Date()): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: HEARTH_TIME_ZONE,
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  }).format(chicagoInstant(now))
+}
+
+export function formatChicagoTime(now: Date | string | number = new Date()): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: HEARTH_TIME_ZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(chicagoInstant(now))
+}
+
 export function parseISODate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(y, m - 1, d, 12, 0, 0, 0)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { addDays, formatClock, formatDayHeading, WEEKDAY_SHORT, parseISODate } from '../dates.ts'
+import { addDays, formatChicagoHeading, formatChicagoTime, formatClock, formatDayHeading, WEEKDAY_SHORT, parseISODate } from '../dates.ts'
 import { supabase } from '../lib/supabase.ts'
 import { eventsOnDate } from '../schedule.ts'
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
@@ -229,8 +229,8 @@ export function DisplayApp() {
   }
 
   // Format clock
-  const timeFormatted = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  const dateFormatted = now.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })
+  const timeFormatted = formatChicagoTime(now)
+  const dateFormatted = formatChicagoHeading(now)
 
   if (loading) {
     return (
