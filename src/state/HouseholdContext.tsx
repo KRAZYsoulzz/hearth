@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { sundayOnOrBefore, todayISO } from '../dates.ts'
+import { chicagoDateISO, sundayOnOrBefore } from '../dates.ts'
 import { choreDays } from '../lib/choreDays.ts'
 import { choreSlots, missingWeekChores } from '../lib/dueChores.ts'
 import {
@@ -295,7 +295,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!state.data) return
-    const today = todayISO()
+    const today = chicagoDateISO()
     const weekStart = sundayOnOrBefore(today)
     const filled = getDailyFilled()
     const choreIdx = (c: Chore) => state.data?.chores.indexOf(c) ?? c.sortOrder
@@ -486,8 +486,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     addPerson: (input) => commit((data) => addPerson(data, input)),
     updatePerson: (id, patch) => commit((data) => updatePerson(data, id, patch)),
     removePerson: (id) => commit((data) => removePerson(data, id)),
-    addChore: (input) => commit((data) => addChore(data, input)),
-    updateChore: (id, input) => commit((data) => updateChore(data, id, input)),
+    addChore: (input) => commit((data) => addChore(data, input, chicagoDateISO())),
+    updateChore: (id, input) => commit((data) => updateChore(data, id, input, chicagoDateISO())),
     removeChore: (id) => commit((data) => removeChore(data, id)),
     addInstance: (choreId, date, assigneeIds) => commit((data) => addInstance(data, choreId, date, assigneeIds)),
     setInstance: (id, patch) => commit((data) => setInstance(data, id, patch)),

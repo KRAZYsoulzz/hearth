@@ -12,7 +12,7 @@ import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
 import { UsView } from './components/UsView.tsx'
 import { WeekView } from './components/WeekView.tsx'
-import { addDays, greeting, sundayOnOrBefore, todayISO } from './dates.ts'
+import { addDays, chicagoDateISO, greeting, sundayOnOrBefore } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
@@ -46,7 +46,7 @@ export default function App() {
 
 function Shell() {
   const api = useHousehold()
-  const today = todayISO()
+  const today = chicagoDateISO()
   const initialRoute = resolveTabHash(window.location.hash)
   const [tab, setTab] = useState<Tab>(initialRoute.tab)
   const [mealsSubView, setMealsSubView] = useState<MealsSubView>(initialRoute.mealsSubView ?? 'plan')
@@ -236,7 +236,7 @@ function Shell() {
   }
 
   function jumpToday() {
-    const now = todayISO()
+    const now = chicagoDateISO()
     setWeekStart(sundayOnOrBefore(now))
     setSelected(now)
   }

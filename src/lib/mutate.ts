@@ -1,4 +1,4 @@
-import { advanceDue, sundayOnOrBefore, todayISO, weekDates } from '../dates.ts'
+import { advanceDue, chicagoDateISO, sundayOnOrBefore, weekDates } from '../dates.ts'
 import { choreSlots, missingWeekChores } from './dueChores.ts'
 import { choreDays } from './choreDays.ts'
 import { findMatchingGrocery } from './groceries.ts'
@@ -210,7 +210,7 @@ export function fillDailyChores(data: Data, weekStart: string, today: string, ch
 export function addChore(
   data: Data,
   input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null },
-  today = todayISO(),
+  today = chicagoDateISO(),
 ): Result {
   const name = input.name.trim()
   if (!name || name.length > 80) return fail(data, 'Name the chore.')
@@ -254,7 +254,7 @@ export function updateChore(
   data: Data,
   id: string,
   input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null },
-  today = todayISO(),
+  today = chicagoDateISO(),
 ): Result {
   const current = data.chores.find((chore) => chore.id === id)
   if (!current) return fail(data, 'That chore is gone.')

@@ -1,8 +1,8 @@
-import { addDays, todayISO } from '../dates.ts'
+import { addDays, chicagoDateISO } from '../dates.ts'
 import type { DisplayData, DisplayPipMessage } from './types.ts'
 
 export function getDemoData(): DisplayData {
-  const today = todayISO()
+  const today = chicagoDateISO()
   return {
     today,
     household: {
