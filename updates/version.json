@@ -1,8 +1,8 @@
 {
-  "version": "1.4.3",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.3",
-  "releaseNotes": "Done chores now show on one line (struck through with a green ✓) in the morning note; emoji inside bullets no longer break lines.",
+  "version": "1.4.4",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.4",
+  "releaseNotes": "Recipes can show nutrition per serving (toggle in Options), chores remember their usual people, and daily chores fill in on their own. Adds Reconnect household assistant in Options.",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-10-28",
-  "checksum": "9b7c4c974526c61cedd12140211b1ce7760bca3fbb42b40252cac5a915bd9946"
+  "releasedAt": "2026-11-09",
+  "checksum": "c29619b6d2adae75cc67536bcfe52ab28830860aa86c1675e1b8703248ac9c1f"
 }
