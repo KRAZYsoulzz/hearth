@@ -29,7 +29,14 @@ export async function runNotifySweep(db) {
   }
 
   let sent = 0
+  const today = chicagoToday()
   for (const [householdId, devices] of grouped) {
+    try {
+      // Migration 031. Errors (e.g. not applied yet) must not stop the push sweep.
+      await db.rpc('ensure_daily_chore_instances', { p_household: householdId, p_date: today })
+    } catch {
+      // ignore
+    }
     const people = await loadPeople(db, householdId)
     sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await dueReminders(db, householdId, since), 'reminders', (row) => ({
       key: `reminder:${row.id}:${row.due_at}`,
@@ -276,6 +283,12 @@ async function freshReplies(db, householdId, since) {
   )
 }
 
+export function chicagoToday(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+  const get = (type) => parts.find((part) => part.type === type)?.value
+  return `${get('year')}-${get('month')}-${get('day')}`
+}
+
 async function freshChores(db, householdId, since) {
   const instances = await db
     .from('chore_instances')
@@ -283,10 +296,14 @@ async function freshChores(db, householdId, since) {
     .eq('household_id', householdId)
     .gte('assignee_set_at', since)
   if (instances.error) return []
-  const chores = await db.from('chores').select('id, name').eq('household_id', householdId)
+  let chores = await db.from('chores').select('id, name, assignee_ids').eq('household_id', householdId)
+  if (chores.error) chores = await db.from('chores').select('id, name').eq('household_id', householdId)
   const names = new Map((chores.data ?? []).map((chore) => [chore.id, chore.name]))
+  // Instances auto-created with a chore's usual assignees are routine, not a fresh hand-off: no push.
+  const usual = new Map((chores.data ?? []).map((chore) => [chore.id, Array.isArray(chore.assignee_ids) ? chore.assignee_ids : []]))
   return (instances.data ?? [])
     .filter((item) => item.assignee_id)
+    .filter((item) => !(usual.get(item.chore_id) ?? []).includes(item.assignee_id))
     .map((item) => ({ ...item, name: names.get(item.chore_id) ?? 'Chore' }))
 }
 

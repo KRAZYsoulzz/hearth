@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { recipePhotoUrl } from '../lib/supabase.ts'
 import { getRecipeScale, setRecipeScale, type RecipeScaleRecord } from '../lib/storage.ts'
-import { cookChip, parseCardSteps, prepChip, proteinChip, richParts, scaleIngredient, servingsChip, type RichPart } from '../recipeStyle.ts'
+import { cookChip, getNutritionItems, parseCardSteps, prepChip, proteinChip, richParts, scaleIngredient, servingsChip, type RichPart } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Recipe } from '../types.ts'
@@ -98,6 +98,8 @@ export function PipCard({
   )
 
   const protein = proteinChip(recipe.proteinNote)
+  const showNutrition = api.data?.household.showNutrition !== false
+  const nutritionItems = showNutrition ? getNutritionItems(recipe) : []
   const steps = parseCardSteps(recipe.steps)
   const footer = recipe.footer.trim() || (recipe.footer ? recipe.footer : `Made with love by ${assistant} 🧡`)
 
@@ -212,6 +214,28 @@ export function PipCard({
           {cook && <span className="pip-chip">{cook}</span>}
           {portions && <span className="pip-chip">{portions.startsWith('🍽') ? portions : `🍽 ${portions}`}</span>}
           {protein && <span className="pip-chip protein">💪 {protein}</span>}
+        </div>
+      )}
+      {showNutrition && nutritionItems.length > 0 && (
+        <div
+          className="pip-nutrition-row"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '6px',
+            margin: '4px 0 8px',
+            fontSize: '0.82rem',
+            color: 'var(--muted, #666)',
+            alignItems: 'center',
+          }}
+        >
+          <span style={{ fontWeight: 600, color: 'var(--text, #333)' }}>Per serving:</span>
+          {nutritionItems.map((item, idx) => (
+            <span key={item.key}>
+              {idx > 0 && <span style={{ opacity: 0.4, margin: '0 4px' }}>·</span>}
+              <span>{item.value}</span>
+            </span>
+          ))}
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', margin: '4px 0 8px', flexWrap: 'wrap' }}>

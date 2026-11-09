@@ -51,6 +51,7 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       debriefStyle: stored.household.debriefStyle === 'brief' ? 'brief' : 'detailed',
       debriefIncludeTomorrow: stored.household.debriefIncludeTomorrow !== false,
       honeyDoLabel: stored.household.honeyDoLabel || 'Honey-Do List',
+      showNutrition: stored.household.showNutrition !== false,
     },
     people: stored.people.map((person) => ({
       ...person,
@@ -62,7 +63,10 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
         chores: person.notify?.chores ?? DEFAULT_NOTIFY.chores,
       },
     })),
-    chores: stored.chores,
+    chores: (stored.chores ?? []).map((chore) => ({
+      ...chore,
+      assigneeIds: Array.isArray(chore.assigneeIds) ? chore.assigneeIds : [],
+    })),
     instances: stored.instances.map((item) => {
       const assigneeIds = Array.isArray(item.assigneeIds)
         ? item.assigneeIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
@@ -133,6 +137,13 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
         }) ? 'treat' : 'dinner',
       favorite: Boolean(recipe.favorite),
       isShared: Boolean(recipe.isShared),
+      calories: recipe.calories ?? null,
+      proteinG: recipe.proteinG ?? null,
+      carbsG: recipe.carbsG ?? null,
+      fatG: recipe.fatG ?? null,
+      fiberG: recipe.fiberG ?? null,
+      sugarG: recipe.sugarG ?? null,
+      sodiumMg: recipe.sodiumMg ?? null,
     })),
     pushDevices: stored.pushDevices ?? [],
     calendarFeeds: (stored.calendarFeeds ?? []).map((feed) => ({
