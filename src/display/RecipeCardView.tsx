@@ -1,4 +1,4 @@
-import { cookChip, parseCardSteps, prepChip, proteinChip, richParts, type RichPart } from '../recipeStyle.ts'
+import { cookChip, getNutritionItems, parseCardSteps, prepChip, proteinChip, richParts, type RichPart } from '../recipeStyle.ts'
 import type { DisplayRecipe } from './types.ts'
 import { RecipeQR } from './RecipeQR.tsx'
 
@@ -16,11 +16,13 @@ function Rich({ text }: { text: string }) {
 export function RecipeCardView({
   recipe,
   mode = 'preview',
+  showNutrition = true,
   onOpenFull,
   onBack,
 }: {
   recipe: DisplayRecipe
   mode?: 'preview' | 'full'
+  showNutrition?: boolean
   onOpenFull?: () => void
   onBack?: () => void
 }) {
@@ -30,6 +32,7 @@ export function RecipeCardView({
   const protein = proteinChip(recipe.protein_note)
   const steps = parseCardSteps(recipe.steps)
   const footer = recipe.footer.trim() || 'Made with love by Chef Pip 🧡'
+  const nutritionItems = showNutrition ? getNutritionItems(recipe) : []
 
   const maxPreviewIngredients = 6
   const maxPreviewSteps = 3
@@ -78,6 +81,18 @@ export function RecipeCardView({
                 {cook && <span className="pip-chip display-chip">{cook}</span>}
                 {portions && <span className="pip-chip display-chip">{portions}</span>}
                 {protein && <span className="pip-chip protein display-chip">💪 {protein}</span>}
+              </div>
+            )}
+
+            {nutritionItems.length > 0 && (
+              <div className="pip-nutrition-row display-pip-nutrition" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '6px 0 12px', fontSize: '13px', color: 'var(--display-soft, #888)' }}>
+                <span style={{ fontWeight: 600, color: 'var(--display-text, #fff)' }}>Per serving:</span>
+                {nutritionItems.map((item, idx) => (
+                  <span key={item.key}>
+                    {idx > 0 && <span style={{ opacity: 0.4, margin: '0 4px' }}>·</span>}
+                    <span>{item.value}</span>
+                  </span>
+                ))}
               </div>
             )}
 
@@ -176,6 +191,18 @@ export function RecipeCardView({
           {cook && <span className="pip-chip display-chip">{cook}</span>}
           {portions && <span className="pip-chip display-chip">{portions}</span>}
           {protein && <span className="pip-chip protein display-chip">💪 {protein}</span>}
+        </div>
+      )}
+
+      {nutritionItems.length > 0 && (
+        <div className="display-pip-nutrition-compact" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '4px 0 8px', fontSize: '12px', color: 'var(--display-soft, #888)' }}>
+          <span style={{ fontWeight: 600, color: 'var(--display-text, #fff)' }}>Per serving:</span>
+          {nutritionItems.map((item, idx) => (
+            <span key={item.key}>
+              {idx > 0 && <span style={{ opacity: 0.4, margin: '0 4px' }}>·</span>}
+              <span>{item.value}</span>
+            </span>
+          ))}
         </div>
       )}
 
