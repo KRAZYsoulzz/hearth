@@ -85,6 +85,7 @@ export type Chore = {
   timesPerWeek: number
   durationMinutes: number
   sortOrder: number
+  assigneeIds?: string[]
 }
 
 export type ChoreInstance = {
@@ -127,6 +128,13 @@ export type Recipe = {
   kind: RecipeKind
   favorite: boolean
   isShared: boolean
+  calories?: number | null
+  proteinG?: number | null
+  carbsG?: number | null
+  fatG?: number | null
+  fiberG?: number | null
+  sugarG?: number | null
+  sodiumMg?: number | null
   householdId?: string
   householdName?: string
 }
@@ -224,6 +232,7 @@ export type Household = {
   assistantName?: string
   debriefStyle?: DebriefStyle
   debriefIncludeTomorrow?: boolean
+  showNutrition?: boolean
 }
 
 export type Data = {

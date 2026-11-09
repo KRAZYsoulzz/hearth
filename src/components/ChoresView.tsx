@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { addDays, formatDayHeading } from '../dates.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import { ChoreCard, Empty, Sheet } from './bits.tsx'
+import { ChoreCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
+import type { Person } from '../types.ts'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function ChoresView({ weekStart, selected, today, onSelect, onShift, onToday, onCelebrate }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
   const data = api.data
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState({ name: '', times: 1, minutes: 30 })
+  const [draft, setDraft] = useState<{ name: string; times: number; minutes: number; assigneeIds: string[] }>({ name: '', times: 1, minutes: 30, assigneeIds: [] })
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
@@ -54,11 +55,11 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
       {available.length === 0 && <p className="quiet">Everything repeating is already on this day.</p>}
       <div className="chips">
         {available.map((chore) => (
-          <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected)}>{chore.name}</button>
+          <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected, chore.assigneeIds)}>{chore.name}</button>
         ))}
       </div>
       <Sheet open={open} title="Repeating chores" onClose={() => setOpen(false)}>
-        <form className="stack" onSubmit={(event) => { event.preventDefault(); api.addChore({ name: draft.name, timesPerWeek: draft.times, durationMinutes: draft.minutes }); setDraft({ name: '', times: 1, minutes: 30 }) }}>
+        <form className="stack" onSubmit={(event) => { event.preventDefault(); api.addChore({ name: draft.name, timesPerWeek: draft.times, durationMinutes: draft.minutes, assigneeIds: draft.assigneeIds }); setDraft({ name: '', times: 1, minutes: 30, assigneeIds: [] }) }}>
           <label>New chore
             <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Water plants" />
           </label>
@@ -70,20 +71,24 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
               <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
             </label>
           </div>
+          <div>
+            <p className="kicker" style={{ marginBottom: '4px' }}>Usual assignees</p>
+            <PersonMultiChips people={data.people} value={draft.assigneeIds} onChange={(ids) => setDraft({ ...draft, assigneeIds: ids })} emptyLabel="Anyone" />
+          </div>
           <button className="btn" type="submit">Add chore</button>
         </form>
-        {data.chores.map((chore) => <ChoreEditor key={chore.id} id={chore.id} name={chore.name} times={chore.timesPerWeek} minutes={chore.durationMinutes} />)}
+        {data.chores.map((chore) => <ChoreEditor key={chore.id} id={chore.id} name={chore.name} times={chore.timesPerWeek} minutes={chore.durationMinutes} assigneeIds={chore.assigneeIds} people={data.people} />)}
       </Sheet>
     </div>
   )
 }
 
-function ChoreEditor({ id, name, times, minutes }: { id: string; name: string; times: number; minutes: number }) {
+function ChoreEditor({ id, name, times, minutes, assigneeIds = [], people }: { id: string; name: string; times: number; minutes: number; assigneeIds?: string[]; people: Person[] }) {
   const api = useHousehold()
-  const [draft, setDraft] = useState({ name, times, minutes })
+  const [draft, setDraft] = useState({ name, times, minutes, assigneeIds })
   const [confirm, setConfirm] = useState(false)
   return (
-    <form className="card" onSubmit={(event) => { event.preventDefault(); api.updateChore(id, { name: draft.name, timesPerWeek: draft.times, durationMinutes: draft.minutes }) }}>
+    <form className="card" onSubmit={(event) => { event.preventDefault(); api.updateChore(id, { name: draft.name, timesPerWeek: draft.times, durationMinutes: draft.minutes, assigneeIds: draft.assigneeIds }) }}>
       <label>Name
         <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
       </label>
@@ -94,6 +99,10 @@ function ChoreEditor({ id, name, times, minutes }: { id: string; name: string; t
         <label>Minutes
           <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
         </label>
+      </div>
+      <div>
+        <p className="kicker" style={{ marginBottom: '4px' }}>Usual assignees</p>
+        <PersonMultiChips people={people} value={draft.assigneeIds} onChange={(ids) => setDraft({ ...draft, assigneeIds: ids })} emptyLabel="Anyone" />
       </div>
       <div className="row-actions">
         <button className="btn secondary" type="submit">Save</button>

@@ -185,6 +185,7 @@ const RECIPE_BASE = 'id, title, ingredients, steps, prep_minutes, cook_minutes, 
 const RECIPE_EXTRA = `${RECIPE_BASE}, emoji, subtitle, servings_label, protein_note, timing_label, footer`
 const RECIPE_BOOK = `${RECIPE_EXTRA}, kind, favorite`
 const RECIPE_SHARED = `${RECIPE_BOOK}, is_shared`
+const RECIPE_NUTRITION = `${RECIPE_SHARED}, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg`
 
 type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean; signals: boolean }
 let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true, signals: false }
@@ -210,7 +211,7 @@ export function onSchemaChange(listener: () => void): () => void {
 async function loadHousehold(householdId: string): Promise<Household> {
   const full = await supabase
     .from('households')
-    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, show_nutrition')
     .eq('id', householdId)
     .single()
   if (!full.error && full.data) {
@@ -220,6 +221,22 @@ async function loadHousehold(householdId: string): Promise<Household> {
       assistantName: (full.data.assistant_name as string) || 'House Pip',
       debriefStyle: (full.data.debrief_style as 'detailed' | 'brief') || 'detailed',
       debriefIncludeTomorrow: full.data.debrief_include_tomorrow !== false,
+      showNutrition: full.data.show_nutrition !== false,
+    }
+  }
+  const fallback = await supabase
+    .from('households')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow')
+    .eq('id', householdId)
+    .single()
+  if (!fallback.error && fallback.data) {
+    return {
+      id: fallback.data.id as string,
+      name: fallback.data.name as string,
+      assistantName: (fallback.data.assistant_name as string) || 'House Pip',
+      debriefStyle: (fallback.data.debrief_style as 'detailed' | 'brief') || 'detailed',
+      debriefIncludeTomorrow: fallback.data.debrief_include_tomorrow !== false,
+      showNutrition: true,
     }
   }
   const base = await supabase.from('households').select('id, name').eq('id', householdId).single()
@@ -231,6 +248,7 @@ async function loadHousehold(householdId: string): Promise<Household> {
     assistantName: 'House Pip',
     debriefStyle: 'detailed',
     debriefIncludeTomorrow: true,
+    showNutrition: true,
   }
 }
 
@@ -238,7 +256,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
   const [household, people, chores, instances, groceries, messages, notes, reminders, meals, events, recipes, signals, syncIgnores] = await Promise.all([
     loadHousehold(householdId),
     loadPeople(householdId),
-    supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order'),
+    loadChores(householdId),
     loadInstances(householdId),
     supabase.from('grocery_items').select('id, name, done, sort_order').eq('household_id', householdId).order('sort_order'),
     supabase.from('messages').select('id, author_kind, person_id, author_label, body, status, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(300),
@@ -250,13 +268,13 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadSignals(householdId),
     loadSyncIgnores(householdId),
   ])
-  const error = [chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
+  const error = [groceries, messages, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
   noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok, signals: signals.ok })
   return {
     household,
     people: people.rows.map((row) => mapPerson(row as never)),
-    chores: (chores.data ?? []).map((row) => mapChore(row as never)),
+    chores: chores.rows.map((row) => mapChore(row as never)),
     instances: instances.rows.map((row) => mapInstance(row as never)),
     meals: meals.rows.map((row) => mapMeal(row as never)),
     groceries: (groceries.data ?? []).map((row) => mapGrocery(row as never)),
@@ -269,6 +287,17 @@ export async function fetchAll(householdId: string): Promise<Data> {
     calendarFeeds: signals.feeds.map((row) => mapCalendarFeed(row as never)),
     syncIgnores,
   }
+}
+
+async function loadChores(householdId: string): Promise<{ rows: unknown[] }> {
+  const full = await supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order, assignee_ids').eq('household_id', householdId).order('sort_order')
+  if (!full.error) return { rows: full.data ?? [] }
+  if (isMissingColumn(full.error)) {
+    const base = await supabase.from('chores').select('id, name, times_per_week, duration_minutes, sort_order').eq('household_id', householdId).order('sort_order')
+    if (base.error) throw base.error
+    return { rows: base.data ?? [] }
+  }
+  throw full.error
 }
 
 async function loadPeople(householdId: string): Promise<{ rows: unknown[] }> {
@@ -484,7 +513,7 @@ async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras
 }
 
 async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
-  for (const columns of [RECIPE_SHARED, RECIPE_BOOK, RECIPE_EXTRA, RECIPE_BASE]) {
+  for (const columns of [RECIPE_NUTRITION, RECIPE_SHARED, RECIPE_BOOK, RECIPE_EXTRA, RECIPE_BASE]) {
     const result = await supabase.from('recipes').select(columns).eq('household_id', householdId)
     if (!result.error) return { rows: result.data ?? [], ok: true }
     if (isMissingRelation(result.error)) return { rows: [], ok: false }
@@ -499,7 +528,7 @@ export async function fetchSharedRecipes(_currentHouseholdId?: string): Promise<
 
     const result = await supabase
       .from('recipes')
-      .select(`${RECIPE_SHARED}, household_id, households(name)`)
+      .select(`${RECIPE_NUTRITION}, household_id, households(name)`)
       .eq('is_shared', true)
       .order('title')
     if (result.error) {
@@ -590,11 +619,17 @@ export async function applyChange(change: Change, householdId: string) {
     if (change.patch.assistantName !== undefined) patch.assistant_name = change.patch.assistantName
     if (change.patch.debriefStyle !== undefined) patch.debrief_style = change.patch.debriefStyle
     if (change.patch.debriefIncludeTomorrow !== undefined) patch.debrief_include_tomorrow = change.patch.debriefIncludeTomorrow
+    if (change.patch.showNutrition !== undefined) patch.show_nutrition = change.patch.showNutrition
     const { error } = await supabase.from('households').update(patch).eq('id', householdId)
     if (error) {
       if (isMissingColumn(error)) {
-        if (patch.name !== undefined) {
-          await supabase.from('households').update({ name: patch.name }).eq('id', householdId)
+        const fallback: Record<string, unknown> = {}
+        if (patch.name !== undefined) fallback.name = patch.name
+        if (patch.assistant_name !== undefined) fallback.assistant_name = patch.assistant_name
+        if (patch.debrief_style !== undefined) fallback.debrief_style = patch.debrief_style
+        if (patch.debrief_include_tomorrow !== undefined) fallback.debrief_include_tomorrow = patch.debrief_include_tomorrow
+        if (Object.keys(fallback).length > 0) {
+          await supabase.from('households').update(fallback).eq('id', householdId)
         }
         return
       }
@@ -618,7 +653,8 @@ const EXTRA_KEYS: Record<string, string[]> = {
   events: ['all_day', 'end_date', 'exception_dates', 'share_scope', 'shared_with_household_id', 'source', 'external_id', 'external_calendar_id'],
   meals: ['dinner_time', 'recipe_id'],
   people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
-  recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared'],
+  chores: ['assignee_ids'],
+  recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'sodium_mg'],
   messages: ['addressee'],
 }
 

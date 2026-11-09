@@ -1,5 +1,6 @@
 export type DisplayHousehold = {
   name: string
+  show_nutrition?: boolean
 }
 
 export type DisplayPerson = {
@@ -52,6 +53,13 @@ export type DisplayRecipe = {
   timing_label: string
   protein_note: string
   footer: string
+  calories?: number | null
+  protein_g?: number | null
+  carbs_g?: number | null
+  fat_g?: number | null
+  fiber_g?: number | null
+  sugar_g?: number | null
+  sodium_mg?: number | null
 }
 
 export type DisplayPipMessage = {

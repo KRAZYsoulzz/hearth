@@ -45,7 +45,7 @@ export type Change =
   | { type: 'update'; table: TableName; id: string; patch: Record<string, unknown> }
   | { type: 'delete'; table: TableName; id: string; eventId?: string; householdId?: string; match?: Record<string, unknown> }
   | { type: 'rename-household'; name: string }
-  | { type: 'update-household'; patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>> }
+  | { type: 'update-household'; patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow' | 'showNutrition'>> }
   | { type: 'see-assistant' }
   | { type: 'rpc'; fn: string; args: Record<string, unknown> }
 
@@ -72,13 +72,14 @@ export function renameHousehold(data: Data, name: string): Result {
   }
 }
 
-export function updateHouseholdSettings(data: Data, patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>>): Result {
+export function updateHouseholdSettings(data: Data, patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow' | 'showNutrition'>>): Result {
   const name = patch.name !== undefined ? patch.name.trim() : data.household.name
   if (!name || name.length > 80) return fail(data, 'Give the hearth a short name.')
   const assistantName = patch.assistantName !== undefined ? patch.assistantName.trim() : (data.household.assistantName ?? 'House Pip')
   if (!assistantName || assistantName.length > 60) return fail(data, 'Give the assistant a short name.')
   const debriefStyle = patch.debriefStyle !== undefined ? patch.debriefStyle : (data.household.debriefStyle ?? 'detailed')
   const debriefIncludeTomorrow = patch.debriefIncludeTomorrow !== undefined ? patch.debriefIncludeTomorrow : (data.household.debriefIncludeTomorrow ?? true)
+  const showNutrition = patch.showNutrition !== undefined ? patch.showNutrition : (data.household.showNutrition !== false)
 
   const household: Household = {
     ...data.household,
@@ -86,12 +87,13 @@ export function updateHouseholdSettings(data: Data, patch: Partial<Pick<Househol
     assistantName,
     debriefStyle,
     debriefIncludeTomorrow,
+    showNutrition,
   }
   return {
     data: { ...data, household },
     changes: [{
       type: 'update-household',
-      patch: { name, assistantName, debriefStyle, debriefIncludeTomorrow },
+      patch: { name, assistantName, debriefStyle, debriefIncludeTomorrow, showNutrition },
     }],
   }
 }
@@ -145,31 +147,46 @@ export function removePerson(data: Data, id: string): Result {
   }
 }
 
-export function addChore(data: Data, input: { name: string; timesPerWeek: number; durationMinutes: number }): Result {
+export function addChore(data: Data, input: { name: string; timesPerWeek: number; durationMinutes: number; assigneeIds?: string[] }): Result {
   const name = input.name.trim()
   if (!name || name.length > 80) return fail(data, 'Name the chore.')
   const times = clamp(input.timesPerWeek, 1, 14)
   const minutes = clamp(input.durationMinutes, 1, 480)
-  const chore = { id: uid(), name, timesPerWeek: times, durationMinutes: minutes, sortOrder: nextOrder(data.chores) }
+  const assigneeIds = input.assigneeIds ? input.assigneeIds.filter((id) => data.people.some((p) => p.id === id)) : []
+  const chore = { id: uid(), name, timesPerWeek: times, durationMinutes: minutes, sortOrder: nextOrder(data.chores), assigneeIds }
   return {
     data: { ...data, chores: [...data.chores, chore] },
     changes: [{ type: 'insert', table: 'chores', row: choreToRow(chore, data.household.id) }],
   }
 }
 
-export function updateChore(data: Data, id: string, input: { name: string; timesPerWeek: number; durationMinutes: number }): Result {
+export function updateChore(data: Data, id: string, input: { name: string; timesPerWeek: number; durationMinutes: number; assigneeIds?: string[] }): Result {
   const current = data.chores.find((chore) => chore.id === id)
   if (!current) return fail(data, 'That chore is gone.')
   const name = input.name.trim()
   if (!name || name.length > 80) return fail(data, 'Name the chore.')
-  const next = { ...current, name, timesPerWeek: clamp(input.timesPerWeek, 1, 14), durationMinutes: clamp(input.durationMinutes, 1, 480) }
+  const assigneeIds = input.assigneeIds !== undefined
+    ? input.assigneeIds.filter((pid) => data.people.some((p) => p.id === pid))
+    : (current.assigneeIds ?? [])
+  const next = {
+    ...current,
+    name,
+    timesPerWeek: clamp(input.timesPerWeek, 1, 14),
+    durationMinutes: clamp(input.durationMinutes, 1, 480),
+    assigneeIds,
+  }
   return {
     data: { ...data, chores: data.chores.map((chore) => (chore.id === id ? next : chore)) },
     changes: [{
       type: 'update',
       table: 'chores',
       id,
-      patch: { name: next.name, times_per_week: next.timesPerWeek, duration_minutes: next.durationMinutes },
+      patch: {
+        name: next.name,
+        times_per_week: next.timesPerWeek,
+        duration_minutes: next.durationMinutes,
+        assignee_ids: next.assigneeIds,
+      },
     }],
   }
 }
@@ -237,12 +254,56 @@ export function planWeek(data: Data, weekStart: string): Result {
   const instances = [...data.instances]
   const changes: Change[] = []
   data.chores.forEach((chore, index) => {
+    const defaultAssignees = Array.isArray(chore.assigneeIds) && chore.assigneeIds.length > 0 ? chore.assigneeIds : []
     for (const slot of spreadDays(chore.timesPerWeek, index)) {
-      const instance: ChoreInstance = { id: uid(), choreId: chore.id, date: days[slot] ?? days[0], assigneeId: null, assigneeIds: [], status: 'todo' }
+      const instance: ChoreInstance = {
+        id: uid(),
+        choreId: chore.id,
+        date: days[slot] ?? days[0],
+        assigneeId: defaultAssignees[0] ?? null,
+        assigneeIds: defaultAssignees,
+        status: 'todo',
+      }
       instances.push(instance)
       changes.push({ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) })
     }
   })
+  return { data: { ...data, instances }, changes }
+}
+
+export function ensureDailyChoreInstances(data: Data, today: string): Result {
+  const dailyChores = data.chores.filter((c) => c.timesPerWeek >= 7)
+  if (dailyChores.length === 0) return { data, changes: [] }
+
+  const instances = [...data.instances]
+  const changes: Change[] = []
+
+  for (const chore of dailyChores) {
+    const exists = instances.some((item) => item.choreId === chore.id && item.date === today)
+    if (!exists) {
+      let assignees = Array.isArray(chore.assigneeIds) && chore.assigneeIds.length > 0 ? chore.assigneeIds : []
+      if (assignees.length === 0) {
+        const latest = instances
+          .filter((item) => item.choreId === chore.id && item.assigneeIds.length > 0)
+          .sort((a, b) => b.date.localeCompare(a.date))[0]
+        if (latest) {
+          assignees = latest.assigneeIds
+        }
+      }
+      const instance: ChoreInstance = {
+        id: uid(),
+        choreId: chore.id,
+        date: today,
+        assigneeId: assignees[0] ?? null,
+        assigneeIds: assignees,
+        status: 'todo',
+      }
+      instances.push(instance)
+      changes.push({ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) })
+    }
+  }
+
+  if (changes.length === 0) return { data, changes: [] }
   return { data: { ...data, instances }, changes }
 }
 
@@ -609,6 +670,13 @@ export type RecipeInput = {
   kind?: RecipeKind
   favorite?: boolean
   isShared?: boolean
+  calories?: number | null
+  proteinG?: number | null
+  carbsG?: number | null
+  fatG?: number | null
+  fiberG?: number | null
+  sugarG?: number | null
+  sodiumMg?: number | null
 }
 
 export function saveRecipe(data: Data, input: RecipeInput): Result {
@@ -634,6 +702,13 @@ export function saveRecipe(data: Data, input: RecipeInput): Result {
   const kind: RecipeKind = input.kind ?? existing?.kind ?? 'dinner'
   const favorite = input.favorite ?? existing?.favorite ?? false
   const isShared = input.isShared ?? existing?.isShared ?? false
+  const calories = optionalInt(input.calories !== undefined ? input.calories : existing?.calories, 0, 10000)
+  const proteinG = optionalFloat(input.proteinG !== undefined ? input.proteinG : existing?.proteinG, 0, 1000)
+  const carbsG = optionalFloat(input.carbsG !== undefined ? input.carbsG : existing?.carbsG, 0, 1000)
+  const fatG = optionalFloat(input.fatG !== undefined ? input.fatG : existing?.fatG, 0, 1000)
+  const fiberG = optionalFloat(input.fiberG !== undefined ? input.fiberG : existing?.fiberG, 0, 1000)
+  const sugarG = optionalFloat(input.sugarG !== undefined ? input.sugarG : existing?.sugarG, 0, 1000)
+  const sodiumMg = optionalInt(input.sodiumMg !== undefined ? input.sodiumMg : existing?.sodiumMg, 0, 50000)
   const recipe: Recipe = {
     id: input.id ?? uid(),
     title,
@@ -653,6 +728,13 @@ export function saveRecipe(data: Data, input: RecipeInput): Result {
     kind,
     favorite,
     isShared,
+    calories,
+    proteinG,
+    carbsG,
+    fatG,
+    fiberG,
+    sugarG,
+    sodiumMg,
   }
   const recipes = existing
     ? data.recipes.map((item) => (item.id === recipe.id ? recipe : item))
@@ -730,6 +812,13 @@ function recipePatch(recipe: Recipe): Record<string, unknown> {
     kind: recipe.kind,
     favorite: recipe.favorite,
     is_shared: recipe.isShared ?? false,
+    calories: recipe.calories ?? null,
+    protein_g: recipe.proteinG ?? null,
+    carbs_g: recipe.carbsG ?? null,
+    fat_g: recipe.fatG ?? null,
+    fiber_g: recipe.fiberG ?? null,
+    sugar_g: recipe.sugarG ?? null,
+    sodium_mg: recipe.sodiumMg ?? null,
   }
 }
 
@@ -751,6 +840,20 @@ export function planRecipe(data: Data, recipeId: string, date: string): Result {
 
 function clip(value: string, max: number): string {
   return value.trim().slice(0, max)
+}
+
+function optionalInt(value: unknown, min: number, max: number): number | null {
+  if (value == null || value === '') return null
+  const num = typeof value === 'number' ? value : Number(value)
+  if (Number.isNaN(num)) return null
+  return Math.min(max, Math.max(min, Math.round(num)))
+}
+
+function optionalFloat(value: unknown, min: number, max: number): number | null {
+  if (value == null || value === '') return null
+  const num = typeof value === 'number' ? value : Number(value)
+  if (Number.isNaN(num)) return null
+  return Math.min(max, Math.max(min, Math.round(num * 10) / 10))
 }
 
 function optionalMinutes(value: number | null): number | null {

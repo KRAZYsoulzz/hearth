@@ -29,7 +29,13 @@ export async function runNotifySweep(db) {
   }
 
   let sent = 0
+  const today = new Date().toISOString().slice(0, 10)
   for (const [householdId, devices] of grouped) {
+    try {
+      await db.rpc('ensure_daily_chore_instances', { p_household: householdId, p_date: today })
+    } catch {
+      // ignore if RPC not yet applied
+    }
     const people = await loadPeople(db, householdId)
     sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await dueReminders(db, householdId, since), 'reminders', (row) => ({
       key: `reminder:${row.id}:${row.due_at}`,

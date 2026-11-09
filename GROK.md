@@ -28,6 +28,14 @@ When a Grok Bot is deployed for a household, it should execute the following set
    - Create a bot sign-in: `POST /auth/v1/signup` with `apikey: <public key>`, body `{}`. Save the returned `refresh_token` as a secret.
    - Join the hearth: `POST /rest/v1/rpc/join_household` with `Authorization: Bearer <access_token>`, body `{"p_passcode": "<household passcode>"}`. It returns the `household_id`.
    - Each run, refresh the token: `POST /auth/v1/token?grant_type=refresh_token`, body `{"refresh_token": "..."}`.
+   - 🚨 **CRITICAL: Refresh Token Rotation & Security**:
+     - Supabase **rotates refresh tokens** on every refresh call (`grant_type=refresh_token`).
+     - Every refresh response contains a brand new `refresh_token`.
+     - You **MUST save the NEW refresh token immediately** to persistent storage upon receiving the response, before performing any other operations.
+     - If saving the new refresh token fails, **STOP and HALT immediately**. Do not continue and do not attempt to reuse the previous token — Supabase flags used refresh tokens as revoked, and reusing an old one returns an `already used` rejection that breaks the session.
+     - **NEVER print or log tokens**: Never output `refresh_token` or `access_token` in console logs, error traces, or chat messages.
+   - 🔄 **Reconnecting Assistant**:
+     - If a bot's refresh token is ever lost or rejected as "already used", use the "Reconnect assistant" button in Household Settings (Options sheet) or run `node scripts/repair-bot.mjs <passcode> [household_id]`. This signs in a fresh bot user, calls `join_household`, and yields a new refresh token to provide to the bot privately without losing any messages, notes, or history.
    - Headers on every request:
      ```http
      apikey: <PUBLIC_KEY>

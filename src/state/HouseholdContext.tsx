@@ -1,6 +1,8 @@
+import { todayISO } from '../dates.ts'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   addChore,
+  ensureDailyChoreInstances,
   addGrocery,
   addInstance,
   addPerson,
@@ -69,13 +71,13 @@ type Api = State & {
   createHousehold: (name: string, passcode: string) => Promise<void>
   joinHousehold: (passcode: string) => Promise<void>
   renameHousehold: (name: string) => void
-  updateHouseholdSettings: (patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow'>>) => void
+  updateHouseholdSettings: (patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow' | 'showNutrition'>>) => void
   restoreLocal: () => void
   addPerson: (input: { name: string; color: string; avatar: AvatarId }) => void
   updatePerson: (id: string, patch: Partial<{ name: string; color: string; avatar: AvatarId }>) => void
   removePerson: (id: string) => void
-  addChore: (input: { name: string; timesPerWeek: number; durationMinutes: number }) => void
-  updateChore: (id: string, input: { name: string; timesPerWeek: number; durationMinutes: number }) => void
+  addChore: (input: { name: string; timesPerWeek: number; durationMinutes: number; assigneeIds?: string[] }) => void
+  updateChore: (id: string, input: { name: string; timesPerWeek: number; durationMinutes: number; assigneeIds?: string[] }) => void
   removeChore: (id: string) => void
   addInstance: (choreId: string, date: string, assigneeIds?: string[]) => void
   setInstance: (id: string, patch: { assigneeId?: string | null; assigneeIds?: string[]; status?: Status }) => void
@@ -236,6 +238,17 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }
     })
   }, [])
+
+  useEffect(() => {
+    if (!state.data) return
+    const today = todayISO()
+    const missing = state.data.chores.some(
+      (c) => c.timesPerWeek >= 7 && !state.data!.instances.some((i) => i.choreId === c.id && i.date === today)
+    )
+    if (missing) {
+      commit((data) => ensureDailyChoreInstances(data, today))
+    }
+  }, [state.data, commit])
 
   const adoptHousehold = useCallback(async (householdId: string) => {
     clearStoredHousehold()

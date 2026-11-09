@@ -7,6 +7,7 @@ import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
 import { Empty, Sheet } from './bits.tsx'
 import { PipCard } from './RecipeCard.tsx'
+import { RecipeEditor } from './RecipeEditor.tsx'
 
 type Filter = 'all' | 'dinner' | 'treat' | 'protein' | 'favorite'
 type Open = { id: string }
@@ -24,6 +25,7 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
     setOpen(initialRecipeId ? { id: initialRecipeId } : null)
   }
   const [showShared, setShowShared] = useState(false)
+  const [editingRecipe, setEditingRecipe] = useState<Recipe | null | undefined>(undefined)
   const [night, setNight] = useState(todayISO)
   const [planned, setPlanned] = useState('')
   if (!data) return null
@@ -36,6 +38,14 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
       <div className="section-row">
         <h2>Recipe book</h2>
         <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => setEditingRecipe(null)}
+            style={{ backgroundColor: 'var(--accent)', color: 'white' }}
+          >
+            + Add Recipe
+          </button>
           <button
             className="btn"
             type="button"
@@ -84,6 +94,7 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
             planned={planned}
             nights={data.meals.filter((meal) => meal.recipeId === reading.id).map((meal) => meal.date).sort()}
             onNight={setNight}
+            onEdit={(rec) => setEditingRecipe(rec)}
             onPlan={() => {
               const error = api.planRecipe(reading.id, night)
               if (!error) setPlanned(night)
@@ -92,6 +103,14 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
         )}
       </Sheet>
       <SharedRecipesSheet open={showShared} onClose={() => setShowShared(false)} />
+      <RecipeEditor
+        recipe={editingRecipe}
+        open={editingRecipe !== undefined}
+        onClose={() => setEditingRecipe(undefined)}
+        onSaved={(id) => {
+          if (id) setOpen({ id })
+        }}
+      />
     </div>
   )
 }
@@ -138,12 +157,13 @@ function FavoriteButton({ recipe }: { recipe: Recipe }) {
   )
 }
 
-function RecipeReader({ recipe, night, planned, nights, onNight, onPlan }: {
+function RecipeReader({ recipe, night, planned, nights, onNight, onEdit, onPlan }: {
   recipe: Recipe
   night: string
   planned: string
   nights: string[]
   onNight: (value: string) => void
+  onEdit: (recipe: Recipe) => void
   onPlan: () => void
 }) {
   const api = useHousehold()
@@ -154,8 +174,27 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onPlan }: {
   return (
     <div className="stack">
       <div className="section-row" style={{ alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <FavoriteButton recipe={recipe} />
+          <button
+            type="button"
+            className="chip"
+            onClick={() => onEdit(recipe)}
+            style={{
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              border: '1px solid var(--border, #ccc)',
+              background: 'transparent',
+              fontWeight: 500,
+              fontSize: '0.88rem',
+            }}
+          >
+            ✏️ Edit recipe
+          </button>
           <button
             type="button"
             className={`chip ${recipe.isShared ? 'is-on' : ''}`}
