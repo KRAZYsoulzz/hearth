@@ -94,6 +94,7 @@ describe('choreDays pure helpers', () => {
         durationMinutes: 15,
         sortOrder: 1,
         daysOfWeek: [1, 3, 5],
+        assigneeIds: [],
       }
       const row = choreToRow(chore, 'household-1')
       expect(row).toEqual({
@@ -104,6 +105,7 @@ describe('choreDays pure helpers', () => {
         duration_minutes: 15,
         sort_order: 1,
         days_of_week: [1, 3, 5],
+        assignee_ids: [],
       })
 
       const mapped = mapChore(row)
@@ -118,6 +120,7 @@ describe('choreDays pure helpers', () => {
         durationMinutes: 45,
         sortOrder: 0,
         daysOfWeek: null,
+        assigneeIds: [],
       }
       const row = choreToRow(chore, 'household-1')
       expect(row.days_of_week).toBeNull()

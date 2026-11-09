@@ -4,8 +4,8 @@ import { isEveryDay, toggleDay } from '../lib/choreDays.ts'
 import { choreSlots, dueChoresOn, missingWeekChores } from '../lib/dueChores.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { Chore, ChoreInstance, Data, HoneyDoDetail, HoneyDoItem } from '../types.ts'
-import { ChoreCard, Empty, Sheet } from './bits.tsx'
+import type { Chore, ChoreInstance, Data, HoneyDoDetail, HoneyDoItem, Person } from '../types.ts'
+import { ChoreCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function choresForDay(
@@ -71,7 +71,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   const api = useHousehold()
   const data = api.data
   const [open, setOpen] = useState(false)
-  const [draft, setDraft] = useState<{ name: string; days: number[]; minutes: number }>({ name: '', days: [], minutes: 30 })
+  const [draft, setDraft] = useState<{ name: string; days: number[]; minutes: number; assigneeIds: string[] }>({ name: '', days: [], minutes: 30, assigneeIds: [] })
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
@@ -115,7 +115,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
       {available.length === 0 && <p className="quiet">Everything repeating is already on this day.</p>}
       <div className="chips">
         {available.map((chore) => (
-          <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected)}>{chore.name}</button>
+          <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected, chore.assigneeIds)}>{chore.name}</button>
         ))}
       </div>
       <HoneyDoSection />
@@ -130,8 +130,9 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
               timesPerWeek: draft.days.length,
               durationMinutes: draft.minutes,
               daysOfWeek: draft.days,
+              assigneeIds: draft.assigneeIds,
             })
-            setDraft({ name: '', days: [], minutes: 30 })
+            setDraft({ name: '', days: [], minutes: 30, assigneeIds: [] })
           }}
         >
           <label>New chore
@@ -141,9 +142,13 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
           <label>Minutes
             <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
           </label>
+          <div>
+            <p className="kicker" style={{ marginBottom: '4px' }}>Usual assignees</p>
+            <PersonMultiChips people={data.people} value={draft.assigneeIds} onChange={(ids) => setDraft({ ...draft, assigneeIds: ids })} emptyLabel="Anyone" />
+          </div>
           <button className="btn" type="submit" disabled={draft.days.length === 0 || !draft.name.trim()}>Add chore</button>
         </form>
-        {data.chores.map((chore) => <ChoreEditor key={chore.id} chore={chore} />)}
+        {data.chores.map((chore) => <ChoreEditor key={chore.id} chore={chore} people={data.people} />)}
       </Sheet>
     </div>
   )
@@ -155,12 +160,14 @@ function ChoreEditor({
   name = chore?.name ?? '',
   times = chore?.timesPerWeek ?? 1,
   minutes = chore?.durationMinutes ?? 30,
+  people = [],
 }: {
   chore?: Chore
   id?: string
   name?: string
   times?: number
   minutes?: number
+  people?: Person[]
 }) {
   const api = useHousehold()
   const choreObj: Chore = chore ?? {
@@ -176,6 +183,7 @@ function ChoreEditor({
     name: choreObj.name,
     days: initialDays,
     minutes: choreObj.durationMinutes,
+    assigneeIds: choreObj.assigneeIds ?? [],
   })
   const [confirm, setConfirm] = useState(false)
   return (
@@ -189,6 +197,7 @@ function ChoreEditor({
           timesPerWeek: draft.days.length,
           durationMinutes: draft.minutes,
           daysOfWeek: draft.days,
+          assigneeIds: draft.assigneeIds,
         })
       }}
     >
@@ -199,6 +208,10 @@ function ChoreEditor({
       <label>Minutes
         <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
       </label>
+      <div>
+        <p className="kicker" style={{ marginBottom: '4px' }}>Usual assignees</p>
+        <PersonMultiChips people={people} value={draft.assigneeIds} onChange={(ids) => setDraft({ ...draft, assigneeIds: ids })} emptyLabel="Anyone" />
+      </div>
       <div className="row-actions">
         <button className="btn secondary" type="submit" disabled={draft.days.length === 0 || !draft.name.trim()}>Save</button>
         {confirm ? (

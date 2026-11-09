@@ -18,8 +18,9 @@ export function choresForToday(
   filterPersonId: string | null = null,
 ): ChoreInstance[] {
   const { instances: allChores } = dueChoresOn(data, today)
+  // A person filter shows only chores assigned to that person; unassigned chores get the "Anyone" section.
   return filterPersonId
-    ? allChores.filter((item) => item.assigneeIds.length === 0 || item.assigneeIds.includes(filterPersonId))
+    ? allChores.filter((item) => item.assigneeIds.includes(filterPersonId))
     : allChores
 }
 
@@ -49,17 +50,24 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
   const notes = visibleNotes(data.notes, today)
   const { instances: allChores } = dueChoresOn(data, today)
   const chores = choresForToday(data, today, filterPersonId)
+  // With a person filter, unassigned chores show in their own "Anyone" section.
+  const unassignedChores = filterPersonId
+    ? allChores.filter((item) => item.assigneeIds.length === 0)
+    : []
   const done = chores.filter((item) => item.status === 'done').length
+  const unassignedDone = unassignedChores.filter((item) => item.status === 'done').length
 
   const yesterday = addDays(today, -1)
   const todayChoreIds = new Set(allChores.map((item) => item.choreId))
-  const carriedChores = data.instances.filter(
-    (item) =>
-      item.date === yesterday &&
-      item.status !== 'done' &&
-      !todayChoreIds.has(item.choreId) &&
-      (!filterPersonId || item.assigneeIds.length === 0 || item.assigneeIds.includes(filterPersonId))
+  const allCarriedChores = data.instances.filter(
+    (item) => item.date === yesterday && item.status !== 'done' && !todayChoreIds.has(item.choreId)
   )
+  const carriedChores = filterPersonId
+    ? allCarriedChores.filter((item) => item.assigneeIds.includes(filterPersonId))
+    : allCarriedChores
+  const carriedUnassignedChores = filterPersonId
+    ? allCarriedChores.filter((item) => item.assigneeIds.length === 0)
+    : []
 
   const allMeals = data.meals.filter((meal) => meal.date === today)
   const meals = filterPersonId
@@ -321,6 +329,69 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
             />
           )
         })}
+        {filterPersonId && (unassignedChores.length > 0 || carriedUnassignedChores.length > 0) && (
+          <div className="stack" style={{ marginTop: '16px' }}>
+            <div className="section-row">
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-sub, #666)' }}>Anyone</h3>
+              <span>{unassignedChores.length === 0 ? '' : `${unassignedDone} of ${unassignedChores.length}`}</span>
+            </div>
+            {carriedUnassignedChores.length > 0 && (
+              <div className="card stack" style={{ background: '#fff8eb', border: '1px solid rgba(230, 180, 110, 0.4)' }}>
+                <p className="kicker">Carried over from yesterday (Anyone)</p>
+                {carriedUnassignedChores.map((inst) => {
+                  const chore = data.chores.find((c) => c.id === inst.choreId)
+                  if (!chore) return null
+                  return (
+                    <div key={inst.id} className="section-row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+                      <div>
+                        <strong>{chore.name}</strong>
+                        <span className="meta" style={{ marginLeft: '6px' }}>({chore.durationMinutes} min)</span>
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          className="chip"
+                          type="button"
+                          onClick={() => handleMoveChoreToToday(inst.id, inst.choreId, inst.assigneeIds)}
+                          style={{ padding: '5px 10px', fontSize: '0.82rem', fontWeight: 700 }}
+                        >
+                          Move to Today
+                        </button>
+                        <button
+                          className="chip"
+                          type="button"
+                          onClick={() => {
+                            api.setInstance(inst.id, { status: 'done' })
+                            onCelebrate(chore.name)
+                          }}
+                          style={{ padding: '5px 10px', fontSize: '0.82rem' }}
+                        >
+                          ✓ Done
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            {unassignedChores.map((instance) => {
+              const chore = data.chores.find((item) => item.id === instance.choreId)
+              if (!chore) return null
+              return (
+                <ChoreCard
+                  key={instance.id}
+                  chore={chore}
+                  instance={instance}
+                  people={data.people}
+                  onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
+                  onStatus={(status) => {
+                    api.setInstance(instance.id, { status })
+                    if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
+                  }}
+                />
+              )
+            })}
+          </div>
+        )}
       </section>
       <section>
         <div className="section-row">

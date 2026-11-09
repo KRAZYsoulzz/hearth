@@ -189,6 +189,7 @@ const RECIPE_BASE = 'id, title, ingredients, steps, prep_minutes, cook_minutes, 
 const RECIPE_EXTRA = `${RECIPE_BASE}, emoji, subtitle, servings_label, protein_note, timing_label, footer`
 const RECIPE_BOOK = `${RECIPE_EXTRA}, kind, favorite`
 const RECIPE_SHARED = `${RECIPE_BOOK}, is_shared`
+const RECIPE_NUTRITION = `${RECIPE_SHARED}, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg`
 
 type Caps = { eventExtras: boolean; mealExtras: boolean; recipes: boolean; signals: boolean }
 let caps: Caps = { eventExtras: true, mealExtras: true, recipes: true, signals: false }
@@ -214,7 +215,7 @@ export function onSchemaChange(listener: () => void): () => void {
 async function loadHousehold(householdId: string): Promise<Household> {
   const full = await supabase
     .from('households')
-    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label, show_nutrition')
     .eq('id', householdId)
     .single()
   if (!full.error && full.data) {
@@ -225,9 +226,28 @@ async function loadHousehold(householdId: string): Promise<Household> {
       debriefStyle: (full.data.debrief_style as 'detailed' | 'brief') || 'detailed',
       debriefIncludeTomorrow: full.data.debrief_include_tomorrow !== false,
       honeyDoLabel: (full.data.honey_do_label as string) || 'Honey-Do List',
+      showNutrition: full.data.show_nutrition !== false,
     }
   }
   if (!isMissingColumn(full.error)) throw full.error
+  // Migration 031 (show_nutrition) not applied yet: keep the honey-do label.
+  const withLabel = await supabase
+    .from('households')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label')
+    .eq('id', householdId)
+    .single()
+  if (!withLabel.error && withLabel.data) {
+    return {
+      id: withLabel.data.id as string,
+      name: withLabel.data.name as string,
+      assistantName: (withLabel.data.assistant_name as string) || 'House Pip',
+      debriefStyle: (withLabel.data.debrief_style as 'detailed' | 'brief') || 'detailed',
+      debriefIncludeTomorrow: withLabel.data.debrief_include_tomorrow !== false,
+      honeyDoLabel: (withLabel.data.honey_do_label as string) || 'Honey-Do List',
+      showNutrition: true,
+    }
+  }
+  if (!isMissingColumn(withLabel.error)) throw withLabel.error
   const withoutLabel = await supabase
     .from('households')
     .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow')
@@ -241,6 +261,7 @@ async function loadHousehold(householdId: string): Promise<Household> {
       debriefStyle: (withoutLabel.data.debrief_style as 'detailed' | 'brief') || 'detailed',
       debriefIncludeTomorrow: withoutLabel.data.debrief_include_tomorrow !== false,
       honeyDoLabel: 'Honey-Do List',
+      showNutrition: true,
     }
   }
   if (!isMissingColumn(withoutLabel.error)) throw withoutLabel.error
@@ -254,6 +275,7 @@ async function loadHousehold(householdId: string): Promise<Household> {
     debriefStyle: 'detailed',
     debriefIncludeTomorrow: true,
     honeyDoLabel: 'Honey-Do List',
+    showNutrition: true,
   }
 }
 
@@ -557,7 +579,7 @@ async function loadMeals(householdId: string): Promise<{ rows: unknown[]; extras
 }
 
 async function loadRecipes(householdId: string): Promise<{ rows: unknown[]; ok: boolean }> {
-  for (const columns of [RECIPE_SHARED, RECIPE_BOOK, RECIPE_EXTRA, RECIPE_BASE]) {
+  for (const columns of [RECIPE_NUTRITION, RECIPE_SHARED, RECIPE_BOOK, RECIPE_EXTRA, RECIPE_BASE]) {
     const result = await supabase.from('recipes').select(columns).eq('household_id', householdId)
     if (!result.error) return { rows: result.data ?? [], ok: true }
     if (isMissingRelation(result.error)) return { rows: [], ok: false }
@@ -572,7 +594,7 @@ export async function fetchSharedRecipes(_currentHouseholdId?: string): Promise<
 
     const result = await supabase
       .from('recipes')
-      .select(`${RECIPE_SHARED}, household_id, households(name)`)
+      .select(`${RECIPE_NUTRITION}, household_id, households(name)`)
       .eq('is_shared', true)
       .order('title')
     if (result.error) {
@@ -663,11 +685,17 @@ export async function applyChange(change: Change, householdId: string) {
     if (change.patch.assistantName !== undefined) patch.assistant_name = change.patch.assistantName
     if (change.patch.debriefStyle !== undefined) patch.debrief_style = change.patch.debriefStyle
     if (change.patch.debriefIncludeTomorrow !== undefined) patch.debrief_include_tomorrow = change.patch.debriefIncludeTomorrow
+    if (change.patch.showNutrition !== undefined) patch.show_nutrition = change.patch.showNutrition
     const { error } = await supabase.from('households').update(patch).eq('id', householdId)
     if (error) {
       if (isMissingColumn(error)) {
-        if (patch.name !== undefined) {
-          await supabase.from('households').update({ name: patch.name }).eq('id', householdId)
+        const fallback: Record<string, unknown> = {}
+        if (patch.name !== undefined) fallback.name = patch.name
+        if (patch.assistant_name !== undefined) fallback.assistant_name = patch.assistant_name
+        if (patch.debrief_style !== undefined) fallback.debrief_style = patch.debrief_style
+        if (patch.debrief_include_tomorrow !== undefined) fallback.debrief_include_tomorrow = patch.debrief_include_tomorrow
+        if (Object.keys(fallback).length > 0) {
+          await supabase.from('households').update(fallback).eq('id', householdId)
         }
         return
       }
@@ -691,7 +719,8 @@ const EXTRA_KEYS: Record<string, string[]> = {
   events: ['all_day', 'end_date', 'exception_dates', 'share_scope', 'shared_with_household_id', 'source', 'external_id', 'external_calendar_id'],
   meals: ['dinner_time', 'recipe_id'],
   people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
-  recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared'],
+  chores: ['assignee_ids'],
+  recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'sodium_mg'],
   messages: ['addressee'],
 }
 
@@ -947,6 +976,7 @@ function isPermission(error: QueryError): boolean {
   return code === '42501' || code === '401' || code === 'PGRST301' || message.includes('permission') || message.includes('jwt')
 }
 
+export const CHORE_COLUMNS_WITH_ASSIGNEES = 'id, name, times_per_week, duration_minutes, sort_order, days_of_week, assignee_ids'
 export const CHORE_COLUMNS_WITH_DAYS = 'id, name, times_per_week, duration_minutes, sort_order, days_of_week'
 export const CHORE_COLUMNS_BASE = 'id, name, times_per_week, duration_minutes, sort_order'
 
@@ -954,6 +984,13 @@ export type ChoreQueryResult = { data: unknown[] | null; error: QueryError | nul
 export type ChoreQuery = (columns: string, householdId: string) => Promise<ChoreQueryResult>
 
 export async function loadChoreRows(householdId: string, query: ChoreQuery): Promise<ChoreQueryResult> {
+  // assignee_ids arrives with migration 031. Until it is applied, fall back to the days_of_week query.
+  const withAssignees = await query(CHORE_COLUMNS_WITH_ASSIGNEES, householdId)
+  if (!withAssignees.error) return withAssignees
+  if (!isMissingColumn(withAssignees.error)) return withAssignees
+  const missing = missingColumn(withAssignees.error)
+  if (missing === 'days_of_week') return query(CHORE_COLUMNS_BASE, householdId)
+  if (missing !== 'assignee_ids') return withAssignees
   const full = await query(CHORE_COLUMNS_WITH_DAYS, householdId)
   if (!full.error) return full
   if (!isMissingColumn(full.error) || missingColumn(full.error) !== 'days_of_week') return full

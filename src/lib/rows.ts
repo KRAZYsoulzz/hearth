@@ -88,8 +88,10 @@ export function mapChore(row: {
   duration_minutes: number
   sort_order: number
   days_of_week?: unknown
+  assignee_ids?: unknown
 }): Chore {
   const daysOfWeek = asChoreDays(row.days_of_week)
+  const assigneeIds = asTextList(row.assignee_ids)
   return {
     id: row.id,
     name: row.name,
@@ -97,6 +99,7 @@ export function mapChore(row: {
     durationMinutes: row.duration_minutes,
     sortOrder: row.sort_order,
     daysOfWeek,
+    assigneeIds,
   }
 }
 
@@ -215,6 +218,13 @@ export function mapRecipe(row: {
   is_shared?: boolean | null
   household_id?: string | null
   household_name?: string | null
+  calories?: number | null
+  protein_g?: number | null
+  carbs_g?: number | null
+  fat_g?: number | null
+  fiber_g?: number | null
+  sugar_g?: number | null
+  sodium_mg?: number | null
 }): Recipe {
   const subtitle = row.subtitle ?? ''
   const timingLabel = row.timing_label ?? ''
@@ -243,6 +253,13 @@ export function mapRecipe(row: {
     isShared: Boolean(row.is_shared),
     householdId: row.household_id ?? undefined,
     householdName: row.household_name ?? undefined,
+    calories: row.calories ?? null,
+    proteinG: row.protein_g != null ? Number(row.protein_g) : null,
+    carbsG: row.carbs_g != null ? Number(row.carbs_g) : null,
+    fatG: row.fat_g != null ? Number(row.fat_g) : null,
+    fiberG: row.fiber_g != null ? Number(row.fiber_g) : null,
+    sugarG: row.sugar_g != null ? Number(row.sugar_g) : null,
+    sodiumMg: row.sodium_mg != null ? Number(row.sodium_mg) : null,
   }
 }
 
@@ -333,6 +350,7 @@ export function choreToRow(chore: Chore, householdId: string) {
     duration_minutes: chore.durationMinutes,
     sort_order: chore.sortOrder,
     days_of_week: daysOfWeek,
+    assignee_ids: chore.assigneeIds ?? [],
   }
 }
 
@@ -418,6 +436,13 @@ export function recipeToRow(recipe: Recipe, householdId: string) {
     kind: recipe.kind,
     favorite: recipe.favorite,
     is_shared: recipe.isShared ?? false,
+    calories: recipe.calories ?? null,
+    protein_g: recipe.proteinG ?? null,
+    carbs_g: recipe.carbsG ?? null,
+    fat_g: recipe.fatG ?? null,
+    fiber_g: recipe.fiberG ?? null,
+    sugar_g: recipe.sugarG ?? null,
+    sodium_mg: recipe.sodiumMg ?? null,
   }
 }
 
