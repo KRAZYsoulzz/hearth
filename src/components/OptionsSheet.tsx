@@ -20,6 +20,7 @@ import {
   type VersionStatus,
 } from '../lib/updater.ts'
 import { PersonChips, Sheet } from './bits.tsx'
+import { repairHouseholdBot } from '../lib/botRepair.ts'
 
 export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const api = useHousehold()
@@ -32,6 +33,14 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [assistantName, setAssistantName] = useState(household?.assistantName ?? 'House Pip')
   const [debriefStyle, setDebriefStyle] = useState<'detailed' | 'brief'>(household?.debriefStyle ?? 'detailed')
   const [includeTomorrow, setIncludeTomorrow] = useState<boolean>(household?.debriefIncludeTomorrow !== false)
+  const [showNutrition, setShowNutrition] = useState<boolean>(household?.showNutrition !== false)
+
+  // Bot repair state
+  const [repairPasscode, setRepairPasscode] = useState('')
+  const [repairBusy, setRepairBusy] = useState(false)
+  const [repairError, setRepairError] = useState<string | null>(null)
+  const [repairToken, setRepairToken] = useState<string | null>(null)
+  const [tokenCopied, setTokenCopied] = useState(false)
 
   // Push Notifications State
   const [endpoint, setEndpoint] = useState<string | null>(null)
@@ -71,6 +80,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
       setAssistantName(household.assistantName ?? 'House Pip')
       setDebriefStyle(household.debriefStyle ?? 'detailed')
       setIncludeTomorrow(household.debriefIncludeTomorrow !== false)
+      setShowNutrition(household.showNutrition !== false)
     }
 
     void checkPushPermission().then(setNotificationPerm)
@@ -259,6 +269,29 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   function handleIncludeTomorrowChange(val: boolean) {
     setIncludeTomorrow(val)
     api.updateHouseholdSettings({ debriefIncludeTomorrow: val })
+  }
+
+  function handleShowNutritionChange(val: boolean) {
+    setShowNutrition(val)
+    api.updateHouseholdSettings({ showNutrition: val })
+  }
+
+  async function handleRepairBot(e: React.FormEvent) {
+    e.preventDefault()
+    setRepairBusy(true)
+    setRepairError(null)
+    setRepairToken(null)
+    try {
+      const res = await repairHouseholdBot(repairPasscode, household?.id)
+      if (!res.ok) {
+        setRepairError(res.error)
+      } else {
+        setRepairToken(res.refreshToken)
+        setRepairPasscode('')
+      }
+    } finally {
+      setRepairBusy(false)
+    }
   }
 
   return (
@@ -583,6 +616,93 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           <p className="hint" style={{ fontSize: '0.82rem' }}>
             Your Grok Bot / assistant signs morning debriefs and recipe cards with this name.
           </p>
+
+          <div
+            style={{
+              marginTop: '10px',
+              padding: '12px',
+              borderRadius: '8px',
+              background: 'var(--card-subtle, rgba(0,0,0,0.03))',
+              border: '1px solid var(--line, #eee)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div>
+              <strong style={{ fontSize: '0.9rem' }}>Reconnect household assistant</strong>
+              <p className="meta" style={{ margin: '2px 0 0' }}>
+                Lost connection or invalidated refresh token? Re-pair your Grok Bot with the hearth passcode.
+              </p>
+            </div>
+            {!repairToken ? (
+              <form
+                onSubmit={handleRepairBot}
+                style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+              >
+                <label>
+                  <span className="kicker" style={{ display: 'block', marginBottom: '4px' }}>Household Passcode</span>
+                  <input
+                    type="password"
+                    value={repairPasscode}
+                    onChange={(e) => setRepairPasscode(e.target.value)}
+                    placeholder="Enter hearth passcode"
+                    autoComplete="off"
+                  />
+                </label>
+                {repairError && <p className="error" style={{ margin: 0, fontSize: '0.85rem' }}>{repairError}</p>}
+                <button
+                  className="btn secondary"
+                  type="submit"
+                  disabled={repairBusy || repairPasscode.trim().length < 8}
+                  style={{ alignSelf: 'flex-start' }}
+                >
+                  {repairBusy ? 'Reconnecting...' : 'Reconnect assistant'}
+                </button>
+              </form>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, color: 'var(--success, #2e7d32)', fontWeight: 600, fontSize: '0.9rem' }}>
+                  ✓ Assistant reconnected!
+                </p>
+                <p className="hint" style={{ margin: 0, fontSize: '0.82rem' }}>
+                  Put this token straight into {household?.assistantName || 'your assistant'}'s secret store. It is shown once. Never paste it into chat or logs.
+                </p>
+                <div style={{ display: 'flex', gap: '6px' }}>
+                  <input
+                    type="text"
+                    readOnly
+                    value={repairToken}
+                    style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}
+                    onClick={(e) => (e.target as HTMLInputElement).select()}
+                  />
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(repairToken)
+                      setTokenCopied(true)
+                      setTimeout(() => setTokenCopied(false), 2000)
+                    }}
+                    style={{ flex: 'none', padding: '6px 14px' }}
+                  >
+                    {tokenCopied ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+                <button
+                  className="text-btn"
+                  type="button"
+                  onClick={() => {
+                    setRepairToken(null)
+                    setRepairPasscode('')
+                  }}
+                  style={{ alignSelf: 'flex-start', fontSize: '0.82rem' }}
+                >
+                  Done (clear token from screen)
+                </button>
+              </div>
+            )}
+          </div>
         </section>
 
         {/* 4. Morning Debriefs Section */}
@@ -633,6 +753,14 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           <p className="hint" style={{ fontSize: '0.85rem' }}>
             Share recipes across family hearths! Tap <strong>"🌐 Share with family"</strong> right on any recipe card, or tap <strong>"Shared Recipes"</strong> in the recipe book to copy recipes from other hearths into yours.
           </p>
+          <label className="checkline" style={{ marginTop: '6px' }}>
+            <input
+              type="checkbox"
+              checked={showNutrition}
+              onChange={(e) => handleShowNutritionChange(e.target.checked)}
+            />
+            <span>Show per-serving nutrition on recipe cards</span>
+          </label>
         </section>
 
         {/* 6. Over-The-Air (OTA) Updates Section */}

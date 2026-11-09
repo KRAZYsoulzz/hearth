@@ -469,9 +469,9 @@ export function DisplayApp() {
                         )}
                       </div>
                     </div>
-                    {tonightMeal.recipe_id && (
+                    {tonightRecipe && (
                       <div className="display-meal-qr-action">
-                        <RecipeQR recipeId={tonightMeal.recipe_id} size={50} />
+                        <RecipeQR recipeId={tonightRecipe.id} size={50} />
                         <span style={{ fontSize: '12px', fontWeight: 700, color: '#c8553d' }}>Recipe</span>
                       </div>
                     )}
@@ -511,9 +511,9 @@ export function DisplayApp() {
                           )}
                         </div>
                       </div>
-                      {meal.recipe_id && (
+                      {recipe && (
                         <div style={{ flex: 'none' }} title="Scan for recipe">
-                          <RecipeQR recipeId={meal.recipe_id} size={38} />
+                          <RecipeQR recipeId={recipe.id} size={38} />
                         </div>
                       )}
                     </div>
@@ -539,6 +539,7 @@ export function DisplayApp() {
             <RecipeCardView
               recipe={tonightRecipe}
               mode="preview"
+              showNutrition={data.household?.show_nutrition !== false}
               onOpenFull={() => setActiveOverlay({ type: 'recipe', recipe: tonightRecipe })}
             />
           </div>
@@ -561,6 +562,7 @@ export function DisplayApp() {
         <RecipeCardView
           recipe={activeOverlay.recipe}
           mode="full"
+          showNutrition={data.household?.show_nutrition !== false}
           onBack={() => setActiveOverlay(null)}
         />
       )}

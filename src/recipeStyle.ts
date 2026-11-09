@@ -197,3 +197,58 @@ export function sanitizeSharedRecipe<T extends { ingredients: string[]; steps: s
   }
 }
 
+export type NutritionItem = { key: string; label: string; value: string }
+
+export function getNutritionItems(recipe: {
+  calories?: number | null
+  proteinG?: number | null
+  carbsG?: number | null
+  fatG?: number | null
+  fiberG?: number | null
+  sugarG?: number | null
+  sodiumMg?: number | null
+  protein_g?: number | null
+  carbs_g?: number | null
+  fat_g?: number | null
+  fiber_g?: number | null
+  sugar_g?: number | null
+  sodium_mg?: number | null
+  proteinNote?: string
+  protein_note?: string
+}): NutritionItem[] {
+  const items: NutritionItem[] = []
+  const cal = recipe.calories
+  if (cal != null && cal > 0) {
+    items.push({ key: 'calories', label: 'Calories', value: `${cal} cal` })
+  }
+  const protein = recipe.proteinG ?? recipe.protein_g
+  if (protein != null && protein > 0) {
+    items.push({ key: 'protein', label: 'Protein', value: `${protein}g protein` })
+  } else {
+    const note = (recipe.proteinNote ?? recipe.protein_note ?? '').trim().replace(/^💪\s*/, '')
+    if (note) {
+      items.push({ key: 'protein_note', label: 'Protein', value: note })
+    }
+  }
+  const carbs = recipe.carbsG ?? recipe.carbs_g
+  if (carbs != null && carbs > 0) {
+    items.push({ key: 'carbs', label: 'Carbs', value: `${carbs}g carbs` })
+  }
+  const fat = recipe.fatG ?? recipe.fat_g
+  if (fat != null && fat > 0) {
+    items.push({ key: 'fat', label: 'Fat', value: `${fat}g fat` })
+  }
+  const fiber = recipe.fiberG ?? recipe.fiber_g
+  if (fiber != null && fiber > 0) {
+    items.push({ key: 'fiber', label: 'Fiber', value: `${fiber}g fiber` })
+  }
+  const sugar = recipe.sugarG ?? recipe.sugar_g
+  if (sugar != null && sugar > 0) {
+    items.push({ key: 'sugar', label: 'Sugar', value: `${sugar}g sugar` })
+  }
+  const sodium = recipe.sodiumMg ?? recipe.sodium_mg
+  if (sodium != null && sodium > 0) {
+    items.push({ key: 'sodium', label: 'Sodium', value: `${sodium}mg sodium` })
+  }
+  return items
+}

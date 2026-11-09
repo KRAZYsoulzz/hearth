@@ -43,7 +43,7 @@ describe('chore row fetch and map', () => {
     const loaded = await loadChoreRows(HOUSE, recorded.query)
 
     expect(recorded.calls).toEqual([
-      { columns: 'id, name, times_per_week, duration_minutes, sort_order, days_of_week', householdId: HOUSE },
+      { columns: 'id, name, times_per_week, duration_minutes, sort_order, days_of_week, assignee_ids', householdId: HOUSE },
     ])
     const chore = mapChore(loaded.data?.[0] as never)
     expect([...(chore.daysOfWeek ?? [])].sort((a, b) => a - b)).toEqual([1, 3, 5])
@@ -89,11 +89,31 @@ describe('chore row fetch and map', () => {
     })
     const loaded = await loadChoreRows(HOUSE, recorded.query)
     expect(recorded.calls.map((call) => call.columns)).toEqual([
-      'id, name, times_per_week, duration_minutes, sort_order, days_of_week',
+      'id, name, times_per_week, duration_minutes, sort_order, days_of_week, assignee_ids',
       'id, name, times_per_week, duration_minutes, sort_order',
     ])
     expect(recorded.calls.every((call) => call.householdId === HOUSE)).toBe(true)
     expect(mapChore(loaded.data?.[0] as never).daysOfWeek).toBeNull()
+  })
+
+  it('falls back to the days_of_week query when only assignee_ids is missing (migration 031 not applied)', async () => {
+    const recorded = queryRecording(async (columns) => {
+      if (columns.includes('assignee_ids')) {
+        return { data: null, error: { code: '42703', message: 'column chores.assignee_ids does not exist' } }
+      }
+      return {
+        data: [{ id: 'c-bed', name: 'Make Bed', times_per_week: 7, duration_minutes: 10, sort_order: 0, days_of_week: [0, 1, 2, 3, 4, 5, 6], household_id: HOUSE }],
+        error: null,
+      }
+    })
+    const loaded = await loadChoreRows(HOUSE, recorded.query)
+    expect(recorded.calls.map((call) => call.columns)).toEqual([
+      'id, name, times_per_week, duration_minutes, sort_order, days_of_week, assignee_ids',
+      'id, name, times_per_week, duration_minutes, sort_order, days_of_week',
+    ])
+    const chore = mapChore(loaded.data?.[0] as never)
+    expect(chore.daysOfWeek).toEqual([0, 1, 2, 3, 4, 5, 6])
+    expect(chore.assigneeIds).toEqual([])
   })
 
   it('accepts quoted Postgres missing-column errors only for days_of_week', async () => {
