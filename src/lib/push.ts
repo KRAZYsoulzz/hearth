@@ -73,9 +73,17 @@ export async function subscribeThisPhone(): Promise<PushKeys | { error: string }
 
       const token = await new Promise<string>((resolve, reject) => {
         let settled = false
+        let regHandle: { remove: () => Promise<void> } | null = null
+        let errHandle: { remove: () => Promise<void> } | null = null
+        const cleanup = () => {
+          clearTimeout(timer)
+          void regHandle?.remove().catch(() => {})
+          void errHandle?.remove().catch(() => {})
+        }
         const timer = setTimeout(() => {
           if (!settled) {
             settled = true
+            cleanup()
             reject(new Error('Timed out waiting for Firebase push token.'))
           }
         }, 12000)
@@ -83,17 +91,23 @@ export async function subscribeThisPhone(): Promise<PushKeys | { error: string }
         void PushNotifications.addListener('registration', (t) => {
           if (!settled) {
             settled = true
-            clearTimeout(timer)
+            cleanup()
             resolve(t.value)
           }
+        }).then((h) => {
+          if (settled) void h.remove().catch(() => {})
+          else regHandle = h
         })
 
         void PushNotifications.addListener('registrationError', (err) => {
           if (!settled) {
             settled = true
-            clearTimeout(timer)
+            cleanup()
             reject(new Error(err.error || 'Failed to register with Firebase FCM'))
           }
+        }).then((h) => {
+          if (settled) void h.remove().catch(() => {})
+          else errHandle = h
         })
 
         void PushNotifications.register()

@@ -7,7 +7,9 @@ import { Face, PersonMark } from './Face.tsx'
 
 export function Sheet({ open, title, hideTitle = false, onClose, children }: { open: boolean; title: string; hideTitle?: boolean; onClose: () => void; children: ReactNode }) {
   const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!open) return

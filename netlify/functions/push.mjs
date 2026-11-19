@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { admin, getFcmAccessToken, runNotifySweep, sendFcmMessage } from './notify.mjs'
+import { admin, getFcmAccessToken, initWebPush, runNotifySweep, sendDevicePush } from './notify.mjs'
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -73,7 +73,7 @@ export default async (request) => {
 
     const { data: subscription, error: subError } = await db
       .from('push_subscriptions')
-      .select('household_id')
+      .select('id, household_id, endpoint, p256dh, auth_key')
       .eq('endpoint', endpoint)
       .maybeSingle()
 
@@ -98,7 +98,7 @@ export default async (request) => {
       )
     }
 
-    if (!endpoint.startsWith('fcm:')) {
+    if (endpoint.startsWith('capacitor://')) {
       return new Response(
         JSON.stringify({
           ok: false,
@@ -107,24 +107,33 @@ export default async (request) => {
         { status: 400, headers: CORS_HEADERS }
       )
     }
-    const fcmAuth = await getFcmAccessToken(db)
-    if (!fcmAuth) {
+
+    const payload = {
+      title: body.title || 'Hearth 🧡',
+      body: body.body || 'Push notifications are active!',
+      url: body.url || '/#today',
+    }
+    const fcmAuth = endpoint.startsWith('fcm:') ? await getFcmAccessToken(db) : null
+    const hasVapid = endpoint.startsWith('fcm:') ? false : initWebPush()
+    if (endpoint.startsWith('fcm:') && !fcmAuth) {
       return new Response(
         JSON.stringify({ ok: false, reason: 'Could not initialize Firebase FCM credentials.' }),
         { status: 500, headers: CORS_HEADERS }
       )
     }
-    const token = endpoint.slice(4)
-    const status = await sendFcmMessage(db, fcmAuth, null, token, {
-      title: body.title || 'Hearth 🧡',
-      body: body.body || 'Push notifications are active!',
-      url: body.url || '/#today',
-    })
+    if (!endpoint.startsWith('fcm:') && !hasVapid) {
+      return new Response(
+        JSON.stringify({ ok: false, reason: 'Web Push VAPID keys are not configured on Netlify.' }),
+        { status: 500, headers: CORS_HEADERS }
+      )
+    }
+
+    const status = await sendDevicePush(db, fcmAuth, hasVapid, subscription, payload)
     if (status === 'sent') {
       return new Response(JSON.stringify({ ok: true, sent: 1 }), { status: 200, headers: CORS_HEADERS })
     }
     return new Response(
-      JSON.stringify({ ok: false, reason: `FCM delivery returned: ${status}` }),
+      JSON.stringify({ ok: false, reason: `Push delivery returned: ${status}` }),
       { status: 502, headers: CORS_HEADERS }
     )
   }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { CarryView } from './components/CarryView.tsx'
@@ -16,16 +16,11 @@ import { addDays, chicagoDateISO, greeting, sundayOnOrBefore } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
-import { resolveTabHash, type MealsSubView, type MessageAddressee, type NavTab, type Tab } from './types.ts'
+import { resolveTabHash, type MealsSubView, type NavTab, type Tab } from './types.ts'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
-import { PipTownView } from './piptown/PipTownView.tsx'
-import { isPipTownHousehold } from './piptown/timeAndGate.ts'
-import { shouldShowTownTab, fetchHouseholdTownBots } from './piptown/householdTown.ts'
-import { isPipTownReply } from './piptown/reply.ts'
-import type { PipBot } from './piptown/types.ts'
 
 const TITLES: Record<Tab, string> = {
   today: 'Today',
@@ -33,7 +28,6 @@ const TITLES: Record<Tab, string> = {
   meals: 'Meals',
   week: 'Week',
   us: 'Us',
-  piptown: 'Town',
 }
 
 export default function App() {
@@ -46,9 +40,17 @@ export default function App() {
 
 function Shell() {
   const api = useHousehold()
-  const today = chicagoDateISO()
+  const [today, setToday] = useState(() => chicagoDateISO())
+  const todayRef = useRef(today)
   const initialRoute = resolveTabHash(window.location.hash)
-  const [tab, setTab] = useState<Tab>(initialRoute.tab)
+  const [composeReminder, setComposeReminder] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('compose') === 'reminder'
+    } catch {
+      return false
+    }
+  })
+  const [tab, setTab] = useState<Tab>(composeReminder ? 'today' : initialRoute.tab)
   const [mealsSubView, setMealsSubView] = useState<MealsSubView>(initialRoute.mealsSubView ?? 'plan')
   const [recipeIdFromHash, setRecipeIdFromHash] = useState<string | null>(initialRoute.recipeId ?? null)
   const [focusMessageId, setFocusMessageId] = useState<string | null>(initialRoute.messageId ?? null)
@@ -58,6 +60,47 @@ function Shell() {
   const [selected, setSelected] = useState(today)
   const [announce, setAnnounce] = useState('')
   const [celebrateCount, setCelebrateCount] = useState(0)
+  const launchSyncedHouseholdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    todayRef.current = today
+  }, [today])
+
+  useEffect(() => {
+    if (!composeReminder) return
+    try {
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('compose')) {
+        url.searchParams.delete('compose')
+        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash || '#today'}`)
+      }
+    } catch {
+      // ignore
+    }
+  }, [composeReminder])
+
+  const checkDayRollover = useCallback(() => {
+    const nowIso = chicagoDateISO()
+    if (nowIso !== todayRef.current) {
+      const prevToday = todayRef.current
+      todayRef.current = nowIso
+      setToday(nowIso)
+      setSelected((cur) => (cur === prevToday ? nowIso : cur))
+      setWeekStart((cur) => (cur === sundayOnOrBefore(prevToday) ? sundayOnOrBefore(nowIso) : cur))
+    }
+  }, [])
+
+  useEffect(() => {
+    const interval = window.setInterval(checkDayRollover, 60_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') checkDayRollover()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [checkDayRollover])
 
   const handleRoute = useCallback((rawHash: string) => {
     const hash = rawHash.replace(/^#/, '')
@@ -110,38 +153,59 @@ function Shell() {
     }
   }, [handleRoute])
 
+  const dataRef = useRef(api.data)
+  const saveEventRef = useRef(api.saveEvent)
+  const enablePushRef = useRef(api.enablePush)
+  const reloadRef = useRef(api.reload)
   useEffect(() => {
-    if (!api.data || !api.ready) return
+    dataRef.current = api.data
+    saveEventRef.current = api.saveEvent
+    enablePushRef.current = api.enablePush
+    reloadRef.current = api.reload
+  }, [api.data, api.saveEvent, api.enablePush, api.reload])
+
+  const householdId = api.data?.household.id ?? null
+
+  useEffect(() => {
+    if (!householdId || !api.ready) return
+    if (launchSyncedHouseholdRef.current === householdId) return
+    launchSyncedHouseholdRef.current = householdId
+    const snapshot = dataRef.current
+    if (!snapshot) return
     if (Capacitor.isNativePlatform()) {
       void thisPhoneEndpoint().then((ep) => {
         if (ep && ep.startsWith('capacitor://android/')) {
-          const existing = api.data?.pushDevices.find((d) => d.endpoint === ep)
+          const existing = snapshot.pushDevices.find((d) => d.endpoint === ep)
           if (existing?.personId) {
-            void api.enablePush(existing.personId)
+            void enablePushRef.current(existing.personId)
           }
         }
       })
     }
     const settings = getCalendarSettings()
     if (settings.enabled && settings.syncOnLaunch && isNativeCalendarSupported()) {
-      void syncDeviceCalendar(api.data, api.saveEvent)
+      void syncDeviceCalendar(snapshot, saveEventRef.current)
     }
-  }, [api.data, api.ready])
+  }, [householdId, api.ready])
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const sub = CapApp.addListener('appStateChange', (state) => {
-      if (state.isActive && api.data) {
-        const settings = getCalendarSettings()
-        if (settings.enabled && settings.syncOnLaunch) {
-          void syncDeviceCalendar(api.data, api.saveEvent)
+      if (state.isActive) {
+        checkDayRollover()
+        void reloadRef.current()
+        if (dataRef.current) {
+          const settings = getCalendarSettings()
+          if (settings.enabled && settings.syncOnLaunch) {
+            void syncDeviceCalendar(dataRef.current, saveEventRef.current)
+          }
         }
       }
     })
     return () => {
       void sub.then((h) => h.remove())
     }
-  }, [api.data])
+  }, [checkDayRollover])
 
   useEffect(() => {
     document.title = `Hearth · ${TITLES[tab]}`
@@ -248,63 +312,18 @@ function Shell() {
   }
 
   const data = api.data
-  const householdId = data?.household.id
-  const [householdTownBots, setHouseholdTownBots] = useState<PipBot[] | null>(null)
-
-  useEffect(() => {
-    if (!householdId) {
-      setHouseholdTownBots(null)
-      return
-    }
-    if (isPipTownHousehold(householdId)) {
-      setHouseholdTownBots(null)
-      return
-    }
-    let active = true
-    void fetchHouseholdTownBots(householdId).then((bots) => {
-      if (active) {
-        setHouseholdTownBots(bots)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [householdId])
-
-  const canShowTown = shouldShowTownTab(householdId, householdTownBots)
-
-  const currentPersonId = (() => {
-    if (!data?.people?.length) return null
-    const speaker = typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.speaker') : null
-    const person = data.people.find((p) => p.id === speaker) ?? data.people[0]
-    return person?.id ?? null
-  })()
-
-  const handleSendTownReply = useCallback(async (text: string, addressee: MessageAddressee) => {
-    if (!currentPersonId) {
-      throw new Error('Pick who is writing.')
-    }
-    const err = api.sendMessage(currentPersonId, text, addressee)
-    if (typeof err === 'string' && err) throw new Error(err)
-  }, [api, currentPersonId])
-
-  useEffect(() => {
-    if (data && tab === 'piptown' && !canShowTown) {
-      selectTab('today')
-    }
-  }, [data, tab, canShowTown])
 
   if (!api.ready) return <Loading />
   if (api.needsGate) return <Gate />
   if (!data) return <HouseholdWait notice={api.notice} />
 
   const reminderCount = dueReminders(data.reminders, today).length
-  const badge = data.messages.filter((message) => !isPipTownReply(message.body) && message.status === 'new').length + reminderCount
+  const badge = data.messages.filter((message) => message.status === 'new').length + reminderCount
   const weekProps = { weekStart, selected, today, onSelect: setSelected, onShift: shiftWeek, onToday: jumpToday }
 
   return (
     <div className="app">
-      <TabBar tab={tab} badge={badge} onChange={selectTab} householdId={data.household.id} showTown={canShowTown} />
+      <TabBar tab={tab} badge={badge} onChange={selectTab} />
       <div className="scroll">
         <HilltopBanner householdId={data.household.id} />
         <header className="top">
@@ -343,9 +362,17 @@ function Shell() {
           </p>
         )}
         <div className="panel">
-          {carry ? <CarryView onBack={() => selectTab(tab)} /> : (
+          {carry ? <CarryView onBack={() => selectTab(tab)} onOpenOptions={() => setOptionsOpen(true)} /> : (
             <>
-              {tab === 'today' && <TodayView today={today} onOpen={selectTab} onCelebrate={celebrate} />}
+              {tab === 'today' && (
+                <TodayView
+                  today={today}
+                  onOpen={selectTab}
+                  onCelebrate={celebrate}
+                  initialComposeReminder={composeReminder}
+                  onComposeHandled={() => setComposeReminder(false)}
+                />
+              )}
               {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
               {tab === 'meals' && (
                 <div className="stack">
@@ -383,19 +410,71 @@ function Shell() {
                 </div>
               )}
               {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
-              {tab === 'us' && <UsView active focusMessageId={focusMessageId} onFocusHandled={() => setFocusMessageId(null)} />}
-              {tab === 'piptown' && canShowTown && (
-                <PipTownView
-                  householdBots={householdTownBots ?? undefined}
-                  householdId={householdId ?? null}
-                  currentPersonId={currentPersonId}
-                  onSendMessage={handleSendTownReply}
-                  sendMessage={api.sendMessage}
+              {tab === 'us' && (
+                <UsView
+                  active
+                  focusMessageId={focusMessageId}
+                  onFocusHandled={() => setFocusMessageId(null)}
+                  onOpenOptions={() => setOptionsOpen(true)}
                 />
               )}
             </>
           )}
         </div>
+        {api.undo && (
+          <div
+            role="status"
+            style={{
+              position: 'fixed',
+              left: '50%',
+              bottom: 'calc(var(--tabbar-clear, 82px) + 12px)',
+              transform: 'translateX(-50%)',
+              zIndex: 90,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px',
+              background: '#2c1e16',
+              color: '#fff8ef',
+              padding: '10px 16px',
+              borderRadius: '999px',
+              boxShadow: '0 6px 20px rgba(44, 30, 22, 0.28)',
+              fontSize: '0.9rem',
+              maxWidth: 'calc(100vw - 32px)',
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{api.undo.label}</span>
+            <button
+              type="button"
+              onClick={api.undo.run}
+              style={{
+                background: 'none',
+                border: 0,
+                color: '#ffb480',
+                fontWeight: 800,
+                cursor: 'pointer',
+                padding: '2px 4px',
+                fontSize: '0.9rem',
+              }}
+            >
+              Undo
+            </button>
+            <button
+              type="button"
+              onClick={() => api.clearUndo?.()}
+              aria-label="Dismiss"
+              style={{
+                background: 'none',
+                border: 0,
+                color: 'rgba(255,248,239,0.65)',
+                cursor: 'pointer',
+                padding: '0 2px',
+                fontSize: '1rem',
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />
         <ConfettiRain trigger={celebrateCount} />

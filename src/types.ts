@@ -58,7 +58,7 @@ export type AuthorKind = 'person' | 'assistant'
 export type MessageStatus = 'new' | 'seen' | 'handled'
 export type NoteType = 'debrief' | 'conflict' | 'info'
 export type Repeat = 'none' | 'daily' | 'weekly'
-export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'us' | 'piptown'
+export type Tab = 'today' | 'chores' | 'meals' | 'week' | 'us'
 export type LegacyTab = 'recipes' | 'inbox' | 'family'
 export type NavTab = Tab | LegacyTab
 export type MealsSubView = 'plan' | 'recipes'
@@ -73,7 +73,7 @@ export type TabRoute = {
 }
 
 export function isTab(value: string): value is Tab {
-  return value === 'today' || value === 'chores' || value === 'meals' || value === 'week' || value === 'us' || value === 'piptown'
+  return value === 'today' || value === 'chores' || value === 'meals' || value === 'week' || value === 'us'
 }
 
 export function isLegacyTab(value: string): value is LegacyTab {
@@ -117,9 +117,6 @@ export function resolveTabHash(rawHash: string): TabRoute {
   }
   if (hash === 'home') {
     return { tab: 'us' }
-  }
-  if (hash === 'town' || hash === 'piptown') {
-    return { tab: 'piptown' }
   }
   if (isTab(hash)) {
     return { tab: hash }

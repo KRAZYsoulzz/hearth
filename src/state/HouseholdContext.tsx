@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { chicagoDateISO, sundayOnOrBefore } from '../dates.ts'
+import { addDays, chicagoDateISO, sundayOnOrBefore } from '../dates.ts'
 import { choreDays } from '../lib/choreDays.ts'
 import { choreSlots, missingWeekChores } from '../lib/dueChores.ts'
 import {
@@ -16,6 +16,7 @@ import {
   dismissNote,
   fillDailyChores,
   markPipSeen,
+  moveInstanceToDate,
   planWeek,
   removeChore,
   addIngredientsToGroceries,
@@ -50,6 +51,7 @@ import {
   toggleHoneyDoItem,
   updateCalendarFeed,
   updateChore,
+  updateGrocery,
   updateHoneyDoNotes,
   updatePerson,
   type EventInput,
@@ -74,9 +76,13 @@ type State = {
   data: Data | null
 }
 
+export type UndoItem = { label: string; run: () => void }
+
 export type Api = State & {
   status: string | null
   setStatus: (value: string | null) => void
+  undo?: UndoItem | null
+  clearUndo?: () => void
   clearError: () => void
   retrySync: () => void
   refresh: (force?: boolean) => void
@@ -95,11 +101,13 @@ export type Api = State & {
   addInstance: (choreId: string, date: string, assigneeIds?: string[]) => void
   setInstance: (id: string, patch: { assigneeId?: string | null; assigneeIds?: string[]; status?: Status }) => void
   removeInstance: (id: string) => void
+  moveInstanceToDate?: (id: string, date: string) => void
   planWeek: (weekStart: string, today?: string) => void
   saveMeal: (input: MealInput) => void
   removeMeal: (id: string) => void
   addGrocery: (name: string) => void
   toggleGrocery: (id: string) => void
+  updateGrocery?: (id: string, name: string) => void
   removeGrocery: (id: string) => void
   clearDoneGroceries: () => void
   addHoneyDoItem: (title: string, createdBy?: string | null) => void
@@ -119,7 +127,7 @@ export type Api = State & {
   saveRecipe: (input: RecipeInput) => string | undefined
   planRecipe: (recipeId: string, date: string) => string | undefined
   removeRecipe: (id: string) => void
-  addIngredientsToGroceries: (recipeId: string, scale?: number) => void
+  addIngredientsToGroceries: (recipeId: string, scale?: number, selectedIndices?: number[]) => void
   uploadRecipePhoto: (recipeId: string, file: File) => Promise<string>
   sendMessage: (personId: string, text: string, addressee?: MessageAddressee) => string | undefined
   setMessageStatus: (id: string, status: MessageStatus) => void
@@ -155,12 +163,18 @@ function getDailyFilled(): Set<string> {
   }
 }
 
-function recordDailyFilled(keys: string[]): void {
+function recordDailyFilled(keys: string[], minWeekStart?: string): void {
   try {
     if (typeof localStorage === 'undefined') return
     const set = getDailyFilled()
     for (const key of keys) set.add(key)
-    localStorage.setItem(DAILY_FILLED_KEY, JSON.stringify([...set]))
+    const pruned = minWeekStart
+      ? [...set].filter((key) => {
+          const weekPart = key.split(':')[1]
+          return !weekPart || weekPart >= minWeekStart
+        })
+      : [...set]
+    localStorage.setItem(DAILY_FILLED_KEY, JSON.stringify(pruned))
   } catch {
     // ignore
   }
@@ -175,9 +189,36 @@ function choreDaysKey(chore: Chore, weekStart: string, index?: number): string {
 export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial)
   const [status, setStatus] = useState<string | null>(null)
+  const [undo, setUndo] = useState<UndoItem | null>(null)
+  const undoTimerRef = useRef<number | null>(null)
   const dataRef = useRef<Data | null>(null)
   const modeRef = useRef<'local' | 'supabase'>('local')
   const queue = useRef(Promise.resolve())
+  const pendingWritesRef = useRef(0)
+  const lastLocalWriteAtRef = useRef(0)
+
+  const showUndo = useCallback((label: string, run: () => void) => {
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current)
+    setUndo({
+      label,
+      run: () => {
+        if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current)
+        undoTimerRef.current = null
+        setUndo(null)
+        run()
+      },
+    })
+    undoTimerRef.current = window.setTimeout(() => {
+      undoTimerRef.current = null
+      setUndo(null)
+    }, 6000)
+  }, [])
+
+  const clearUndo = useCallback(() => {
+    if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current)
+    undoTimerRef.current = null
+    setUndo(null)
+  }, [])
 
   const applyBoot = useCallback((result: Boot) => {
     if (result.mode === 'local') {
@@ -249,11 +290,26 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (state.mode !== 'supabase' || !state.data) return
     const id = state.data.household.id
-    return subscribe(id, () => {
+    const safeReload = () => {
       void reload(id).catch((error: unknown) => {
         setState((current) => ({ ...current, error: friendly(error) }))
       })
+    }
+    const unsub = subscribe(id, () => {
+      // Skip redundant full reload caused by our own optimistic writes echoing back
+      if (pendingWritesRef.current > 0 || Date.now() - lastLocalWriteAtRef.current < 1200) {
+        return
+      }
+      safeReload()
     })
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') safeReload()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      unsub()
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [state.mode, state.data?.household.id, reload, generation])
 
   const commit = useCallback((mutator: (data: Data) => Result): string | undefined => {
@@ -273,9 +329,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     }
     const hid = result.data.household.id
     const changes = result.changes
+    pendingWritesRef.current += 1
     queue.current = queue.current.then(async () => {
       try {
         for (const change of changes) await applyChange(change, hid)
+        lastLocalWriteAtRef.current = Date.now()
       } catch (error) {
         if (isUniqueConflict(error)) {
           return
@@ -289,6 +347,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         } catch {
           /* keep the optimistic copy */
         }
+      } finally {
+        pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1)
       }
     })
   }, [])
@@ -312,7 +372,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ...toFill.map((c) => choreDaysKey(c, weekStart, choreIdx(c))),
       ...toTopUp.map((c) => choreDaysKey(c, weekStart, choreIdx(c))),
     ]
-    recordDailyFilled(keysToRecord)
+    recordDailyFilled(keysToRecord, addDays(weekStart, -14))
 
     commit((data) => {
       let current = data
@@ -432,6 +492,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ...state,
     status,
     setStatus,
+    undo,
+    clearUndo,
     clearError: () => setState((prev) => ({ ...prev, error: null })),
     retrySync: () => {
       setState((prev) => ({ ...prev, ready: false, error: null }))
@@ -491,20 +553,64 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     removeChore: (id) => commit((data) => removeChore(data, id)),
     addInstance: (choreId, date, assigneeIds) => commit((data) => addInstance(data, choreId, date, assigneeIds)),
     setInstance: (id, patch) => commit((data) => setInstance(data, id, patch)),
-    removeInstance: (id) => commit((data) => removeInstance(data, id)),
+    removeInstance: (id) => {
+      const existing = dataRef.current?.instances.find((item) => item.id === id)
+      const chore = existing ? dataRef.current?.chores.find((c) => c.id === existing.choreId) : null
+      commit((data) => removeInstance(data, id))
+      if (existing) {
+        showUndo(`Removed ${chore?.name ?? 'chore'}`, () => {
+          commit((data) => addInstance(data, existing.choreId, existing.date, existing.assigneeIds))
+        })
+      }
+    },
+    moveInstanceToDate: (id, date) => commit((data) => moveInstanceToDate(data, id, date)),
     planWeek: (weekStart, today) => commit((data) => planWeek(data, weekStart, today)),
     saveMeal: (input) => commit((data) => saveMeal(data, input)),
-    removeMeal: (id) => commit((data) => removeMeal(data, id)),
+    removeMeal: (id) => {
+      const existing = dataRef.current?.meals.find((m) => m.id === id)
+      commit((data) => removeMeal(data, id))
+      if (existing) {
+        showUndo(`Removed ${existing.title}`, () => {
+          commit((data) => saveMeal(data, {
+            date: existing.date,
+            title: existing.title,
+            notes: existing.notes,
+            recipeUrl: existing.recipeUrl,
+            cookId: existing.cookId,
+            cookIds: existing.cookIds,
+            dinnerTime: existing.dinnerTime,
+            recipeId: existing.recipeId,
+          }))
+        })
+      }
+    },
     addGrocery: (name) => commit((data) => addGrocery(data, name)),
     toggleGrocery: (id) => commit((data) => toggleGrocery(data, id)),
-    removeGrocery: (id) => commit((data) => removeGrocery(data, id)),
+    updateGrocery: (id, name) => commit((data) => updateGrocery(data, id, name)),
+    removeGrocery: (id) => {
+      const existing = dataRef.current?.groceries.find((g) => g.id === id)
+      commit((data) => removeGrocery(data, id))
+      if (existing) {
+        showUndo(`Removed ${existing.name}`, () => {
+          commit((data) => addGrocery(data, existing.name))
+        })
+      }
+    },
     clearDoneGroceries: () => commit((data) => clearDoneGroceries(data)),
     addHoneyDoItem: (title, createdBy) => commit((data) => addHoneyDoItem(data, { title, createdBy })),
     toggleHoneyDoItem: (id) => commit((data) => toggleHoneyDoItem(data, id)),
     clearDoneHoneyDoItems: () => commit((data) => clearDoneHoneyDoItems(data)),
     updateHoneyDoNotes: (id, notes) => commit((data) => updateHoneyDoNotes(data, id, notes)),
     addHoneyDoDetail: (input) => commit((data) => addHoneyDoDetail(data, input)),
-    removeHoneyDoItem: (id) => commit((data) => removeHoneyDoItem(data, id)),
+    removeHoneyDoItem: (id) => {
+      const existing = dataRef.current?.honeyDoItems?.find((i) => i.id === id)
+      commit((data) => removeHoneyDoItem(data, id))
+      if (existing) {
+        showUndo(`Removed ${existing.title}`, () => {
+          commit((data) => addHoneyDoItem(data, { title: existing.title, createdBy: existing.createdBy ?? null }))
+        })
+      }
+    },
     removeHoneyDoDetail: (id) => commit((data) => removeHoneyDoDetail(data, id)),
     saveEvent: (input) => commit((data) => saveEvent(data, input)),
     skipEventDate: (id, date) => commit((data) => skipEventDate(data, id, date)),
@@ -516,7 +622,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     saveRecipe: (input) => commit((data) => saveRecipe(data, input)),
     planRecipe: (recipeId, date) => commit((data) => planRecipe(data, recipeId, date)),
     removeRecipe: (id) => commit((data) => removeRecipe(data, id)),
-    addIngredientsToGroceries: (recipeId, scale = 1) => commit((data) => addIngredientsToGroceries(data, recipeId, scale)),
+    addIngredientsToGroceries: (recipeId, scale = 1, selectedIndices) => commit((data) => addIngredientsToGroceries(data, recipeId, scale, selectedIndices)),
     uploadRecipePhoto: async (recipeId, file) => {
       if (file.size > 5 * 1024 * 1024) {
         const message = 'Photos need to be 5 MB or smaller.'
@@ -564,7 +670,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     updateCalendarFeed: (id, flags) => commit((data) => updateCalendarFeed(data, id, flags)),
     revokeCalendarFeed: (id) => commit((data) => revokeCalendarFeed(data, id)),
     }
-  }, [adoptHousehold, commit, refresh, reload, state, status])
+  }, [adoptHousehold, clearUndo, commit, refresh, reload, showUndo, state, status, undo])
 
   return <HouseholdContext.Provider value={api}>{children}</HouseholdContext.Provider>
 }

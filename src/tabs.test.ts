@@ -2,19 +2,19 @@ import { describe, expect, it } from 'vitest'
 import { isLegacyTab, isTab, mapLegacyHash, resolveTabHash } from './types.ts'
 
 describe('isTab', () => {
-  it('returns true for all current tabs including guarded piptown', () => {
+  it('returns true for all current tabs', () => {
     expect(isTab('today')).toBe(true)
     expect(isTab('chores')).toBe(true)
     expect(isTab('meals')).toBe(true)
     expect(isTab('week')).toBe(true)
     expect(isTab('us')).toBe(true)
-    expect(isTab('piptown')).toBe(true)
   })
 
   it('returns false for retired / legacy tabs', () => {
     expect(isTab('recipes')).toBe(false)
     expect(isTab('inbox')).toBe(false)
     expect(isTab('family')).toBe(false)
+    expect(isTab('piptown')).toBe(false)
   })
 
   it('returns false for arbitrary strings', () => {
@@ -141,13 +141,13 @@ describe('legacy-hash mapping and routing', () => {
     expect(resolveTabHash('#chores')).toEqual({ tab: 'chores' })
     expect(resolveTabHash('#week')).toEqual({ tab: 'week' })
     expect(resolveTabHash('#us')).toEqual({ tab: 'us' })
-    expect(resolveTabHash('#town')).toEqual({ tab: 'piptown' })
-    expect(resolveTabHash('#piptown')).toEqual({ tab: 'piptown' })
   })
 
-  it('falls back to today for unknown or empty hash', () => {
+  it('falls back to today for unknown, retired, or empty hash', () => {
     expect(resolveTabHash('')).toEqual({ tab: 'today' })
     expect(resolveTabHash('#')).toEqual({ tab: 'today' })
     expect(resolveTabHash('#unknown-tab')).toEqual({ tab: 'today' })
+    expect(resolveTabHash('#town')).toEqual({ tab: 'today' })
+    expect(resolveTabHash('#piptown')).toEqual({ tab: 'today' })
   })
 })

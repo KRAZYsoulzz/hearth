@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { recipePhotoUrl } from '../lib/supabase.ts'
 import { getRecipeScale, setRecipeScale, type RecipeScaleRecord } from '../lib/storage.ts'
-import { cookChip, getNutritionItems, parseCardSteps, prepChip, proteinChip, richParts, scaleIngredient, servingsChip, type RichPart } from '../recipeStyle.ts'
+import { cookChip, getNutritionItems, parseCardSteps, plainIngredient, prepChip, proteinChip, richParts, scaleIngredient, servingsChip, type RichPart } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Recipe } from '../types.ts'
@@ -25,10 +25,93 @@ export function RecipeImage({ path, alt }: { path: string; alt: string }) {
   return <img className="pip-original-img" src={src} alt={alt} />
 }
 
+const PANTRY_STAPLE_RE = /\b(salt|black pepper|kosher salt|sea salt|water|olive oil|vegetable oil|cooking spray)\b/i
+
+export function IngredientGroceryPicker({
+  recipe,
+  scale,
+  onConfirm,
+  onCancel,
+}: {
+  recipe: Recipe
+  scale: number
+  onConfirm: (selectedIndices: number[]) => void
+  onCancel: () => void
+}) {
+  const [selected, setSelected] = useState<Set<number>>(() => {
+    const next = new Set<number>()
+    recipe.ingredients.forEach((raw, idx) => {
+      if (!PANTRY_STAPLE_RE.test(plainIngredient(raw))) next.add(idx)
+    })
+    // If every ingredient matched a staple, select all so the user starts with a useful list
+    if (next.size === 0) recipe.ingredients.forEach((_, idx) => next.add(idx))
+    return next
+  })
+
+  const toggle = (idx: number) => {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(idx)) next.delete(idx)
+      else next.add(idx)
+      return next
+    })
+  }
+
+  const allSelected = selected.size === recipe.ingredients.length
+  return (
+    <div className="card stack" style={{ padding: '12px', gap: '8px', background: '#fffdfa' }}>
+      <div className="section-row" style={{ margin: 0 }}>
+        <strong style={{ fontSize: '0.9rem' }}>
+          Pick ingredients{scale !== 1 ? ` (${scale}×)` : ''}
+        </strong>
+        <button
+          type="button"
+          className="text-btn"
+          style={{ fontSize: '0.8rem' }}
+          onClick={() => {
+            if (allSelected) setSelected(new Set())
+            else setSelected(new Set(recipe.ingredients.map((_, i) => i)))
+          }}
+        >
+          {allSelected ? 'Uncheck all' : 'Select all'}
+        </button>
+      </div>
+      <p className="meta" style={{ margin: 0, fontSize: '0.78rem' }}>
+        Common pantry staples (salt, pepper, oil, water) are unchecked by default.
+      </p>
+      <div className="stack" style={{ gap: '4px', maxHeight: '220px', overflowY: 'auto' }}>
+        {recipe.ingredients.map((raw, idx) => {
+          const label = plainIngredient(scale !== 1 ? scaleIngredient(raw, scale) : raw)
+          return (
+            <label key={idx} className="checkline" style={{ fontSize: '0.88rem' }}>
+              <input type="checkbox" checked={selected.has(idx)} onChange={() => toggle(idx)} />
+              <span>{label}</span>
+            </label>
+          )
+        })}
+      </div>
+      <div className="row-actions">
+        <button
+          className="btn"
+          type="button"
+          disabled={selected.size === 0}
+          onClick={() => onConfirm([...selected].sort((a, b) => a - b))}
+        >
+          Add {selected.size} to groceries
+        </button>
+        <button className="text-btn" type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function RecipeCard({ recipe }: { recipe: Recipe; onEdit?: () => void }) {
   const api = useHousehold()
   const source = safeHttpUrl(recipe.sourceUrl)
   const [note, setNote] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
   const [scale, setScale] = useState(() => getRecipeScale(recipe.id)?.scale ?? 1)
   return (
     <div className="pip-wrap">
@@ -37,6 +120,19 @@ export function RecipeCard({ recipe }: { recipe: Recipe; onEdit?: () => void }) 
       {recipe.photoPath && <p className="pip-original-label">Original card</p>}
       {source && <a href={source} target="_blank" rel="noreferrer">Source</a>}
       {note && <p className="recipe-meta">{note}</p>}
+      {picking && recipe.ingredients.length > 0 && (
+        <IngredientGroceryPicker
+          recipe={recipe}
+          scale={scale}
+          onCancel={() => setPicking(false)}
+          onConfirm={(indices) => {
+            api.addIngredientsToGroceries(recipe.id, scale, indices)
+            setRecipeScale(recipe.id, scale)
+            setPicking(false)
+            setNote(scale === 1 ? `Added ${indices.length} ingredients to groceries.` : `Added ${indices.length} ingredients (${scale}× scale) to groceries.`)
+          }}
+        />
+      )}
       <div className="row-actions">
         <button
           type="button"
@@ -46,17 +142,15 @@ export function RecipeCard({ recipe }: { recipe: Recipe; onEdit?: () => void }) 
         >
           {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
         </button>
-        <button
-          className="text-btn"
-          type="button"
-          onClick={() => {
-            api.addIngredientsToGroceries(recipe.id, scale)
-            setRecipeScale(recipe.id, scale)
-            setNote(scale === 1 ? 'Ingredients went on the grocery list.' : `Added ingredients (${scale}× scale) to groceries.`)
-          }}
-        >
-          {scale === 1 ? 'Add ingredients' : `Add ingredients (${scale}×)`}
-        </button>
+        {recipe.ingredients.length > 0 && (
+          <button
+            className="text-btn"
+            type="button"
+            onClick={() => setPicking((v) => !v)}
+          >
+            {picking ? 'Hide list' : scale === 1 ? 'Add ingredients' : `Add ingredients (${scale}×)`}
+          </button>
+        )}
       </div>
     </div>
   )

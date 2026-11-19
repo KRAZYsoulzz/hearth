@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
 import { Sheet } from './bits.tsx'
+import { RecipeImage } from './RecipeCard.tsx'
 
 export function RecipeEditor({
   recipe,
@@ -40,12 +41,17 @@ export function RecipeEditor({
   const [steps, setSteps] = useState('')
   const [footer, setFooter] = useState('')
   const [sourceUrl, setSourceUrl] = useState('')
+  const [photoPath, setPhotoPath] = useState('')
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [draftId, setDraftId] = useState(() => recipe?.id ?? crypto.randomUUID())
   const [isShared, setIsShared] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!open) return
     setError(null)
+    setUploadingPhoto(false)
+    setDraftId(recipe?.id ?? crypto.randomUUID())
     if (recipe) {
       setTitle(recipe.title || '')
       setSubtitle(recipe.subtitle || '')
@@ -70,6 +76,7 @@ export function RecipeEditor({
       setSteps(recipe.steps || '')
       setFooter(recipe.footer || '')
       setSourceUrl(recipe.sourceUrl || '')
+      setPhotoPath(recipe.photoPath || '')
       setIsShared(Boolean(recipe.isShared))
     } else {
       setTitle('')
@@ -95,9 +102,26 @@ export function RecipeEditor({
       setSteps('')
       setFooter('')
       setSourceUrl('')
+      setPhotoPath('')
       setIsShared(false)
     }
   }, [open, recipe])
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setError(null)
+    setUploadingPhoto(true)
+    try {
+      const uploaded = await api.uploadRecipePhoto(draftId, file)
+      setPhotoPath(uploaded)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not upload photo.')
+    } finally {
+      setUploadingPhoto(false)
+      e.target.value = ''
+    }
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -116,7 +140,7 @@ export function RecipeEditor({
     }
 
     const payload = {
-      id: recipe?.id,
+      id: recipe?.id ?? draftId,
       title,
       subtitle,
       emoji,
@@ -140,7 +164,7 @@ export function RecipeEditor({
       steps,
       footer,
       sourceUrl,
-      photoPath: recipe?.photoPath || '',
+      photoPath,
       favorite: recipe?.favorite ?? false,
       isShared,
     }
@@ -151,7 +175,7 @@ export function RecipeEditor({
       return
     }
 
-    onSaved?.(recipe?.id || '')
+    onSaved?.(payload.id)
     onClose()
   }
 
@@ -275,13 +299,35 @@ export function RecipeEditor({
           <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://example.com/recipe" />
         </label>
 
+        <div className="card stack" style={{ padding: '12px', gap: '8px', background: 'var(--card-subtle, rgba(0,0,0,0.02))' }}>
+          <div className="section-row" style={{ margin: 0 }}>
+            <strong style={{ fontSize: '0.9rem' }}>Recipe photo (optional)</strong>
+            {photoPath && (
+              <button className="text-btn" type="button" onClick={() => setPhotoPath('')}>
+                Remove photo
+              </button>
+            )}
+          </div>
+          {photoPath && <RecipeImage path={photoPath} alt={title || 'Recipe photo'} />}
+          <label className="btn secondary" style={{ alignSelf: 'flex-start', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+            {uploadingPhoto ? 'Uploading…' : photoPath ? 'Replace photo' : '📷 Upload photo'}
+            <input
+              type="file"
+              accept="image/*"
+              disabled={uploadingPhoto}
+              onChange={(e) => void handlePhotoUpload(e)}
+              style={{ display: 'none' }}
+            />
+          </label>
+        </div>
+
         <label className="checkline">
           <input type="checkbox" checked={isShared} onChange={(e) => setIsShared(e.target.checked)} />
           <span>Share recipe with family hearths</span>
         </label>
 
         <div className="row-actions" style={{ marginTop: '8px' }}>
-          <button className="btn" type="submit">
+          <button className="btn" type="submit" disabled={uploadingPhoto}>
             {recipe ? 'Save changes' : 'Create recipe'}
           </button>
           <button className="text-btn" type="button" onClick={onClose}>

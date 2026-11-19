@@ -1,38 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { AVATAR_LABELS, COLORS, PICKER_AVATARS, type AvatarId } from '../types.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref, setPersonSyncPref } from '../lib/storage.ts'
-import {
-  checkOrRequestCalendarPermission,
-  fetchDeviceCalendars,
-  getCalendarSettings,
-  isNativeCalendarSupported,
-  saveCalendarSettings,
-  syncDeviceCalendar,
-  type CalendarSyncSettings,
-  type SyncResult,
-} from '../lib/calendarSync.ts'
-import { thisPhoneEndpoint } from '../lib/push.ts'
 import { formatStamp } from '../dates.ts'
 import { FamilySharePicker } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
-import { isPipTownReply } from '../piptown/reply.ts'
 
 export function UsView({
   active,
   focusMessageId,
   onFocusHandled,
+  onOpenOptions,
 }: {
   active: boolean
   focusMessageId?: string | null
   onFocusHandled?: () => void
+  onOpenOptions?: () => void
 }) {
   const api = useHousehold()
   const data = api.data
-  const messages = (data?.messages ?? []).filter((m) => !isPipTownReply(m.body))
+  const messages = useMemo(() => data?.messages ?? [], [data?.messages])
 
   // Speaker & chat state
   const [speaker, setSpeaker] = useState<string | null>(() => (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function' ? localStorage.getItem('hearth.speaker') : null))
@@ -51,18 +41,6 @@ export function UsView({
   const [name, setName] = useState('')
   const [color, setColor] = useState<string>(COLORS[1])
   const [avatar, setAvatar] = useState<AvatarId>('man')
-
-  // This phone: Push notifications state
-  const [endpoint, setEndpoint] = useState<string | null>(null)
-  const [pushBusy, setPushBusy] = useState(false)
-  const [pushStatusMsg, setPushStatusMsg] = useState<string | null>(null)
-
-  // This phone: Calendar sync state
-  const isNative = isNativeCalendarSupported()
-  const [calSettings, setCalSettings] = useState<CalendarSyncSettings>(getCalendarSettings)
-  const [hasCalPerm, setHasCalPerm] = useState<boolean | null>(null)
-  const [calSyncing, setCalSyncing] = useState(false)
-  const [calSyncMsg, setCalSyncMsg] = useState<string | null>(null)
 
   // Mark assistant messages seen when active tab
   useEffect(() => {
@@ -127,7 +105,9 @@ export function UsView({
 
   // Live refresh while messages screen is open
   const apiRef = useRef(api)
-  apiRef.current = api
+  useEffect(() => {
+    apiRef.current = api
+  }, [api])
   useEffect(() => {
     if (!active) return
 
@@ -174,109 +154,12 @@ export function UsView({
     }
   }, [active])
 
-  // Init push endpoint and calendar permissions
-  useEffect(() => {
-    void thisPhoneEndpoint().then((ep) => {
-      setEndpoint(ep)
-    })
-    if (isNative) {
-      void fetchDeviceCalendars().then((list) => {
-        setHasCalPerm(list.length > 0)
-      })
-    }
-  }, [data?.pushDevices, isNative])
-
   if (!data) return null
 
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   const chosen = speaker && people.some((person) => person.id === speaker) ? speaker : people[0]?.id ?? null
   const selectedPerson = editingPersonId ? people.find((p) => p.id === editingPersonId) : null
-  const pushDevice = data.pushDevices.find((item) => item.endpoint === endpoint)
-  const registeredPerson = people.find((p) => p.id === pushDevice?.personId)
   const isOffline = api.mode === 'local' || Boolean(api.notice)
-
-  async function handleEnablePush() {
-    if (!chosen) return
-    setPushBusy(true)
-    setPushStatusMsg(null)
-    try {
-      const err = await api.enablePush(chosen)
-      if (err) {
-        setPushStatusMsg(`Could not enable: ${err}`)
-      } else {
-        const ep = await thisPhoneEndpoint()
-        setEndpoint(ep)
-        setPushStatusMsg('✓ Notifications enabled on this phone')
-      }
-    } finally {
-      setPushBusy(false)
-    }
-  }
-
-  async function handleDisablePush() {
-    setPushBusy(true)
-    setPushStatusMsg(null)
-    try {
-      await api.disablePush()
-      setEndpoint(null)
-      setPushStatusMsg('Notifications turned off for this phone')
-    } finally {
-      setPushBusy(false)
-    }
-  }
-
-  async function handleConnectCalendar() {
-    setCalSyncing(true)
-    setCalSyncMsg(null)
-    const granted = await checkOrRequestCalendarPermission()
-    setHasCalPerm(granted)
-    if (!granted) {
-      setCalSyncing(false)
-      setCalSyncMsg('Calendar access was not granted.')
-      return
-    }
-    const next: CalendarSyncSettings = {
-      ...calSettings,
-      enabled: true,
-      preventDuplicates: true,
-      autoMatchPerson: true,
-      syncOnLaunch: true,
-    }
-    setCalSettings(next)
-    saveCalendarSettings(next)
-    if (data) {
-      const result = await syncDeviceCalendar(data, api.saveEvent, next)
-      if (result.error) {
-        setCalSyncMsg(`Connected, but sync noted: ${result.error}`)
-      } else {
-        setCalSyncMsg(`✓ Connected! Synced ${result.syncedCount} event${result.syncedCount === 1 ? '' : 's'}`)
-      }
-    }
-    setCalSyncing(false)
-  }
-
-  async function handleCalendarSyncNow() {
-    if (!data) return
-    setCalSyncing(true)
-    setCalSyncMsg(null)
-    const result: SyncResult = await syncDeviceCalendar(data, api.saveEvent, calSettings)
-    setCalSyncing(false)
-    if (result.error) {
-      setCalSyncMsg(`Error: ${result.error}`)
-    } else if (result.syncedCount === 0 && result.duplicateCount === 0) {
-      setCalSyncMsg('Up to date. No new calendar events.')
-    } else {
-      setCalSyncMsg(`✓ Synced ${result.syncedCount} new event${result.syncedCount === 1 ? '' : 's'}`)
-    }
-    setCalSettings(getCalendarSettings())
-  }
-
-  function handleDisconnectCalendar() {
-    const next = { ...calSettings, enabled: false }
-    setCalSettings(next)
-    saveCalendarSettings(next)
-    setCalSyncMsg('Calendar sync disconnected.')
-  }
 
   return (
     <div className="stack" style={{ gap: '20px' }}>
@@ -623,117 +506,24 @@ export function UsView({
           </select>
         </div>
 
-        <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '2px 0' }} />
-
-        {/* Notifications */}
-        <div className="stack" style={{ gap: '8px' }}>
-          <div className="section-row">
-            <span className="kicker" style={{ margin: 0 }}>Push notifications</span>
-            {pushDevice ? (
-              <span className="pill" style={{ color: '#2f6f46', background: '#eef8f1' }}>On</span>
-            ) : (
-              <span className="pill">Off</span>
-            )}
-          </div>
-          {pushDevice ? (
+        {onOpenOptions && (
+          <>
+            <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '2px 0' }} />
             <div className="section-row" style={{ alignItems: 'center' }}>
               <p className="meta" style={{ margin: 0 }}>
-                Alerts enabled for <strong>{registeredPerson?.name ?? 'your family'}</strong>
+                Push notifications, calendar sync &amp; household settings
               </p>
-              <button
-                className="text-btn danger"
-                type="button"
-                disabled={pushBusy}
-                onClick={handleDisablePush}
-                style={{ fontSize: '0.85rem' }}
-              >
-                {pushBusy ? 'Turning off...' : 'Turn off'}
-              </button>
-            </div>
-          ) : (
-            <div className="section-row" style={{ alignItems: 'center' }}>
-              <p className="meta" style={{ margin: 0 }}>Receive reminders and chat alerts on this device</p>
               <button
                 className="btn secondary"
                 type="button"
-                disabled={!chosen || pushBusy}
-                onClick={handleEnablePush}
+                onClick={onOpenOptions}
                 style={{ minHeight: '32px', padding: '0 12px', fontSize: '0.85rem' }}
               >
-                {pushBusy ? 'Enabling...' : 'Enable'}
+                Open Settings
               </button>
             </div>
-          )}
-          {pushStatusMsg && (
-            <p className="hint" style={{ margin: 0, fontSize: '0.8rem', color: pushStatusMsg.startsWith('Could not') ? '#a85a52' : '#2f6f62' }}>
-              {pushStatusMsg}
-            </p>
-          )}
-        </div>
-
-        <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '2px 0' }} />
-
-        {/* Calendar Sync */}
-        <div className="stack" style={{ gap: '8px' }}>
-          <div className="section-row">
-            <span className="kicker" style={{ margin: 0 }}>Device calendar sync</span>
-            {calSettings.enabled && hasCalPerm ? (
-              <span className="pill" style={{ color: '#2f6f46', background: '#eef8f1' }}>Connected</span>
-            ) : (
-              <span className="pill">Not synced</span>
-            )}
-          </div>
-          {!isNative ? (
-            <p className="meta" style={{ margin: 0, fontSize: '0.82rem' }}>
-              Direct phone calendar sync is available in the Android app.
-            </p>
-          ) : calSettings.enabled && hasCalPerm ? (
-            <div className="section-row" style={{ alignItems: 'center' }}>
-              <p className="meta" style={{ margin: 0 }}>
-                {calSettings.lastSyncAt
-                  ? `Synced ${new Date(calSettings.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                  : 'Ready to sync'}
-              </p>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  className="btn secondary"
-                  type="button"
-                  disabled={calSyncing}
-                  onClick={handleCalendarSyncNow}
-                  style={{ minHeight: '32px', padding: '0 12px', fontSize: '0.85rem' }}
-                >
-                  {calSyncing ? 'Syncing...' : 'Sync now'}
-                </button>
-                <button
-                  className="text-btn"
-                  type="button"
-                  onClick={handleDisconnectCalendar}
-                  style={{ fontSize: '0.85rem' }}
-                >
-                  Disconnect
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="section-row" style={{ alignItems: 'center' }}>
-              <p className="meta" style={{ margin: 0 }}>Import Google & device events</p>
-              <button
-                className="btn secondary"
-                type="button"
-                disabled={calSyncing}
-                onClick={handleConnectCalendar}
-                style={{ minHeight: '32px', padding: '0 12px', fontSize: '0.85rem' }}
-              >
-                {calSyncing ? 'Connecting...' : 'Connect'}
-              </button>
-            </div>
-          )}
-          {calSyncMsg && (
-            <p className="hint" style={{ margin: 0, fontSize: '0.8rem', color: calSyncMsg.startsWith('Error') ? '#a85a52' : '#2f6f62' }}>
-              {calSyncMsg}
-            </p>
-          )}
-        </div>
+          </>
+        )}
       </section>
 
       {/* 5. Connection status pill with Reconnect button only when offline */}

@@ -4,29 +4,29 @@ export type FaceId = AvatarId | 'pip' | 'hearth'
 
 type FacePerson = { avatar: AvatarId; color: string }
 
-const PORTRAIT_PNG: Partial<Record<FaceId, string>> = {
-  man: '/avatars/man.png',
-  woman: '/avatars/woman.png',
-  boy: '/avatars/boy.png',
-  girl: '/avatars/girl.png',
-  bear: '/avatars/bear.png',
-  dog: '/avatars/dog.png',
-  cat: '/avatars/cat.png',
-  bunny: '/avatars/bunny.png',
-  gage: '/avatars/gage.png',
-  alexa: '/avatars/alexa.png',
-  lilah: '/avatars/lilah.png',
-  sun: '/avatars/man.png',
-  flower: '/avatars/woman.png',
-  star: '/avatars/girl.png',
-  sprout: '/avatars/boy.png',
-  katie: '/avatars/katie.png',
-  pop: '/avatars/pop.png',
-  lolly: '/avatars/lolly.png',
-  granny: '/avatars/granny.png',
-  elby: '/avatars/elby.png',
-  bart: '/avatars/bart.png',
-  sassy: '/avatars/sassy.png',
+const PORTRAIT_IMG: Partial<Record<FaceId, string>> = {
+  man: '/avatars/man.webp',
+  woman: '/avatars/woman.webp',
+  boy: '/avatars/boy.webp',
+  girl: '/avatars/girl.webp',
+  bear: '/avatars/bear.webp',
+  dog: '/avatars/dog.webp',
+  cat: '/avatars/cat.webp',
+  bunny: '/avatars/bunny.webp',
+  gage: '/avatars/man.webp',
+  alexa: '/avatars/woman.webp',
+  lilah: '/avatars/girl.webp',
+  sun: '/avatars/man.webp',
+  flower: '/avatars/woman.webp',
+  star: '/avatars/girl.webp',
+  sprout: '/avatars/boy.webp',
+  katie: '/avatars/katie.webp',
+  pop: '/avatars/pop.webp',
+  lolly: '/avatars/lolly.webp',
+  granny: '/avatars/granny.webp',
+  elby: '/avatars/elby.webp',
+  bart: '/avatars/bart.webp',
+  sassy: '/avatars/sassy.webp',
 }
 
 const SKIN: Record<FaceId, string> = {
@@ -90,7 +90,7 @@ export function PersonMark({ person, size = 28, bob = false }: { person?: FacePe
 
 export function Face({ avatar, color, size = 28, bob = false }: { avatar: FaceId; color: string; size?: number; bob?: boolean }) {
   const phase = phaseOf(avatar + color)
-  const pngSrc = PORTRAIT_PNG[avatar]
+  const pngSrc = PORTRAIT_IMG[avatar]
   return (
     <span className={bob ? 'face-bob' : 'face-still'} aria-hidden="true">
       {pngSrc ? (

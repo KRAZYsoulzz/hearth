@@ -8,6 +8,7 @@ export function buildIcs({ name, events, chores, meals }) {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(name || 'Hearth')}`,
+    'X-WR-TIMEZONE:America/Chicago',
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
     'X-PUBLISHED-TTL:PT1H',
   ]
@@ -117,8 +118,9 @@ function vevent(input) {
   } else {
     const start = input.startTime || '09:00'
     const end = input.endTime || addMinutes(start, 30)
-    lines.push(`DTSTART:${compactDate(input.start)}T${compactTime(start)}`)
-    lines.push(`DTEND:${compactDate(input.start)}T${compactTime(end)}`)
+    const endDate = end <= start ? addDays(input.start, 1) : input.start
+    lines.push(`DTSTART;TZID=America/Chicago:${compactDate(input.start)}T${compactTime(start)}`)
+    lines.push(`DTEND;TZID=America/Chicago:${compactDate(endDate)}T${compactTime(end)}`)
   }
   if (input.rule) lines.push(`RRULE:${input.rule}`)
   if (input.exdates?.length) {

@@ -172,7 +172,10 @@ export async function syncDeviceCalendar(
     let duplicateCount = 0
 
     // Only our own hearth's rows can be claimed or updated (shared/global rows belong to others).
-    const workingEvents = data.events.filter((e) => (!e.householdId || e.householdId === data.household.id) && (!e.ownerHouseholdId || e.ownerHouseholdId === data.household.id))
+    // Shallow-copy so local dedupe tracking never mutates React state objects in place.
+    const workingEvents = data.events
+      .filter((e) => (!e.householdId || e.householdId === data.household.id) && (!e.ownerHouseholdId || e.ownerHouseholdId === data.household.id))
+      .map((e) => ({ ...e }))
     const syncIgnores = data.syncIgnores ?? []
 
     for (const devEvent of deviceEvents) {
