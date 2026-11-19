@@ -8,12 +8,30 @@ let cachedFcmToken = null
 let cachedFcmExpiry = 0
 let cachedProjectId = 'hearth-e2913'
 
-export async function runNotifySweep(db) {
+export function initWebPush() {
   const vapid = vapidKeys()
   if (vapid) {
     webpush.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
+    return true
   }
+  return false
+}
+
+export async function runNotifySweep(db) {
+  const hasVapid = initWebPush()
   const fcmAuth = await getFcmAccessToken(db)
+
+  const today = chicagoToday()
+  // Ensure daily chore instances exist for ALL households (even those with no push devices yet)
+  const householdsRes = await db.from('households').select('id')
+  for (const hh of householdsRes.data ?? []) {
+    try {
+      // Migration 031. Errors (e.g. not applied yet) must not stop the push sweep.
+      await db.rpc('ensure_daily_chore_instances', { p_household: hh.id, p_date: today })
+    } catch {
+      // ignore
+    }
+  }
 
   const subscriptions = await db
     .from('push_subscriptions')
@@ -29,31 +47,24 @@ export async function runNotifySweep(db) {
   }
 
   let sent = 0
-  const today = chicagoToday()
   for (const [householdId, devices] of grouped) {
-    try {
-      // Migration 031. Errors (e.g. not applied yet) must not stop the push sweep.
-      await db.rpc('ensure_daily_chore_instances', { p_household: householdId, p_date: today })
-    } catch {
-      // ignore
-    }
     const people = await loadPeople(db, householdId)
-    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await dueReminders(db, householdId, since), 'reminders', (row) => ({
+    sent += await fanout(db, fcmAuth, hasVapid, devices, people, await dueReminders(db, householdId, since), 'reminders', (row) => ({
       key: `reminder:${row.id}:${row.due_at}`,
       personId: row.person_id,
       payload: { title: 'Reminder ⏰', body: clip(row.body), url: '/#today' },
     }))
-    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshNotes(db, householdId, since), 'notes', (row) => ({
+    sent += await fanout(db, fcmAuth, hasVapid, devices, people, await freshNotes(db, householdId, since), 'notes', (row) => ({
       key: `note:${row.id}`,
       personId: null,
       payload: { title: row.title || 'From House Pip ☀️', body: clip(row.body), url: '/#today' },
     }))
-    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshReplies(db, householdId, since), 'inbox', (row) => ({
+    sent += await fanout(db, fcmAuth, hasVapid, devices, people, await freshReplies(db, householdId, since), 'inbox', (row) => ({
       key: `message:${row.id}`,
       personId: null,
       payload: { title: row.author_label || 'House Pip 💬', body: clip(row.body), url: `/#inbox/${row.id}`, messageId: row.id },
     }))
-    sent += await fanout(db, fcmAuth, Boolean(vapid), devices, people, await freshChores(db, householdId, since), 'chores', (row) => ({
+    sent += await fanout(db, fcmAuth, hasVapid, devices, people, await freshChores(db, householdId, since), 'chores', (row) => ({
       key: `chore:${row.id}:${row.assignee_id}`,
       personId: row.assignee_id,
       payload: { title: 'A chore for you 🧹', body: clip(row.name), url: '/#chores' },
@@ -278,9 +289,7 @@ async function freshReplies(db, householdId, since) {
     .eq('household_id', householdId)
     .eq('author_kind', 'assistant')
     .gte('created_at', since)
-  return (result.data ?? []).filter(
-    (row) => !row.body || (!/^@[^\n\r]+? \(Pip Town reply\):/.test(row.body.trim()) && !row.body.includes('(Pip Town reply):'))
-  )
+  return result.data ?? []
 }
 
 export function chicagoToday(now = new Date()) {
@@ -290,21 +299,36 @@ export function chicagoToday(now = new Date()) {
 }
 
 async function freshChores(db, householdId, since) {
-  const instances = await db
+  let instances = await db
     .from('chore_instances')
-    .select('id, household_id, chore_id, assignee_id, assignee_set_at')
+    .select('id, household_id, chore_id, assignee_id, assignee_ids, assignee_set_at')
     .eq('household_id', householdId)
     .gte('assignee_set_at', since)
+  if (instances.error) {
+    instances = await db
+      .from('chore_instances')
+      .select('id, household_id, chore_id, assignee_id, assignee_set_at')
+      .eq('household_id', householdId)
+      .gte('assignee_set_at', since)
+  }
   if (instances.error) return []
   let chores = await db.from('chores').select('id, name, assignee_ids').eq('household_id', householdId)
   if (chores.error) chores = await db.from('chores').select('id, name').eq('household_id', householdId)
   const names = new Map((chores.data ?? []).map((chore) => [chore.id, chore.name]))
   // Instances auto-created with a chore's usual assignees are routine, not a fresh hand-off: no push.
   const usual = new Map((chores.data ?? []).map((chore) => [chore.id, Array.isArray(chore.assignee_ids) ? chore.assignee_ids : []]))
-  return (instances.data ?? [])
-    .filter((item) => item.assignee_id)
-    .filter((item) => !(usual.get(item.chore_id) ?? []).includes(item.assignee_id))
-    .map((item) => ({ ...item, name: names.get(item.chore_id) ?? 'Chore' }))
+  const rows = []
+  for (const item of instances.data ?? []) {
+    const ids = Array.isArray(item.assignee_ids) && item.assignee_ids.length > 0
+      ? item.assignee_ids
+      : (item.assignee_id ? [item.assignee_id] : [])
+    const choreUsual = usual.get(item.chore_id) ?? []
+    for (const pid of ids) {
+      if (!pid || choreUsual.includes(pid)) continue
+      rows.push({ ...item, assignee_id: pid, name: names.get(item.chore_id) ?? 'Chore' })
+    }
+  }
+  return rows
 }
 
 async function loadPeople(db, householdId) {

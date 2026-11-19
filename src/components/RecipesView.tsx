@@ -6,7 +6,7 @@ import { fetchSharedRecipes } from '../lib/supabase.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
 import { Empty, Sheet } from './bits.tsx'
-import { PipCard } from './RecipeCard.tsx'
+import { IngredientGroceryPicker, PipCard } from './RecipeCard.tsx'
 import { RecipeEditor } from './RecipeEditor.tsx'
 
 type Filter = 'all' | 'dinner' | 'treat' | 'protein' | 'favorite'
@@ -169,6 +169,7 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onEdit, onPlan 
   const api = useHousehold()
   const [confirm, setConfirm] = useState(false)
   const [scale, setScale] = useState(() => getRecipeScale(recipe.id)?.scale ?? 1)
+  const [pickingGroceries, setPickingGroceries] = useState(false)
   const [groceryNote, setGroceryNote] = useState<string | null>(null)
   const uniqueNights = useMemo(() => [...new Set(nights)], [nights])
   return (
@@ -227,17 +228,29 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onEdit, onPlan 
         <button className="btn" type="submit">Plan this for a night</button>
         {planned && <p className="hint">Added to {formatMonthDay(planned)}.</p>}
       </form>
-      <button
-        className="text-btn"
-        type="button"
-        onClick={() => {
-          api.addIngredientsToGroceries(recipe.id, scale)
-          setRecipeScale(recipe.id, scale)
-          setGroceryNote(scale === 1 ? 'Added ingredients to groceries.' : `Added ingredients (${scale}× scale) to groceries!`)
-        }}
-      >
-        {scale === 1 ? 'Add ingredients to groceries' : `Add ingredients (${scale}×) to groceries`}
-      </button>
+      {recipe.ingredients.length > 0 && (
+        pickingGroceries ? (
+          <IngredientGroceryPicker
+            recipe={recipe}
+            scale={scale}
+            onCancel={() => setPickingGroceries(false)}
+            onConfirm={(indices) => {
+              api.addIngredientsToGroceries(recipe.id, scale, indices)
+              setRecipeScale(recipe.id, scale)
+              setPickingGroceries(false)
+              setGroceryNote(scale === 1 ? `Added ${indices.length} ingredients to groceries.` : `Added ${indices.length} ingredients (${scale}× scale) to groceries!`)
+            }}
+          />
+        ) : (
+          <button
+            className="text-btn"
+            type="button"
+            onClick={() => setPickingGroceries(true)}
+          >
+            {scale === 1 ? 'Add ingredients to groceries' : `Add ingredients (${scale}×) to groceries`}
+          </button>
+        )
+      )}
       {groceryNote && <p className="hint">{groceryNote}</p>}
       {confirm ? (
         <div className="row-actions">

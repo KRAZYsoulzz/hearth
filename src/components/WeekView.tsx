@@ -15,12 +15,30 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const api = useHousehold()
   const data = api.data
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [filterPersonId, setFilterPersonId] = useState<string | null>(null)
+  const [rawFilterPersonId, setRawFilterPersonId] = useState<string | null>(() => {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.personFilter') || null : null
+    } catch {
+      return null
+    }
+  })
   const [viewMode, setViewMode] = useState<'week' | 'month'>('week')
   const closeDraft = useCallback(() => setDraft(null), [])
+  const setFilterPersonId = (id: string | null) => {
+    setRawFilterPersonId(id)
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (id) localStorage.setItem('hearth.personFilter', id)
+        else localStorage.removeItem('hearth.personFilter')
+      }
+    } catch {
+      // ignore
+    }
+  }
   if (!data) return null
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
-  const activePerson = filterPersonId ? people.find((p) => p.id === filterPersonId) ?? null : null
+  const activePerson = rawFilterPersonId ? people.find((p) => p.id === rawFilterPersonId) ?? null : null
+  const filterPersonId = activePerson?.id ?? null
 
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const filteredEventsAll = filterHiddenEvents(
@@ -147,10 +165,10 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
             (event.householdId && data.household.id && event.householdId !== data.household.id) ||
             (event.ownerHouseholdId && data.household.id && event.ownerHouseholdId !== data.household.id)
           )
-          const fallbackPerson = !person && (isForeign && event.personId)
-            ? { id: event.personId, name: event.personName || 'Alexa', avatar: 'alexa' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
+          const fallbackPerson = !person && isForeign
+            ? { id: event.personId ?? 'shared', name: event.personName || 'Family', avatar: 'flower' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
             : person
-          const displayName = person?.name ?? event.personName ?? (isForeign && event.personId ? 'Alexa' : 'Everyone')
+          const displayName = person?.name ?? event.personName ?? (isForeign ? 'Family' : 'Everyone')
           return (
             <li key={event.id} className="event-block">
               <button className="event-open" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
@@ -160,7 +178,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
                   <span>
                     {formatSpan(event)} · {displayName}
                     {event.shareScope === 'global' && ' · 🌐'}
-                    {event.shareScope === 'household' && ' · 👥'}
+                    {(event.shareScope === 'household' || event.shareScope === 'multi') && ' · 👥'}
                   </span>
                 </div>
               </button>

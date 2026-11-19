@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { addDays, formatClock, formatDue, formatLong } from '../dates.ts'
 import { dueChoresOn } from '../lib/dueChores.ts'
 import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
@@ -31,21 +31,67 @@ function defaultDueLocal(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpen: (tab: NavTab) => void; onCelebrate: (name: string) => void }) {
+const PERSON_FILTER_KEY = 'hearth.personFilter'
+
+function readSavedPersonFilter(): string | null {
+  try {
+    if (typeof localStorage === 'undefined') return null
+    return localStorage.getItem(PERSON_FILTER_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+function savePersonFilter(id: string | null) {
+  try {
+    if (typeof localStorage === 'undefined') return
+    if (id) localStorage.setItem(PERSON_FILTER_KEY, id)
+    else localStorage.removeItem(PERSON_FILTER_KEY)
+  } catch {
+    // ignore
+  }
+}
+
+export function TodayView({
+  today,
+  onOpen,
+  onCelebrate,
+  initialComposeReminder = false,
+  onComposeHandled,
+}: {
+  today: string
+  onOpen: (tab: NavTab) => void
+  onCelebrate: (name: string) => void
+  initialComposeReminder?: boolean
+  onComposeHandled?: () => void
+}) {
   const api = useHousehold()
   const data = api.data
   const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   const [draftEvent, setDraftEvent] = useState<Draft | null>(null)
-  const [filterPersonId, setFilterPersonId] = useState<string | null>(null)
-  const [addingReminder, setAddingReminder] = useState(false)
+  const [rawFilterPersonId, setRawFilterPersonId] = useState<string | null>(readSavedPersonFilter)
+  const [addingReminder, setAddingReminder] = useState(initialComposeReminder)
   const [remBody, setRemBody] = useState('')
   const [remDue, setRemDue] = useState(() => defaultDueLocal())
   const [remPersonId, setRemPersonId] = useState<string | null>(null)
   const [remRepeat, setRemRepeat] = useState<Repeat>('none')
 
+  useEffect(() => {
+    if (initialComposeReminder) {
+      setAddingReminder(true)
+      onComposeHandled?.()
+    }
+  }, [initialComposeReminder, onComposeHandled])
+
+  const setFilterPersonId = (id: string | null) => {
+    setRawFilterPersonId(id)
+    savePersonFilter(id)
+  }
+
   if (!data) return null
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
-  const activePerson = filterPersonId ? people.find((p) => p.id === filterPersonId) ?? null : null
+  const activePerson = rawFilterPersonId ? people.find((p) => p.id === rawFilterPersonId) ?? null : null
+  const filterPersonId = activePerson?.id ?? null
 
   const notes = visibleNotes(data.notes, today)
   const { instances: allChores } = dueChoresOn(data, today)
@@ -85,8 +131,12 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
     : allReminders
 
   function handleMoveChoreToToday(yesterdayInstanceId: string, choreId: string, assigneeIds: string[]) {
-    api.removeInstance(yesterdayInstanceId)
-    api.addInstance(choreId, today, assigneeIds)
+    if (api.moveInstanceToDate) {
+      api.moveInstanceToDate(yesterdayInstanceId, today)
+    } else {
+      api.removeInstance(yesterdayInstanceId)
+      api.addInstance(choreId, today, assigneeIds)
+    }
   }
 
   function handleSnoozeReminder(reminder: Reminder, mode: '1h' | 'tomorrow') {
@@ -440,10 +490,10 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
               (event.householdId && data.household.id && event.householdId !== data.household.id) ||
               (event.ownerHouseholdId && data.household.id && event.ownerHouseholdId !== data.household.id)
             )
-            const fallbackPerson = !person && (isForeign && event.personId)
-              ? { id: event.personId, name: event.personName || 'Alexa', avatar: 'alexa' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
+            const fallbackPerson = !person && isForeign
+              ? { id: event.personId ?? 'shared', name: event.personName || 'Family', avatar: 'flower' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
               : person
-            const displayName = person?.name ?? event.personName ?? (isForeign && event.personId ? 'Alexa' : 'Everyone')
+            const displayName = person?.name ?? event.personName ?? (isForeign ? 'Family' : 'Everyone')
             return (
               <li key={event.id} className="event-block">
                 <button className="event-open" type="button" onClick={() => setDraftEvent(fromEvent(event, today))}>
@@ -453,7 +503,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
                     <span>
                       {formatSpan(event)} · {displayName}
                       {event.shareScope === 'global' && ' · 🌐'}
-                      {event.shareScope === 'household' && ' · 👥'}
+                      {(event.shareScope === 'household' || event.shareScope === 'multi') && ' · 👥'}
                     </span>
                   </div>
                 </button>
@@ -462,7 +512,7 @@ export function TodayView({ today, onOpen, onCelebrate }: { today: string; onOpe
           })}
         </ul>
       </section>
-      <Sheet open={Boolean(draftEvent)} title={draftEvent && ((draftEvent.householdId && draftEvent.householdId !== data.household.id) || (draftEvent.ownerHouseholdId && draftEvent.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : draftEvent?.id ? 'Edit plan' : 'Add a plan'} onClose={() => setDraftEvent(null)}>
+      <Sheet open={Boolean(draftEvent)} title={draftEvent && ((draftEvent.householdId && draftEvent.householdId !== data.household.id) || (draftEvent.ownerHouseholdId && draftEvent.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : (!draftEvent?.isNew && draftEvent?.id) ? 'Edit plan' : 'Add a plan'} onClose={() => setDraftEvent(null)}>
         {draftEvent && <EventForm key={draftEvent.id ?? `new-${today}`} initial={draftEvent} selected={today} onClose={() => setDraftEvent(null)} />}
       </Sheet>
       {recipeMeal && (

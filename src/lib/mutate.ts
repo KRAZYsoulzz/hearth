@@ -375,6 +375,20 @@ export function removeInstance(data: Data, id: string): Result {
   }
 }
 
+export function moveInstanceToDate(data: Data, id: string, date: string): Result {
+  const current = data.instances.find((item) => item.id === id)
+  if (!current) return fail(data, 'That chore left the day.')
+  if (current.date === date) return { data, changes: [] }
+  if (data.instances.some((item) => item.id !== id && item.choreId === current.choreId && item.date === date)) {
+    return fail(data, 'That chore is already on this day.')
+  }
+  const next: ChoreInstance = { ...current, date }
+  return {
+    data: { ...data, instances: data.instances.map((item) => (item.id === id ? next : item)) },
+    changes: [{ type: 'update', table: 'chore_instances', id, patch: { scheduled_date: date } }],
+  }
+}
+
 export function planWeek(data: Data, weekStart: string, today?: string): Result {
   const days = weekDates(weekStart)
   const instances = [...data.instances]
@@ -488,6 +502,18 @@ export function removeGrocery(data: Data, id: string): Result {
   return {
     data: { ...data, groceries: data.groceries.filter((item) => item.id !== id) },
     changes: [{ type: 'delete', table: 'grocery_items', id }],
+  }
+}
+
+export function updateGrocery(data: Data, id: string, name: string): Result {
+  const clean = name.trim()
+  if (!clean || clean.length > 80) return fail(data, 'Add an item.')
+  const current = data.groceries.find((item) => item.id === id)
+  if (!current) return fail(data, 'That item is gone.')
+  if (current.name === clean) return { data, changes: [] }
+  return {
+    data: { ...data, groceries: data.groceries.map((item) => (item.id === id ? { ...item, name: clean } : item)) },
+    changes: [{ type: 'update', table: 'grocery_items', id, patch: { name: clean } }],
   }
 }
 
@@ -908,12 +934,15 @@ export function removeRecipe(data: Data, id: string): Result {
   }
 }
 
-export function addIngredientsToGroceries(data: Data, recipeId: string, scale = 1): Result {
+export function addIngredientsToGroceries(data: Data, recipeId: string, scale = 1, selectedIndices?: number[]): Result {
   const recipe = data.recipes.find((item) => item.id === recipeId)
   if (!recipe) return fail(data, 'That recipe is gone.')
+  const chosen = selectedIndices
+    ? recipe.ingredients.filter((_, index) => selectedIndices.includes(index))
+    : recipe.ingredients
   const groceries = [...data.groceries]
   const changes: Change[] = []
-  for (const name of recipe.ingredients) {
+  for (const name of chosen) {
     const scaled = scale !== 1 ? scaleIngredient(name, scale) : name
     const clean = plainIngredient(scaled).slice(0, 80)
     if (!clean) continue

@@ -905,7 +905,7 @@ export function subscribe(householdId: string, onChange: () => void): () => void
   let timer = 0
   const schedule = () => {
     window.clearTimeout(timer)
-    timer = window.setTimeout(onChange, 80)
+    timer = window.setTimeout(onChange, 400)
   }
   const channel = supabase.channel(`hearth-${householdId}`)
   for (const table of realtimeTables) {

@@ -16,13 +16,12 @@ export default async (request) => {
   if (!feed || feed.revoked_at) return text('This calendar link was revoked.', 404)
 
   const householdId = feed.household_id
-  const [household, people, events, instances, choreRows, meals] = await Promise.all([
+  const [household, people, events, instances, choreRows] = await Promise.all([
     db.from('households').select('name').eq('id', householdId).maybeSingle(),
     db.from('people').select('id, name').eq('household_id', householdId),
     loadEvents(db, householdId),
-    db.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, status').eq('household_id', householdId),
+    loadInstances(db, householdId),
     db.from('chores').select('id, name, duration_minutes').eq('household_id', householdId),
-    loadMeals(db, householdId),
   ])
   const names = new Map((people.data ?? []).map((person) => [person.id, person.name]))
   const choreNames = new Map((choreRows.data ?? []).map((chore) => [chore.id, chore]))
@@ -47,29 +46,28 @@ export default async (request) => {
       endDate: event.end_date,
       exceptionDates: Array.isArray(event.exception_dates) ? event.exception_dates.map((day) => String(day).slice(0, 10)) : [],
     })) : [],
-    chores: feed.include_chores ? (instances.data ?? []).filter((item) => {
+    chores: feed.include_chores ? (instances ?? []).filter((item) => {
       if (item.scheduled_date < windowStart || item.scheduled_date > windowEnd) return false
-      return !personId || item.assignee_id === personId
-    }).map((item) => ({
-      id: item.id,
-      name: choreNames.get(item.chore_id)?.name ?? 'Chore',
-      date: item.scheduled_date,
-      assigneeName: names.get(item.assignee_id) ?? '',
-      minutes: choreNames.get(item.chore_id)?.duration_minutes ?? 0,
-      status: item.status,
-    })) : [],
+      if (!personId) return true
+      const ids = Array.isArray(item.assignee_ids) && item.assignee_ids.length > 0
+        ? item.assignee_ids
+        : (item.assignee_id ? [item.assignee_id] : [])
+      return ids.includes(personId)
+    }).map((item) => {
+      const ids = Array.isArray(item.assignee_ids) && item.assignee_ids.length > 0
+        ? item.assignee_ids
+        : (item.assignee_id ? [item.assignee_id] : [])
+      return {
+        id: item.id,
+        name: choreNames.get(item.chore_id)?.name ?? 'Chore',
+        date: item.scheduled_date,
+        assigneeName: ids.map((id) => names.get(id)).filter(Boolean).join(', '),
+        minutes: choreNames.get(item.chore_id)?.duration_minutes ?? 0,
+        status: item.status,
+      }
+    }) : [],
     // Dinners stay in Hearth only; never publish them to external calendars.
-    meals: false ? (meals ?? []).filter((meal) => {
-      if (meal.meal_date < windowStart || meal.meal_date > windowEnd) return false
-      return !personId || !meal.cook_id || meal.cook_id === personId
-    }).map((meal) => ({
-      id: meal.id,
-      title: meal.title,
-      date: meal.meal_date,
-      dinnerTime: clock(meal.dinner_time),
-      notes: meal.notes ?? '',
-      cookName: names.get(meal.cook_id) ?? '',
-    })) : [],
+    meals: [],
   })
 
   return new Response(ics, {
@@ -88,16 +86,35 @@ function admin() {
 }
 
 async function loadEvents(db, householdId) {
-  const extra = await db.from('events').select('id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date, all_day, end_date, exception_dates').eq('household_id', householdId)
-  if (!extra.error) return filterHiddenEvents(extra.data ?? [])
-  const base = await db.from('events').select('id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date').eq('household_id', householdId)
-  return filterHiddenEvents(base.data ?? [])
+  const selectFull = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date, all_day, end_date, exception_dates'
+  const extra = await db.from('events').select(selectFull).eq('household_id', householdId)
+  const own = !extra.error
+    ? (extra.data ?? [])
+    : ((await db.from('events').select('id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date').eq('household_id', householdId)).data ?? [])
+
+  // Include events explicitly shared with this household via event_shares or shared_with_household_id
+  const sharedById = new Map()
+  try {
+    const shares = await db.from('event_shares').select('event_id').eq('household_id', householdId)
+    const sharedIds = (shares.data ?? []).map((r) => r.event_id).filter(Boolean)
+    if (sharedIds.length > 0) {
+      const sharedRes = await db.from('events').select(selectFull).in('id', sharedIds)
+      for (const ev of sharedRes.data ?? []) sharedById.set(ev.id, ev)
+    }
+    const directRes = await db.from('events').select(selectFull).eq('shared_with_household_id', householdId)
+    for (const ev of directRes.data ?? []) sharedById.set(ev.id, ev)
+  } catch {
+    // ignore if sharing tables/columns not present
+  }
+
+  for (const ev of own) sharedById.set(ev.id, ev)
+  return filterHiddenEvents([...sharedById.values()])
 }
 
-async function loadMeals(db, householdId) {
-  const extra = await db.from('meals').select('id, meal_date, title, notes, cook_id, dinner_time').eq('household_id', householdId)
-  if (!extra.error) return extra.data ?? []
-  const base = await db.from('meals').select('id, meal_date, title, notes, cook_id').eq('household_id', householdId)
+async function loadInstances(db, householdId) {
+  const full = await db.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, assignee_ids, status').eq('household_id', householdId)
+  if (!full.error) return full.data ?? []
+  const base = await db.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, status').eq('household_id', householdId)
   return base.data ?? []
 }
 

@@ -73,7 +73,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
             )
           })}
           {adding || meals.length === 0 ? (
-            <MealForm date={selected} onDone={() => setAdding(false)} />
+            <MealForm key={selected} date={selected} onDone={() => setAdding(false)} />
           ) : <button className="btn secondary" type="button" onClick={() => setAdding(true)}>Add another meal</button>}
         </>
       )}
@@ -132,6 +132,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                           key={item.id}
                           item={item}
                           onToggle={() => api.toggleGrocery(item.id)}
+                          onUpdate={(name) => api.updateGrocery?.(item.id, name)}
                           onRemove={() => api.removeGrocery(item.id)}
                         />
                       ))}
@@ -156,6 +157,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                         key={item.id}
                         item={item}
                         onToggle={() => api.toggleGrocery(item.id)}
+                        onUpdate={(name) => api.updateGrocery?.(item.id, name)}
                         onRemove={() => api.removeGrocery(item.id)}
                       />
                     ))}
@@ -171,6 +173,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                     key={item.id}
                     item={item}
                     onToggle={() => api.toggleGrocery(item.id)}
+                    onUpdate={(name) => api.updateGrocery?.(item.id, name)}
                     onRemove={() => api.removeGrocery(item.id)}
                   />
                 ))}
@@ -188,16 +191,66 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   )
 }
 
-function GroceryRow({ item, onToggle, onRemove }: { item: GroceryItem; onToggle: () => void; onRemove: () => void }) {
+function GroceryRow({
+  item,
+  onToggle,
+  onUpdate,
+  onRemove,
+}: {
+  item: GroceryItem
+  onToggle: () => void
+  onUpdate?: (name: string) => void
+  onRemove: () => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(item.name)
+
+  if (editing) {
+    return (
+      <li>
+        <form
+          style={{ display: 'flex', gap: '6px', flex: 1, alignItems: 'center' }}
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (draft.trim()) onUpdate?.(draft.trim())
+            setEditing(false)
+          }}
+        >
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            aria-label="Edit grocery item"
+            autoFocus
+            style={{ flex: 1, minHeight: '34px', padding: '4px 10px' }}
+          />
+          <button className="text-btn" type="submit">Save</button>
+          <button className="text-btn" type="button" onClick={() => { setDraft(item.name); setEditing(false) }}>Cancel</button>
+        </form>
+      </li>
+    )
+  }
+
   return (
     <li>
       <label>
         <input type="checkbox" checked={item.done} onChange={onToggle} />
         <span className={item.done ? 'struck' : ''}>{item.name}</span>
       </label>
-      <button className="text-btn" type="button" onClick={onRemove} aria-label={`Remove ${item.name}`}>
-        Remove
-      </button>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        {onUpdate && (
+          <button
+            className="text-btn"
+            type="button"
+            onClick={() => { setDraft(item.name); setEditing(true) }}
+            aria-label={`Edit ${item.name}`}
+          >
+            Edit
+          </button>
+        )}
+        <button className="text-btn" type="button" onClick={onRemove} aria-label={`Remove ${item.name}`}>
+          Remove
+        </button>
+      </div>
     </li>
   )
 }
@@ -205,18 +258,53 @@ function GroceryRow({ item, onToggle, onRemove }: { item: GroceryItem; onToggle:
 function MealForm({ date, initial, onDone }: { date: string; initial?: Meal; onDone: () => void }) {
   const api = useHousehold()
   const people = api.data?.people ?? []
+  const recipes = [...(api.data?.recipes ?? [])].sort((a, b) => a.title.localeCompare(b.title))
   const [title, setTitle] = useState(initial?.title ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [recipeUrl, setRecipeUrl] = useState(initial?.recipeUrl ?? '')
+  const [recipeId, setRecipeId] = useState<string>(initial?.recipeId ?? '')
   const [cookIds, setCookIds] = useState<string[]>(initial?.cookIds ?? [])
   const [dinnerTime, setDinnerTime] = useState(initial?.dinnerTime ?? (initial ? '' : '18:00'))
   return (
     <form className="card stack" onSubmit={(event) => {
       event.preventDefault()
       if (!title.trim()) return
-      api.saveMeal({ id: initial?.id, date, title, notes, recipeUrl, cookId: cookIds[0] ?? null, cookIds, dinnerTime: dinnerTime || null })
+      api.saveMeal({
+        id: initial?.id,
+        date,
+        title,
+        notes,
+        recipeUrl,
+        cookId: cookIds[0] ?? null,
+        cookIds,
+        dinnerTime: dinnerTime || null,
+        recipeId: recipeId || null,
+      })
       if (title.trim() && safeHttpUrl(recipeUrl) !== null) onDone()
     }}>
+      {recipes.length > 0 && (
+        <label>Recipe card (optional)
+          <select
+            value={recipeId}
+            onChange={(event) => {
+              const nextId = event.target.value
+              setRecipeId(nextId)
+              const picked = recipes.find((r) => r.id === nextId)
+              if (picked) {
+                if (!title.trim()) setTitle(picked.title.slice(0, 80))
+                if (!recipeUrl.trim() && picked.sourceUrl) setRecipeUrl(picked.sourceUrl)
+              }
+            }}
+          >
+            <option value="">None (just a dinner name)</option>
+            {recipes.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.emoji ? `${r.emoji} ` : ''}{r.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>Dinner
         <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Tacos" />
       </label>
