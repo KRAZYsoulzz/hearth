@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, weekdayIndex } from '../dates.ts'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref } from '../lib/storage.ts'
-import { eventsOnDate, formatSpan, unscheduledEvents } from '../schedule.ts'
+import { eventsOnDate, formatSpan, isDatedWeekly, unscheduledEvents } from '../schedule.ts'
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarEvent, EventSource, ShareScope } from '../types.ts'
@@ -264,7 +264,9 @@ export function fromEvent(event: CalendarEvent, selected: string): Draft {
     leaveTime: event.leaveTime ?? '',
     notes: event.notes,
     days: event.daysOfWeek,
-    justThisDate: Boolean(event.eventDate),
+    // A dated weekly plan (start date + weekdays) edits as a repeating plan, not a date range,
+    // so saving it doesn't turn "Fridays" into "every day until 2028".
+    justThisDate: Boolean(event.eventDate) && !isDatedWeekly(event),
     startDate: event.eventDate ?? selected,
     allDay: event.allDay,
     endDate: event.endDate ?? '',
