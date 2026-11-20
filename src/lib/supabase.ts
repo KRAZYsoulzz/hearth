@@ -308,7 +308,11 @@ export async function fetchAll(householdId: string): Promise<Data> {
     household,
     people: mappedPeople,
     chores: (chores.data ?? []).map((row) => mapChore(row as never)),
-    instances: instances.rows.map((row) => mapInstance(row as never)),
+    instances: instances.rows.filter((row) => !isSkippedRow(row)).map((row) => mapInstance(row as never)),
+    skippedInstances: instances.rows.filter(isSkippedRow).map((row) => {
+      const item = row as { id: string; chore_id: string; scheduled_date: string }
+      return { id: item.id, choreId: item.chore_id, date: item.scheduled_date }
+    }),
     meals: meals.rows.map((row) => mapMeal(row as never)),
     groceries: (groceries.data ?? []).map((row) => mapGrocery(row as never)),
     events: resolveSharedPeople(filterHiddenEvents(events.rows.map((row) => mapEvent(row as never))), mappedPeople, sharedPeople, householdId),
@@ -628,7 +632,28 @@ export async function fetchSharedRecipes(_currentHouseholdId?: string): Promise<
   }
 }
 
+/** A chore day someone removed (migration 032). Kept as a row so it isn't re-created. */
+export function isSkippedRow(row: unknown): boolean {
+  return Boolean(row && typeof row === 'object' && (row as { status?: unknown }).status === 'skipped')
+}
+
+/** True when the database still has the pre-032 status check (no 'skipped' yet). */
+export function isStatusCheckViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const err = error as { code?: string; message?: string }
+  return err.code === '23514' || (err.message ?? '').includes('chore_instances_status_check')
+}
+
 export async function applyChange(change: Change, householdId: string) {
+  if (change.type === 'skip-instance') {
+    const { error } = await supabase.from('chore_instances').update({ status: 'skipped' }).eq('id', change.id)
+    if (!error) return
+    if (!isStatusCheckViolation(error)) throw error
+    // Migration 032 not applied yet: old behavior (the sweep may put it back).
+    const fallback = await supabase.from('chore_instances').delete().eq('id', change.id)
+    if (fallback.error) throw fallback.error
+    return
+  }
   if (change.type === 'rpc') {
     const args = { ...change.args }
     if (args.p_household === undefined) {
