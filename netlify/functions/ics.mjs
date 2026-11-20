@@ -21,12 +21,15 @@ export function buildIcs({ name, events, chores, meals }) {
 
 function eventLines(event) {
   if (!event.eventDate && event.daysOfWeek.length === 0) return []
-  if (event.eventDate) return rangedLines(event)
+  // A start date + weekdays (not all seven) is a weekly plan that starts on event_date,
+  // e.g. Coffee Date on Fridays. Only plain dated plans are day-by-day ranges.
+  const datedWeekly = Boolean(event.eventDate) && event.daysOfWeek.length > 0 && event.daysOfWeek.length < 7
+  if (event.eventDate && !datedWeekly) return rangedLines(event)
   return vevent({
     uid: `event-${event.id}@hearth`,
     summary: event.title,
     description: eventDescription(event),
-    start: anchorDate(event.daysOfWeek, event.endDate),
+    start: datedWeekly ? firstOnOrAfter(event.daysOfWeek, event.eventDate) : anchorDate(event.daysOfWeek, event.endDate),
     allDay: event.allDay || !event.startTime,
     startTime: event.startTime,
     endTime: event.endTime,
@@ -138,6 +141,14 @@ function eventDescription(event) {
   if (event.leaveTime) parts.push(`Leave ${event.leaveTime}`)
   if (event.notes) parts.push(event.notes)
   return parts.join('. ')
+}
+
+function firstOnOrAfter(days, startDate) {
+  for (let offset = 0; offset < 7; offset += 1) {
+    const date = addDays(startDate, offset)
+    if (days.includes(weekday(date))) return date
+  }
+  return startDate
 }
 
 function anchorDate(days, endDate) {

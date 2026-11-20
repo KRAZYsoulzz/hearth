@@ -2,19 +2,42 @@ import { addDays, chicagoDateISO, formatClock, formatMonthDay, weekdayIndex, WEE
 import type { AssistantNote, CalendarEvent, Recipe, Reminder } from './types.ts'
 import { filterHiddenEvents } from './lib/hiddenEvents.ts'
 
+/**
+ * True when every weekday (0=Sun..6=Sat) is picked. A dated plan with all seven days
+ * (e.g. "Thanksgiving Break", Nov 21–29) is really a plain date range.
+ */
+function allSevenDays(days: number[]): boolean {
+  return [0, 1, 2, 3, 4, 5, 6].every((day) => days.includes(day))
+}
+
+/**
+ * A weekly plan that also carries a start date: event_date is the first day it may happen,
+ * days_of_week says which weekdays, end_date (optional) is the last day. Hearth's own editor
+ * never saves this shape, but Ember/House Pip and older imports do, e.g. Coffee Date =
+ * { event_date: 2026-10-30, days_of_week: [5], end_date: 2028-12-31 }.
+ */
+export function isDatedWeekly(event: Pick<CalendarEvent, 'eventDate' | 'daysOfWeek'>): boolean {
+  return Boolean(event.eventDate) && event.daysOfWeek.length > 0 && !allSevenDays(event.daysOfWeek)
+}
+
 export function occursOn(event: CalendarEvent, iso: string): boolean {
   if (event.exceptionDates.includes(iso)) return false
+  if (event.daysOfWeek.length > 0) {
+    // Weekday picks always win. Before this, a row with a start date AND weekdays was
+    // treated as a date range, so a Fridays-only plan showed every day from start to end.
+    if (event.eventDate && iso < event.eventDate) return false
+    if (event.endDate && iso > event.endDate) return false
+    return event.daysOfWeek.includes(weekdayIndex(iso))
+  }
   if (event.eventDate) {
     const end = event.endDate && event.endDate >= event.eventDate ? event.endDate : event.eventDate
     return iso >= event.eventDate && iso <= end
   }
-  if (!event.daysOfWeek.includes(weekdayIndex(iso))) return false
-  if (event.endDate && iso > event.endDate) return false
-  return true
+  return false
 }
 
 export function isRepeating(event: CalendarEvent): boolean {
-  return !event.eventDate && event.daysOfWeek.length > 0
+  return (!event.eventDate && event.daysOfWeek.length > 0) || isDatedWeekly(event)
 }
 
 export function canSkipDate(event: CalendarEvent): boolean {
@@ -65,7 +88,7 @@ export function unscheduledEvents(events: CalendarEvent[]): CalendarEvent[] {
 }
 
 export function describeDays(event: CalendarEvent): string {
-  if (event.eventDate) {
+  if (event.eventDate && !isDatedWeekly(event)) {
     if (event.endDate && event.endDate > event.eventDate) return `${formatMonthDay(event.eventDate)}–${formatMonthDay(event.endDate)}`
     return 'Just this date'
   }
