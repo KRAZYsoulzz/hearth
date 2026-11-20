@@ -1,5 +1,5 @@
 import { advanceDue, chicagoDateISO, sundayOnOrBefore, weekDates } from '../dates.ts'
-import { choreSlots, missingWeekChores } from './dueChores.ts'
+import { choreSlots, missingWeekChores, takenChoreDays } from './dueChores.ts'
 import { choreDays } from './choreDays.ts'
 import { findMatchingGrocery } from './groceries.ts'
 import {
@@ -58,6 +58,8 @@ export type Change =
   | { type: 'update-household'; patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow' | 'showNutrition'>> }
   | { type: 'see-assistant' }
   | { type: 'rpc'; fn: string; args: Record<string, unknown> }
+  /** Mark a chore day removed (status 'skipped'); falls back to a delete before migration 032. */
+  | { type: 'skip-instance'; id: string }
 
 export type Result = { data: Data; changes: Change[]; error?: string }
 
@@ -172,7 +174,7 @@ export function fillDailyChores(data: Data, weekStart: string, today: string, ch
     return { data, changes: [] }
   }
 
-  const existing = new Set(data.instances.map((i) => `${i.choreId}:${i.date}`))
+  const existing = takenChoreDays(data)
   const newInstances: ChoreInstance[] = []
   const changes: Change[] = []
 
@@ -335,6 +337,19 @@ export function addInstance(data: Data, choreId: string, date: string, assigneeI
     return fail(data, 'That chore is already on this day.')
   }
   const cleanIds = assigneeIds.filter((id) => data.people.some((p) => p.id === id))
+  // Putting back a chore day that was removed: revive the same row (chore_id + date is unique).
+  const skipped = (data.skippedInstances ?? []).find((item) => item.choreId === choreId && item.date === date)
+  if (skipped) {
+    const revived: ChoreInstance = { id: skipped.id, choreId, date, assigneeId: cleanIds[0] ?? null, assigneeIds: cleanIds, status: 'todo' }
+    return {
+      data: {
+        ...data,
+        instances: [...data.instances, revived],
+        skippedInstances: (data.skippedInstances ?? []).filter((item) => item.id !== skipped.id),
+      },
+      changes: [{ type: 'update', table: 'chore_instances', id: skipped.id, patch: { status: 'todo', assignee_id: revived.assigneeId, assignee_ids: revived.assigneeIds } }],
+    }
+  }
   const instance: ChoreInstance = { id: uid(), choreId, date, assigneeId: cleanIds[0] ?? null, assigneeIds: cleanIds, status: 'todo' }
   return {
     data: { ...data, instances: [...data.instances, instance] },
@@ -369,9 +384,17 @@ export function setInstance(data: Data, id: string, patch: { assigneeId?: string
 }
 
 export function removeInstance(data: Data, id: string): Result {
+  const current = data.instances.find((item) => item.id === id)
+  if (!current) return { data, changes: [] }
+  // Don't hard-delete: the notify sweep (every 10 min), ensure_daily_chore_instances and
+  // fillDailyChores re-create any missing chore day, so a deleted chore came right back.
   return {
-    data: { ...data, instances: data.instances.filter((item) => item.id !== id) },
-    changes: [{ type: 'delete', table: 'chore_instances', id }],
+    data: {
+      ...data,
+      instances: data.instances.filter((item) => item.id !== id),
+      skippedInstances: [...(data.skippedInstances ?? []), { id, choreId: current.choreId, date: current.date }],
+    },
+    changes: [{ type: 'skip-instance', id }],
   }
 }
 
@@ -394,6 +417,7 @@ export function planWeek(data: Data, weekStart: string, today?: string): Result 
   const instances = [...data.instances]
   const changes: Change[] = []
   const missing = new Set(missingWeekChores(data, weekStart).map((c) => c.id))
+  const taken = takenChoreDays(data)
   data.chores.forEach((chore, index) => {
     if (!missing.has(chore.id)) return
     const slots = choreSlots(chore, index)
@@ -401,6 +425,8 @@ export function planWeek(data: Data, weekStart: string, today?: string): Result 
     for (const slot of slots) {
       const date = days[slot] ?? days[0]
       if (today && date < today) continue
+      if (taken.has(`${chore.id}:${date}`)) continue
+      taken.add(`${chore.id}:${date}`)
       const instance: ChoreInstance = { id: uid(), choreId: chore.id, date, assigneeId: assigneeIds[0] ?? null, assigneeIds: [...assigneeIds], status: 'todo' }
       instances.push(instance)
       changes.push({ type: 'insert', table: 'chore_instances', row: instanceToRow(instance, data.household.id) })
