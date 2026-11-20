@@ -113,9 +113,10 @@ async function loadEvents(db, householdId) {
 
 async function loadInstances(db, householdId) {
   const full = await db.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, assignee_ids, status').eq('household_id', householdId)
-  if (!full.error) return full.data ?? []
+  // 'skipped' = someone removed that chore day (migration 032); keep it out of the feed.
+  if (!full.error) return (full.data ?? []).filter((item) => item.status !== 'skipped')
   const base = await db.from('chore_instances').select('id, chore_id, scheduled_date, assignee_id, status').eq('household_id', householdId)
-  return base.data ?? []
+  return (base.data ?? []).filter((item) => item.status !== 'skipped')
 }
 
 function clock(value) {

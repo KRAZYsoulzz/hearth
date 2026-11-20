@@ -367,11 +367,20 @@ export type Household = {
   showNutrition?: boolean
 }
 
+/**
+ * A chore someone took off a day. The row stays in chore_instances with status 'skipped'
+ * so the daily generators (notify sweep, ensure_daily_chore_instances, fillDailyChores)
+ * see the day as handled and don't put the chore back.
+ */
+export type SkippedInstance = { id: string; choreId: string; date: string }
+
 export type Data = {
   household: Household
   people: Person[]
   chores: Chore[]
   instances: ChoreInstance[]
+  /** Chore days that were removed. Never shown; only blocks re-creation. */
+  skippedInstances?: SkippedInstance[]
   meals: Meal[]
   groceries: GroceryItem[]
   events: CalendarEvent[]
