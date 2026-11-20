@@ -1,8 +1,8 @@
 {
-  "version": "1.4.4",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.4",
-  "releaseNotes": "Recipes can show nutrition per serving (toggle in Options), chores remember their usual people, and daily chores fill in on their own. Adds Reconnect household assistant in Options.",
+  "version": "1.4.5",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.5",
+  "releaseNotes": "Today only shows plans on their own weekdays (Coffee Date Fridays, Gymnastics Thursdays, etc.). Also removes Pip Town and the kitchen display, with audit fixes and UX polish.",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-11-09",
-  "checksum": "c29619b6d2adae75cc67536bcfe52ab28830860aa86c1675e1b8703248ac9c1f"
+  "releasedAt": "2026-11-20",
+  "checksum": "4291fcb3f85d06a24411037ad5b6c16cc45f0a285953b7625d943ec3eede7ff3"
 }
