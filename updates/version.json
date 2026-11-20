@@ -1,8 +1,8 @@
 {
-  "version": "1.4.5",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.5",
-  "releaseNotes": "Today only shows plans on their own weekdays (Coffee Date Fridays, Gymnastics Thursdays, etc.). Also removes Pip Town and the kitchen display, with audit fixes and UX polish.",
+  "version": "1.4.6",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.6",
+  "releaseNotes": "Chores you remove from a day stay removed (they used to come back after restarting the app). Includes the Today weekday fix from v1.4.5.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-11-20",
-  "checksum": "4291fcb3f85d06a24411037ad5b6c16cc45f0a285953b7625d943ec3eede7ff3"
+  "checksum": "729eed4d6fffee24e017f4e64641e20c216d397c01becd992d682954cdd22dc4"
 }
