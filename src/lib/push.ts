@@ -12,11 +12,19 @@ export type PushKeys = { endpoint: string; p256dh: string; authKey: string }
 
 let listenersAttached = false
 
-export function setupNativePushListeners(onNavigate?: (hash: string) => void) {
-  if (!Capacitor.isNativePlatform() || listenersAttached) return
-  listenersAttached = true
+export function getBlockedNotificationMessage(platform = Capacitor.getPlatform()): string {
+  if (platform === 'ios') {
+    return 'Notifications are blocked in iPhone Settings. Allow Hearth in Settings -> Hearth -> Notifications.'
+  }
+  if (platform === 'android') {
+    return 'Notifications are blocked in Android Settings. Allow Hearth in Settings ➔ Apps ➔ Hearth ➔ Notifications.'
+  }
+  return 'Notifications are blocked for Hearth in the browser settings.'
+}
 
-  void PushNotifications.createChannel({
+async function ensureAndroidNotificationChannel() {
+  if (Capacitor.getPlatform() !== 'android') return
+  await PushNotifications.createChannel({
     id: 'hearth_default',
     name: 'Hearth Family Alerts',
     description: 'Morning debriefs, reminders, chores, and House Pip messages',
@@ -24,12 +32,24 @@ export function setupNativePushListeners(onNavigate?: (hash: string) => void) {
     visibility: 1,
     vibration: true,
   }).catch(() => {})
+}
+
+export function setupNativePushListeners(onNavigate?: (hash: string) => void) {
+  if (!Capacitor.isNativePlatform() || listenersAttached) return
+  listenersAttached = true
+
+  void ensureAndroidNotificationChannel()
 
   void PushNotifications.addListener('pushNotificationActionPerformed', (notification) => {
-    const url = notification.notification.data?.url as string | undefined
-    if (url && onNavigate) {
-      const hash = url.includes('#') ? url.slice(url.indexOf('#') + 1) : url.replace(/^\//, '')
-      if (hash) onNavigate(hash)
+    const data = notification?.notification?.data as Record<string, unknown> | undefined
+    const url = typeof data?.url === 'string' ? data.url : undefined
+    if (!url) return
+    const hash = url.includes('#') ? url.slice(url.indexOf('#') + 1) : url.replace(/^\//, '')
+    if (!hash) return
+    if (onNavigate) {
+      onNavigate(hash)
+    } else if (typeof window !== 'undefined') {
+      window.location.hash = hash.startsWith('#') ? hash : `#${hash}`
     }
   })
 }
@@ -59,17 +79,10 @@ export async function subscribeThisPhone(): Promise<PushKeys | { error: string }
         permStatus = await PushNotifications.requestPermissions()
       }
       if (permStatus.receive !== 'granted') {
-        return { error: 'Notifications are blocked in Android Settings. Allow Hearth in Settings ➔ Apps ➔ Hearth ➔ Notifications.' }
+        return { error: getBlockedNotificationMessage() }
       }
 
-      await PushNotifications.createChannel({
-        id: 'hearth_default',
-        name: 'Hearth Family Alerts',
-        description: 'Morning debriefs, reminders, chores, and House Pip messages',
-        importance: 5,
-        visibility: 1,
-        vibration: true,
-      }).catch(() => {})
+      await ensureAndroidNotificationChannel()
 
       const token = await new Promise<string>((resolve, reject) => {
         let settled = false
@@ -114,11 +127,12 @@ export async function subscribeThisPhone(): Promise<PushKeys | { error: string }
       })
 
       const endpoint = `fcm:${token}`
+      const platformKey = Capacitor.getPlatform() === 'ios' ? 'fcm-ios' : 'fcm-android'
       localStorage.setItem(NATIVE_ENDPOINT_KEY, endpoint)
       return {
         endpoint,
-        p256dh: 'fcm-android',
-        authKey: 'fcm-android',
+        p256dh: platformKey,
+        authKey: platformKey,
       }
     } catch (err) {
       return { error: err instanceof Error ? err.message : 'Could not register native push notifications.' }

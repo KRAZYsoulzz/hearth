@@ -77,7 +77,10 @@ export function isNativeCalendarSupported(): boolean {
 export async function checkOrRequestCalendarPermission(): Promise<boolean> {
   if (!isNativeCalendarSupported()) return false
   try {
-    const perm = await CapacitorCalendar.requestReadOnlyCalendarAccess()
+    const perm =
+      Capacitor.getPlatform() === 'ios'
+        ? await CapacitorCalendar.requestFullCalendarAccess()
+        : await CapacitorCalendar.requestReadOnlyCalendarAccess()
     return perm.result === 'granted'
   } catch {
     return false
@@ -143,12 +146,12 @@ export async function syncDeviceCalendar(
 ): Promise<SyncResult> {
   const settings = overrideSettings ?? getCalendarSettings()
   if (!isNativeCalendarSupported()) {
-    return { syncedCount: 0, updatedCount: 0, duplicateCount: 0, error: 'Device calendar sync is available in the native Android app.' }
+    return { syncedCount: 0, updatedCount: 0, duplicateCount: 0, error: 'Device calendar sync is available in the native mobile app.' }
   }
 
   const hasPerm = await checkOrRequestCalendarPermission()
   if (!hasPerm) {
-    return { syncedCount: 0, updatedCount: 0, duplicateCount: 0, error: 'Calendar permission was not granted by Android.' }
+    return { syncedCount: 0, updatedCount: 0, duplicateCount: 0, error: 'Calendar permission was not granted.' }
   }
 
   try {

@@ -9,7 +9,7 @@ import {
   type CalendarSyncSettings,
   type SyncResult,
 } from '../lib/calendarSync.ts'
-import { checkPushPermission, sendTestPushNotification, thisPhoneEndpoint } from '../lib/push.ts'
+import { checkPushPermission, getBlockedNotificationMessage, sendTestPushNotification, thisPhoneEndpoint } from '../lib/push.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Calendar } from '@ebarooni/capacitor-calendar'
 import {
@@ -159,7 +159,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     setHasPermission(granted)
     if (!granted) {
       setSyncing(false)
-      setSyncMessage('Calendar access was not granted in Android settings.')
+      setSyncMessage('Calendar access was not granted in device settings.')
       return
     }
     const list = await fetchDeviceCalendars()
@@ -232,7 +232,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
       setUpdateStatusText(`Update v${result.manifest.version} available! ${result.manifest.releaseNotes ?? ''}`)
     } else if (result.state === 'native_required') {
       setUpdateState('native_required')
-      setUpdateStatusText(`Update v${result.manifest.version} requires a new APK install (native version ${result.requiredNative}+).`)
+      setUpdateStatusText(`Update v${result.manifest.version} requires a new app install (native version ${result.requiredNative}+).`)
     } else {
       setUpdateState('error')
       setUpdateStatusText(`Update check: ${result.message}`)
@@ -381,7 +381,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
               <div>
                 <strong style={{ color: '#8a2b2b' }}>Notifications Blocked</strong>
                 <p className="meta" style={{ color: '#683333' }}>
-                  Notifications are blocked in your device settings. Allow notifications in Android Settings ➔ Apps ➔ Hearth ➔ Notifications.
+                  {getBlockedNotificationMessage()}
                 </p>
               </div>
             </div>
@@ -428,7 +428,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
           {!isNative ? (
             <p className="hint" style={{ fontSize: '0.85rem' }}>
-              ℹ️ Direct device calendar sync is available in the installed native Android app.
+              ℹ️ Direct device calendar sync is available in the installed mobile app.
             </p>
           ) : settings.enabled && hasPermission ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -767,7 +767,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
             <h3>Over-The-Air (OTA) Updates</h3>
-            <p className="meta">Receive immediate UI and feature updates without downloading an APK</p>
+            <p className="meta">Receive immediate UI and feature updates without reinstalling the app</p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.85rem' }}>
@@ -806,7 +806,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           )}
 
           <p className="hint" style={{ fontSize: '0.82rem', marginTop: '2px' }}>
-            ℹ️ Over-the-air updates instantly update recipes, debriefs, styles, and household screens. Any future additions requiring new Android hardware permissions or native plugins will notify you when a fresh APK is needed.
+            ℹ️ Over-the-air updates instantly update recipes, debriefs, styles, and household screens. Any future additions requiring new device hardware permissions or native plugins will notify you when a fresh app install is needed.
           </p>
         </section>
 

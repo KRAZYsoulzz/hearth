@@ -47,7 +47,7 @@ export function isNewerVersion(remote: string, local: string): boolean {
 
 export async function notifyReady(): Promise<void> {
   if (!Capacitor.isNativePlatform()) return
-  // Unregister any PWA service workers inside the native Android WebView so they never intercept
+  // Unregister any PWA service workers inside the native mobile WebView so they never intercept
   // OTA bundle assets or serve a stale precached index.html.
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
@@ -136,7 +136,7 @@ export async function checkForUpdate(manifestUrl = DEFAULT_MANIFEST_URL): Promis
 
 export async function downloadAndApplyUpdate(manifest: UpdateManifest): Promise<void> {
   if (!Capacitor.isNativePlatform()) {
-    throw new Error('Over-The-Air updates are only available on the installed Android app.')
+    throw new Error('Over-The-Air updates are only available on the installed mobile app.')
   }
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
