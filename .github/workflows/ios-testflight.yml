@@ -1,0 +1,408 @@
+name: Build & Upload iOS to TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: 'Optional iOS build number (CFBundleVersion). Defaults to the GitHub Actions run number.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-upload:
+    name: Build & Upload Hearth iOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Validate required secrets and resolve build number
+        env:
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+          RUN_NUMBER: ${{ github.run_number }}
+          S_FIREBASE_PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+          S_CERT_P12: ${{ secrets.APPLE_DISTRIBUTION_CERT_P12_BASE64 }}
+          S_CERT_PASS: ${{ secrets.APPLE_DISTRIBUTION_CERT_PASSWORD }}
+          S_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          S_ASC_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+          S_ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          S_ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+
+          missing=""
+          [ -z "${S_FIREBASE_PLIST:-}" ] && missing="${missing} IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64"
+          [ -z "${S_CERT_P12:-}" ] && missing="${missing} APPLE_DISTRIBUTION_CERT_P12_BASE64"
+          [ -z "${S_CERT_PASS:-}" ] && missing="${missing} APPLE_DISTRIBUTION_CERT_PASSWORD"
+          [ -z "${S_PROFILE:-}" ] && missing="${missing} APPLE_PROVISIONING_PROFILE_BASE64"
+          [ -z "${S_ASC_P8:-}" ] && missing="${missing} APP_STORE_CONNECT_API_KEY_P8_BASE64"
+          [ -z "${S_ASC_KEY_ID:-}" ] && missing="${missing} APP_STORE_CONNECT_KEY_ID"
+          [ -z "${S_ASC_ISSUER_ID:-}" ] && missing="${missing} APP_STORE_CONNECT_ISSUER_ID"
+
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub repository secrets:${missing}"
+            echo "Follow docs/IOS_TESTFLIGHT_SETUP.md to add all required secrets under Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          RAW_BUILD_NUMBER="${INPUT_BUILD_NUMBER:-$RUN_NUMBER}"
+          BUILD_NUMBER="$(printf '%s' "$RAW_BUILD_NUMBER" | tr -d '[:space:]')"
+          if ! printf '%s' "$BUILD_NUMBER" | grep -Eq '^[0-9]+(\.[0-9]+){0,2}$'; then
+            echo "::error::Invalid build_number '$BUILD_NUMBER'. Must be digits (e.g. 42) or up to 3 dot-separated integers."
+            exit 1
+          fi
+
+          {
+            echo "BUILD_NUMBER=$BUILD_NUMBER"
+            echo "BUNDLE_ID=com.hilltophearth.app"
+          } >> "$GITHUB_ENV"
+
+          echo "Resolved iOS build number: $BUILD_NUMBER"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies, test, and build web app
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+          npm run build
+
+      - name: Inject Firebase GoogleService-Info.plist
+        env:
+          IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64:-}" ]; then
+            echo "::error::IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64 secret is missing. Download GoogleService-Info.plist from Firebase Console and add it as a base64 GitHub secret."
+            exit 1
+          fi
+
+          PLIST_DEST="ios/App/App/GoogleService-Info.plist"
+          mkdir -p "$(dirname "$PLIST_DEST")"
+          printf '%s' "$IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64" | tr -d '\r\n ' | base64 --decode > "$PLIST_DEST"
+
+          if ! plutil -lint "$PLIST_DEST" >/dev/null 2>&1; then
+            echo "::error::Decoded GoogleService-Info.plist is not a valid plist. Re-encode the file with PowerShell and update IOS_GOOGLE_SERVICE_INFO_PLIST_BASE64."
+            exit 1
+          fi
+
+          PLIST_BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' "$PLIST_DEST" 2>/dev/null || true)"
+          if [ "$PLIST_BUNDLE_ID" != "$BUNDLE_ID" ]; then
+            echo "::error::GoogleService-Info.plist BUNDLE_ID ('$PLIST_BUNDLE_ID') does not match expected '$BUNDLE_ID'."
+            exit 1
+          fi
+
+          echo "Injected valid GoogleService-Info.plist for $BUNDLE_ID."
+
+      - name: Sync Capacitor iOS and resolve native dependencies
+        run: |
+          set -euo pipefail
+          npx cap sync ios
+
+          if [ -f "ios/App/Podfile" ]; then
+            echo "Detected CocoaPods setup; running pod install..."
+            (cd ios/App && LANG=en_US.UTF-8 pod install)
+            echo "XCODE_CONTAINER_FLAG=-workspace" >> "$GITHUB_ENV"
+            echo "XCODE_CONTAINER_PATH=ios/App/App.xcworkspace" >> "$GITHUB_ENV"
+          else
+            echo "Detected Swift Package Manager setup; resolving Swift packages..."
+            if [ -d "ios/App/App.xcworkspace" ]; then
+              CONTAINER_FLAG="-workspace"
+              CONTAINER_PATH="ios/App/App.xcworkspace"
+            else
+              CONTAINER_FLAG="-project"
+              CONTAINER_PATH="ios/App/App.xcodeproj"
+            fi
+            echo "XCODE_CONTAINER_FLAG=$CONTAINER_FLAG" >> "$GITHUB_ENV"
+            echo "XCODE_CONTAINER_PATH=$CONTAINER_PATH" >> "$GITHUB_ENV"
+
+            if [ -f "ios/App/CapApp-SPM/Package.swift" ] || [ -f "ios/App/Package.swift" ]; then
+              xcodebuild -resolvePackageDependencies \
+                "$CONTAINER_FLAG" "$CONTAINER_PATH" \
+                -scheme App \
+                -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
+            fi
+          fi
+
+      - name: Install Apple Distribution certificate and provisioning profile
+        env:
+          CERT_P12_BASE64: ${{ secrets.APPLE_DISTRIBUTION_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERT_PASSWORD }}
+          PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          CERT_PATH="$RUNNER_TEMP/distribution.p12"
+          PROFILE_TMP_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          PROFILE_PLIST_PATH="$RUNNER_TEMP/profile.plist"
+
+          KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+
+          printf '%s' "$CERT_P12_BASE64" | tr -d '\r\n ' | base64 --decode > "$CERT_PATH"
+          printf '%s' "$PROVISIONING_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode > "$PROFILE_TMP_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" \
+            -P "$CERT_PASSWORD" \
+            -A \
+            -t cert \
+            -f pkcs12 \
+            -k "$KEYCHAIN_PATH" >/dev/null
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN_PATH" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          if ! security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -q "Apple Distribution"; then
+            echo "::error::No 'Apple Distribution' signing identity found in the imported .p12 certificate. Ensure you exported an Apple Distribution certificate (not Apple Development) together with its private key."
+            exit 1
+          fi
+
+          security cms -D -i "$PROFILE_TMP_PATH" > "$PROFILE_PLIST_PATH"
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST_PATH")"
+          PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST_PATH")"
+          TEAM_ID="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST_PATH")"
+          APP_ID_ENTITLEMENT="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$PROFILE_PLIST_PATH")"
+          APS_ENV="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:aps-environment' "$PROFILE_PLIST_PATH" 2>/dev/null || true)"
+
+          EXPECTED_APP_ID="${TEAM_ID}.${BUNDLE_ID}"
+          if [ "$APP_ID_ENTITLEMENT" != "$EXPECTED_APP_ID" ]; then
+            echo "::error::Provisioning profile application-identifier ('$APP_ID_ENTITLEMENT') does not match expected '$EXPECTED_APP_ID'."
+            exit 1
+          fi
+
+          if [ -z "$APS_ENV" ]; then
+            echo "::error::Provisioning profile is missing the Push Notifications entitlement (aps-environment). Enable Push Notifications on App ID $BUNDLE_ID and regenerate the profile."
+            exit 1
+          fi
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          cp "$PROFILE_TMP_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+          cp "$PROFILE_TMP_PATH" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+
+          {
+            echo "KEYCHAIN_PATH=$KEYCHAIN_PATH"
+            echo "PROFILE_UUID=$PROFILE_UUID"
+            echo "PROFILE_NAME=$PROFILE_NAME"
+            echo "TEAM_ID=$TEAM_ID"
+          } >> "$GITHUB_ENV"
+
+          echo "Installed Apple Distribution certificate and provisioning profile '$PROFILE_NAME' (APS: $APS_ENV)."
+
+      - name: Configure App target signing, bundle ID, and build number
+        run: |
+          set -euo pipefail
+
+          PBXPROJ="ios/App/App.xcodeproj/project.pbxproj"
+          INFO_PLIST="ios/App/App/Info.plist"
+
+          # Convert project.pbxproj to XML plist so Python plistlib can update ONLY the App target
+          # without bleeding manual provisioning settings into SPM or CocoaPods dependency targets.
+          plutil -convert xml1 "$PBXPROJ"
+
+          python3 - "$PBXPROJ" "$BUNDLE_ID" "$BUILD_NUMBER" "$TEAM_ID" "$PROFILE_UUID" <<'PY'
+          import plistlib
+          import sys
+
+          pbxproj_path, bundle_id, build_number, team_id, profile_uuid = sys.argv[1:6]
+
+          with open(pbxproj_path, "rb") as f:
+              project = plistlib.load(f)
+
+          objects = project["objects"]
+          app_targets = [
+              (obj_id, obj) for obj_id, obj in objects.items()
+              if obj.get("isa") == "PBXNativeTarget" and obj.get("name") == "App"
+          ]
+          if not app_targets:
+              raise SystemExit("Could not find PBXNativeTarget named 'App' in project.pbxproj")
+
+          app_target_id, app_target = app_targets[0]
+
+          # Keep TargetAttributes in sync with Manual signing to avoid Xcode conflicting provisioning errors
+          root_obj = objects.get(project.get("rootObject", ""), {})
+          target_attrs = root_obj.setdefault("attributes", {}).setdefault("TargetAttributes", {})
+          app_attrs = target_attrs.setdefault(app_target_id, {})
+          app_attrs["ProvisioningStyle"] = "Manual"
+          app_attrs["DevelopmentTeam"] = team_id
+
+          cfg_list = objects[app_target["buildConfigurationList"]]
+          updated_release = False
+
+          for cfg_id in cfg_list["buildConfigurations"]:
+              cfg = objects[cfg_id]
+              settings = cfg.setdefault("buildSettings", {})
+              settings["PRODUCT_BUNDLE_IDENTIFIER"] = bundle_id
+              settings["CURRENT_PROJECT_VERSION"] = build_number
+              if cfg.get("name") == "Release":
+                  settings["CODE_SIGN_STYLE"] = "Manual"
+                  settings["DEVELOPMENT_TEAM"] = team_id
+                  settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+                  settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+                  settings["PROVISIONING_PROFILE_SPECIFIER"] = profile_uuid
+                  updated_release = True
+
+          if not updated_release:
+              raise SystemExit("Could not find Release build configuration on App target")
+
+          with open(pbxproj_path, "wb") as f:
+              plistlib.dump(project, f, fmt=plistlib.FMT_XML)
+          PY
+
+          plutil -lint "$PBXPROJ" >/dev/null
+
+          # Ensure Info.plist CFBundleVersion resolves to the build number
+          CURRENT_CF_BUNDLE_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$INFO_PLIST" 2>/dev/null || true)"
+          if [ "$CURRENT_CF_BUNDLE_VERSION" != '$(CURRENT_PROJECT_VERSION)' ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUMBER" "$INFO_PLIST"
+          fi
+
+          echo "Configured App target Release signing for $BUNDLE_ID (build $BUILD_NUMBER)."
+
+      - name: Generate ExportOptions.plist
+        run: |
+          set -euo pipefail
+
+          EXPORT_OPTIONS_PATH="$RUNNER_TEMP/ExportOptions.plist"
+          cat > "$EXPORT_OPTIONS_PATH" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>destination</key>
+            <string>export</string>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${BUNDLE_ID}</key>
+              <string>${PROFILE_UUID}</string>
+            </dict>
+            <key>signingCertificate</key>
+            <string>Apple Distribution</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          plutil -lint "$EXPORT_OPTIONS_PATH" >/dev/null
+          echo "EXPORT_OPTIONS_PATH=$EXPORT_OPTIONS_PATH" >> "$GITHUB_ENV"
+
+      - name: Archive and export Hearth.ipa
+        run: |
+          set -euo pipefail
+
+          ARCHIVE_PATH="$RUNNER_TEMP/Hearth.xcarchive"
+          EXPORT_DIR="$RUNNER_TEMP/export"
+
+          if [ -d "$RUNNER_TEMP/SourcePackages" ]; then
+            xcodebuild archive \
+              "$XCODE_CONTAINER_FLAG" "$XCODE_CONTAINER_PATH" \
+              -scheme App \
+              -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$ARCHIVE_PATH" \
+              -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages"
+          else
+            xcodebuild archive \
+              "$XCODE_CONTAINER_FLAG" "$XCODE_CONTAINER_PATH" \
+              -scheme App \
+              -configuration Release \
+              -destination 'generic/platform=iOS' \
+              -archivePath "$ARCHIVE_PATH"
+          fi
+
+          APP_BUNDLE="$(find "$ARCHIVE_PATH/Products/Applications" -maxdepth 1 -name '*.app' | head -n 1)"
+          if [ -z "$APP_BUNDLE" ] || [ ! -f "$APP_BUNDLE/GoogleService-Info.plist" ]; then
+            echo "::error::GoogleService-Info.plist was not bundled inside the archived .app! Verify the 'Copy GoogleService-Info.plist' build phase ran and copied ios/App/App/GoogleService-Info.plist."
+            exit 1
+          fi
+
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE_PATH" \
+            -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist "$EXPORT_OPTIONS_PATH"
+
+          FOUND_IPA="$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' | head -n 1)"
+          if [ -z "$FOUND_IPA" ]; then
+            echo "::error::No .ipa file produced in $EXPORT_DIR."
+            exit 1
+          fi
+
+          IPA_PATH="$EXPORT_DIR/Hearth.ipa"
+          if [ "$FOUND_IPA" != "$IPA_PATH" ]; then
+            mv "$FOUND_IPA" "$IPA_PATH"
+          fi
+
+          echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
+          echo "Exported signed IPA: $IPA_PATH"
+
+      - name: Upload Hearth.ipa to TestFlight
+        env:
+          ASC_API_KEY_P8_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+
+          KEY_ID="$(printf '%s' "$ASC_KEY_ID" | tr -d '[:space:]')"
+          ISSUER_ID="$(printf '%s' "$ASC_ISSUER_ID" | tr -d '[:space:]')"
+
+          KEY_DIR="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$KEY_DIR"
+          chmod 700 "$KEY_DIR"
+
+          KEY_FILE="$KEY_DIR/AuthKey_${KEY_ID}.p8"
+          printf '%s' "$ASC_API_KEY_P8_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          xcrun altool --upload-app \
+            --type ios \
+            -f "$IPA_PATH" \
+            --apiKey "$KEY_ID" \
+            --apiIssuer "$ISSUER_ID"
+
+      - name: Clean up temporary signing files and secrets
+        if: always()
+        run: |
+          set +e
+          if [ -n "${KEYCHAIN_PATH:-}" ] && [ -f "$KEYCHAIN_PATH" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
+          fi
+
+          rm -f "$RUNNER_TEMP/distribution.p12" \
+                "$RUNNER_TEMP/profile.mobileprovision" \
+                "$RUNNER_TEMP/profile.plist" \
+                "$RUNNER_TEMP/ExportOptions.plist"
+
+          if [ -n "${PROFILE_UUID:-}" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision" \
+                  "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+          fi
+
+          rm -f "$HOME/.appstoreconnect/private_keys"/AuthKey_*.p8
+          rmdir "$HOME/.appstoreconnect/private_keys" 2>/dev/null || true
+          rm -f "ios/App/App/GoogleService-Info.plist"
+          echo "Cleaned up temporary keychain, signing assets, API key, and Firebase plist."
