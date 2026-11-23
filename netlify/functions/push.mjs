@@ -102,7 +102,7 @@ export default async (request) => {
       return new Response(
         JSON.stringify({
           ok: false,
-          reason: 'This device is not registered with a native Firebase FCM token yet. Install the updated APK and tap Turn On Alerts.',
+          reason: 'This device is not registered with a native Firebase FCM token yet. Install the updated app and tap Turn On Alerts.',
         }),
         { status: 400, headers: CORS_HEADERS }
       )

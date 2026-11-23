@@ -187,6 +187,15 @@ export async function sendFcmMessage(db, fcmAuth, deviceId, fcmToken, payload) {
                 default_vibrate_timings: true,
               },
             },
+            apns: {
+              headers: { 'apns-priority': '10' },
+              payload: {
+                aps: {
+                  sound: 'default',
+                  'mutable-content': 1,
+                },
+              },
+            },
           },
         }),
       }
