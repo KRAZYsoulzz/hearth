@@ -17,7 +17,8 @@ begin
 end;
 $$;
 
-revoke all on function private.delete_household(uuid) from public, anon, authenticated;
+revoke all on function private.delete_household(uuid) from public, anon;
+grant execute on function private.delete_household(uuid) to authenticated, service_role;
 
 create or replace function public.delete_household(p_household uuid)
 returns void
