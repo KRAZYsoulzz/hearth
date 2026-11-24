@@ -21,13 +21,18 @@ export async function runNotifySweep(db) {
   const hasVapid = initWebPush()
   const fcmAuth = await getFcmAccessToken(db)
 
-  const today = chicagoToday()
   // Ensure daily chore instances exist for ALL households (even those with no push devices yet)
-  const householdsRes = await db.from('households').select('id')
+  let householdsRes = await db.from('households').select('id, timezone')
+  if (householdsRes.error) {
+    householdsRes = await db.from('households').select('id')
+  }
   for (const hh of householdsRes.data ?? []) {
     try {
       // Migration 031. Errors (e.g. not applied yet) must not stop the push sweep.
-      await db.rpc('ensure_daily_chore_instances', { p_household: hh.id, p_date: today })
+      await db.rpc('ensure_daily_chore_instances', {
+        p_household: hh.id,
+        p_date: dateInTimeZone(new Date(), hh.timezone),
+      })
     } catch {
       // ignore
     }
@@ -301,10 +306,20 @@ async function freshReplies(db, householdId, since) {
   return result.data ?? []
 }
 
-export function chicagoToday(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+export function dateInTimeZone(now = new Date(), timeZone = 'America/Chicago') {
+  let tz = (typeof timeZone === 'string' && timeZone.trim()) || 'America/Chicago'
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz })
+  } catch {
+    tz = 'America/Chicago'
+  }
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
   const get = (type) => parts.find((part) => part.type === type)?.value
   return `${get('year')}-${get('month')}-${get('day')}`
+}
+
+export function chicagoToday(now = new Date()) {
+  return dateInTimeZone(now, 'America/Chicago')
 }
 
 async function freshChores(db, householdId, since) {

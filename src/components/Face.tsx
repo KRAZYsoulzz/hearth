@@ -1,8 +1,9 @@
 import type { AvatarId } from '../types.ts'
+import { useHouseholdMediaUrl } from '../lib/useHouseholdMedia.ts'
 
 export type FaceId = AvatarId | 'pip' | 'hearth'
 
-type FacePerson = { avatar: AvatarId; color: string }
+type FacePerson = { avatar: AvatarId; color: string; avatarPhotoPath?: string | null }
 
 const PORTRAIT_IMG: Partial<Record<FaceId, string>> = {
   man: '/avatars/man.webp',
@@ -85,12 +86,14 @@ const IRIS: Record<FaceId, string> = {
 
 export function PersonMark({ person, size = 28, bob = false }: { person?: FacePerson | null; size?: number; bob?: boolean }) {
   if (!person) return <Face avatar="hearth" color="#e7c3a4" size={size} bob={bob} />
-  return <Face avatar={person.avatar} color={person.color} size={size} bob={bob} />
+  return <Face avatar={person.avatar} color={person.color} photoPath={person.avatarPhotoPath} size={size} bob={bob} />
 }
 
-export function Face({ avatar, color, size = 28, bob = false }: { avatar: FaceId; color: string; size?: number; bob?: boolean }) {
+export function Face({ avatar, color, photoPath, size = 28, bob = false }: { avatar: FaceId; color: string; photoPath?: string | null; size?: number; bob?: boolean }) {
   const phase = phaseOf(avatar + color)
-  const pngSrc = PORTRAIT_IMG[avatar]
+  const customUrl = useHouseholdMediaUrl(photoPath)
+  const pngSrc = customUrl || PORTRAIT_IMG[avatar]
+  const isCustomPhoto = Boolean(customUrl)
   return (
     <span className={bob ? 'face-bob' : 'face-still'} aria-hidden="true">
       {pngSrc ? (
@@ -105,7 +108,7 @@ export function Face({ avatar, color, size = 28, bob = false }: { avatar: FaceId
           style={{
             width: size,
             height: size,
-            objectFit: 'contain',
+            objectFit: isCustomPhoto ? 'cover' : 'contain',
             display: 'block',
             borderRadius: '50%',
           }}

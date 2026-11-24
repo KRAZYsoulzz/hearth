@@ -16,11 +16,15 @@ import {
   checkForUpdate,
   downloadAndApplyUpdate,
   getCurrentBundleInfo,
+  isOtaSupportedPlatform,
   type UpdateManifest,
   type VersionStatus,
 } from '../lib/updater.ts'
 import { PersonChips, Sheet } from './bits.tsx'
 import { repairHouseholdBot } from '../lib/botRepair.ts'
+import { buildBotSetupGuide } from '../lib/botPrompt.ts'
+import { COMMON_TIMEZONES, resolveTimeZone } from '../dates.ts'
+import { searchLocations, type GeoPlace } from '../lib/geocode.ts'
 
 export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const api = useHousehold()
@@ -31,16 +35,39 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   // Identity & Debriefs
   const [householdName, setHouseholdName] = useState(household?.name ?? 'Our Hearth')
   const [assistantName, setAssistantName] = useState(household?.assistantName ?? 'House Pip')
+  const [honeyDoLabel, setHoneyDoLabel] = useState(household?.honeyDoLabel ?? 'Honey-Do List')
   const [debriefStyle, setDebriefStyle] = useState<'detailed' | 'brief'>(household?.debriefStyle ?? 'detailed')
   const [includeTomorrow, setIncludeTomorrow] = useState<boolean>(household?.debriefIncludeTomorrow !== false)
   const [showNutrition, setShowNutrition] = useState<boolean>(household?.showNutrition !== false)
 
-  // Bot repair state
+  // Weather location & timezone state
+  const [locationQuery, setLocationQuery] = useState('')
+  const [locationSearching, setLocationSearching] = useState(false)
+  const [locationResults, setLocationResults] = useState<GeoPlace[]>([])
+  const [locationError, setLocationError] = useState<string | null>(null)
+  const [locationMessage, setLocationMessage] = useState<string | null>(null)
+
+  // Switch / leave / delete hearth state
+  const [confirmLeave, setConfirmLeave] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteTyped, setDeleteTyped] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const otaSupported = isOtaSupportedPlatform()
+
+  // Bot repair & setup guide state
   const [repairPasscode, setRepairPasscode] = useState('')
   const [repairBusy, setRepairBusy] = useState(false)
   const [repairError, setRepairError] = useState<string | null>(null)
   const [repairToken, setRepairToken] = useState<string | null>(null)
   const [tokenCopied, setTokenCopied] = useState(false)
+  const [guideCopied, setGuideCopied] = useState(false)
+  const [guidePreviewOpen, setGuidePreviewOpen] = useState(false)
+
+  // Family scene banner upload state
+  const [bannerBusy, setBannerBusy] = useState(false)
+  const [bannerError, setBannerError] = useState<string | null>(null)
 
   // Push Notifications State
   const [endpoint, setEndpoint] = useState<string | null>(null)
@@ -73,15 +100,23 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     setSyncMessage(null)
     setPushStatusMsg(null)
 
-    void getCurrentBundleInfo().then(setUpdateInfo)
+    if (otaSupported) void getCurrentBundleInfo().then(setUpdateInfo)
 
     if (household) {
       setHouseholdName(household.name)
       setAssistantName(household.assistantName ?? 'House Pip')
+      setHoneyDoLabel(household.honeyDoLabel ?? 'Honey-Do List')
       setDebriefStyle(household.debriefStyle ?? 'detailed')
       setIncludeTomorrow(household.debriefIncludeTomorrow !== false)
       setShowNutrition(household.showNutrition !== false)
     }
+    setConfirmLeave(false)
+    setConfirmDelete(false)
+    setDeleteTyped('')
+    setDeleteError(null)
+    setLocationResults([])
+    setLocationError(null)
+    setLocationMessage(null)
 
     void checkPushPermission().then(setNotificationPerm)
 
@@ -96,7 +131,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         setHasPermission(list.length > 0)
       })
     }
-  }, [open, isNative, household, data?.pushDevices])
+  }, [open, isNative, otaSupported, household, data?.pushDevices])
 
   // Notifications logic
   const pushDevice = data?.pushDevices.find((item) => item.endpoint === endpoint)
@@ -256,9 +291,84 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     api.updateHouseholdSettings({
       name: householdName,
       assistantName,
+      honeyDoLabel,
       debriefStyle,
       debriefIncludeTomorrow: includeTomorrow,
     })
+  }
+
+  async function handleSearchLocation(e: React.FormEvent) {
+    e.preventDefault()
+    if (locationQuery.trim().length < 2) {
+      setLocationError('Type a city name or 5-digit ZIP code.')
+      return
+    }
+    setLocationSearching(true)
+    setLocationError(null)
+    setLocationMessage(null)
+    try {
+      const places = await searchLocations(locationQuery)
+      setLocationResults(places)
+      if (places.length === 0) {
+        setLocationError('No matching city or ZIP found. Try another spelling.')
+      }
+    } catch (err: unknown) {
+      setLocationError(err instanceof Error ? err.message : 'Could not search right now.')
+    } finally {
+      setLocationSearching(false)
+    }
+  }
+
+  function handleSelectPlace(place: GeoPlace) {
+    api.updateHouseholdSettings({
+      locationName: place.label,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      timezone: place.timezone,
+    })
+    setLocationQuery('')
+    setLocationResults([])
+    setLocationError(null)
+    setLocationMessage(`Saved ${place.label} (${place.timezone})`)
+  }
+
+  function handleClearLocation() {
+    api.updateHouseholdSettings({
+      locationName: null,
+      latitude: null,
+      longitude: null,
+    })
+    setLocationResults([])
+    setLocationError(null)
+    setLocationMessage('Weather turned off.')
+  }
+
+  async function handleLeaveHearth() {
+    if (!api.leaveHousehold) return
+    setLeaving(true)
+    try {
+      await api.leaveHousehold()
+      onClose()
+    } finally {
+      setLeaving(false)
+      setConfirmLeave(false)
+    }
+  }
+
+  async function handleDeleteHearth() {
+    if (!api.deleteHousehold) return
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      const err = await api.deleteHousehold()
+      if (err) {
+        setDeleteError(err)
+      } else {
+        onClose()
+      }
+    } finally {
+      setDeleting(false)
+    }
   }
 
   function handleDebriefStyleChange(style: 'detailed' | 'brief') {
@@ -616,10 +726,20 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           <p className="hint" style={{ fontSize: '0.82rem' }}>
             Your Grok Bot / assistant signs morning debriefs and recipe cards with this name.
           </p>
+          <label>
+            <span className="kicker" style={{ display: 'block', marginBottom: '4px' }}>Honey-Do List Name</span>
+            <input
+              value={honeyDoLabel}
+              onChange={(e) => setHoneyDoLabel(e.target.value)}
+              onBlur={handleSaveAssistant}
+              maxLength={40}
+              placeholder="Honey-Do List"
+            />
+          </label>
 
           <div
             style={{
-              marginTop: '10px',
+              marginTop: '6px',
               padding: '12px',
               borderRadius: '8px',
               background: 'var(--card-subtle, rgba(0,0,0,0.03))',
@@ -630,9 +750,128 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
             }}
           >
             <div>
-              <strong style={{ fontSize: '0.9rem' }}>Reconnect household assistant</strong>
+              <strong style={{ fontSize: '0.9rem' }}>Family scene banner</strong>
               <p className="meta" style={{ margin: '2px 0 0' }}>
-                Lost connection or invalidated refresh token? Re-pair your Grok Bot with the hearth passcode.
+                Upload a header illustration for the top of your hearth, or let your assistant swap it weekly.
+              </p>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <label className="btn secondary" style={{ cursor: bannerBusy ? 'wait' : 'pointer' }}>
+                {bannerBusy ? 'Uploading…' : household?.bannerPhotoPath ? 'Replace family banner' : 'Upload family banner'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  style={{ display: 'none' }}
+                  disabled={bannerBusy}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!file || !api.uploadBannerPhoto) return
+                    setBannerError(null)
+                    setBannerBusy(true)
+                    void api.uploadBannerPhoto(file)
+                      .catch((err: unknown) => {
+                        setBannerError(err instanceof Error ? err.message : 'Could not upload banner.')
+                      })
+                      .finally(() => setBannerBusy(false))
+                  }}
+                />
+              </label>
+              {household?.bannerPhotoPath && (
+                <button
+                  className="text-btn"
+                  type="button"
+                  onClick={() => api.updateHouseholdSettings({ bannerPhotoPath: null })}
+                >
+                  Remove banner
+                </button>
+              )}
+            </div>
+            {bannerError && <p className="error" style={{ margin: 0, fontSize: '0.82rem' }}>{bannerError}</p>}
+          </div>
+
+          <div
+            style={{
+              marginTop: '6px',
+              padding: '12px',
+              borderRadius: '8px',
+              background: 'var(--card-subtle, rgba(0,0,0,0.03))',
+              border: '1px solid var(--line, #eee)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div>
+              <strong style={{ fontSize: '0.9rem' }}>Assistant setup guide</strong>
+              <p className="meta" style={{ margin: '2px 0 0' }}>
+                Give your Grok Bot complete instructions pre-filled for {household?.name || 'this hearth'} — including inbox, debriefs, recipes, custom avatars, and weekly family banners.
+              </p>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <button
+                className="btn secondary"
+                type="button"
+                disabled={!household?.id}
+                onClick={() => {
+                  if (!household?.id) return
+                  const guide = buildBotSetupGuide({
+                    householdId: household.id,
+                    householdName: household.name,
+                    assistantName: household.assistantName,
+                    honeyDoLabel: household.honeyDoLabel,
+                    locationName: household.locationName,
+                    timezone: household.timezone,
+                  })
+                  void navigator.clipboard.writeText(guide)
+                  setGuideCopied(true)
+                  setTimeout(() => setGuideCopied(false), 2500)
+                }}
+              >
+                {guideCopied ? '✓ Setup guide copied!' : 'Copy bot setup guide'}
+              </button>
+              <button
+                className="text-btn"
+                type="button"
+                onClick={() => setGuidePreviewOpen((prev) => !prev)}
+              >
+                {guidePreviewOpen ? 'Hide preview' : 'Preview guide'}
+              </button>
+            </div>
+            {guidePreviewOpen && household?.id && (
+              <textarea
+                readOnly
+                rows={10}
+                value={buildBotSetupGuide({
+                  householdId: household.id,
+                  householdName: household.name,
+                  assistantName: household.assistantName,
+                  honeyDoLabel: household.honeyDoLabel,
+                  locationName: household.locationName,
+                  timezone: household.timezone,
+                })}
+                onClick={(e) => (e.target as HTMLTextAreaElement).select()}
+                style={{ fontFamily: 'monospace', fontSize: '0.75rem', width: '100%' }}
+              />
+            )}
+          </div>
+
+          <div
+            style={{
+              marginTop: '6px',
+              padding: '12px',
+              borderRadius: '8px',
+              background: 'var(--card-subtle, rgba(0,0,0,0.03))',
+              border: '1px solid var(--line, #eee)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div>
+              <strong style={{ fontSize: '0.9rem' }}>Connect / reconnect household assistant</strong>
+              <p className="meta" style={{ margin: '2px 0 0' }}>
+                Setting up a new Grok Bot or replacing a lost refresh token? Generate a fresh private token using your hearth passcode.
               </p>
             </div>
             {!repairToken ? (
@@ -705,6 +944,77 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </div>
         </section>
 
+        {/* 3b. Weather & Timezone Section */}
+        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div>
+            <h3>Weather &amp; Timezone</h3>
+            <p className="meta">
+              {household?.locationName && household.latitude != null
+                ? `Weather set to ${household.locationName}`
+                : 'Set your city or ZIP to show daily weather on Today and in morning debriefs.'}
+            </p>
+          </div>
+          <form onSubmit={handleSearchLocation} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <input
+              value={locationQuery}
+              onChange={(e) => setLocationQuery(e.target.value)}
+              placeholder="City, State or ZIP (e.g. Austin, TX)"
+              aria-label="Search city or ZIP"
+              style={{ flex: 1 }}
+            />
+            <button
+              className="btn secondary"
+              type="submit"
+              disabled={locationSearching || locationQuery.trim().length < 2}
+              style={{ flex: 'none' }}
+            >
+              {locationSearching ? 'Searching…' : 'Search'}
+            </button>
+          </form>
+          {locationResults.length > 0 && (
+            <div className="chips" role="group" aria-label="Matching locations">
+              {locationResults.map((place) => (
+                <button
+                  key={`${place.label}-${place.latitude}-${place.longitude}`}
+                  type="button"
+                  className="chip"
+                  onClick={() => handleSelectPlace(place)}
+                >
+                  📍 {place.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {household?.locationName && household.latitude != null && (
+            <div>
+              <button className="text-btn" type="button" onClick={handleClearLocation}>
+                Turn off weather
+              </button>
+            </div>
+          )}
+          {locationError && <p className="error" style={{ margin: 0, fontSize: '0.84rem' }}>{locationError}</p>}
+          {locationMessage && <p className="hint" style={{ margin: 0, fontSize: '0.84rem', color: '#2f6f62' }}>{locationMessage}</p>}
+
+          <label style={{ marginTop: '4px' }}>
+            <span className="kicker" style={{ display: 'block', marginBottom: '4px' }}>Household Timezone</span>
+            <select
+              value={resolveTimeZone(household?.timezone)}
+              onChange={(e) => api.updateHouseholdSettings({ timezone: e.target.value })}
+              style={{ width: '100%', padding: '8px 10px', borderRadius: '10px' }}
+            >
+              {!COMMON_TIMEZONES.some((tz) => tz.value === resolveTimeZone(household?.timezone)) && (
+                <option value={resolveTimeZone(household?.timezone)}>{resolveTimeZone(household?.timezone)}</option>
+              )}
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz.value} value={tz.value}>{tz.label}</option>
+              ))}
+            </select>
+          </label>
+          <p className="hint" style={{ fontSize: '0.82rem', margin: 0 }}>
+            Controls when "today" rolls over for chores, meals, reminders, and calendar feeds.
+          </p>
+        </section>
+
         {/* 4. Morning Debriefs Section */}
         <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
@@ -763,7 +1073,8 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </label>
         </section>
 
-        {/* 6. Over-The-Air (OTA) Updates Section */}
+        {/* 6. Over-The-Air (OTA) Updates Section (hidden on iOS per App Review Guideline 2.5.2) */}
+        {otaSupported && (
         <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div>
             <h3>Over-The-Air (OTA) Updates</h3>
@@ -809,6 +1120,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
             ℹ️ Over-the-air updates instantly update recipes, debriefs, styles, and household screens. Any future additions requiring new device hardware permissions or native plugins will notify you when a fresh app install is needed.
           </p>
         </section>
+        )}
 
         {/* 7. Household Info & Passcode */}
         <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -819,6 +1131,106 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           <p className="meta" style={{ fontSize: '0.82rem' }}>
             Household ID: <code>{data?.household.id}</code>
           </p>
+          <div style={{ display: 'flex', gap: '14px', fontSize: '0.86rem', marginTop: '2px' }}>
+            <a href="https://hilltophearth.netlify.app/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+            <a href="https://hilltophearth.netlify.app/support" target="_blank" rel="noopener noreferrer">Support</a>
+          </div>
+          {(api.leaveHousehold || api.deleteHousehold) && (
+            <div style={{ marginTop: '6px', paddingTop: '10px', borderTop: '1px solid var(--line, #eee)', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {api.leaveHousehold && (
+                !confirmLeave ? (
+                  <button
+                    className="text-btn"
+                    type="button"
+                    onClick={() => {
+                      setConfirmLeave(true)
+                      setConfirmDelete(false)
+                    }}
+                    style={{ alignSelf: 'flex-start', color: '#a85a52' }}
+                  >
+                    Switch or leave hearth…
+                  </button>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    <p className="hint" style={{ margin: 0, fontSize: '0.84rem' }}>
+                      This only disconnects this phone so you can join or create another hearth. Your family&apos;s data stays safely saved.
+                    </p>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <button
+                        className="btn danger"
+                        type="button"
+                        disabled={leaving}
+                        onClick={() => void handleLeaveHearth()}
+                      >
+                        {leaving ? 'Disconnecting…' : 'Disconnect this phone'}
+                      </button>
+                      <button
+                        className="text-btn"
+                        type="button"
+                        disabled={leaving}
+                        onClick={() => setConfirmLeave(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
+
+              {api.deleteHousehold && (
+                !confirmDelete ? (
+                  <button
+                    className="text-btn"
+                    type="button"
+                    onClick={() => {
+                      setConfirmDelete(true)
+                      setConfirmLeave(false)
+                      setDeleteTyped('')
+                      setDeleteError(null)
+                    }}
+                    style={{ alignSelf: 'flex-start', color: '#a85a52', fontSize: '0.85rem' }}
+                  >
+                    Delete this hearth and all its data…
+                  </button>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px', borderRadius: '8px', background: 'rgba(168,90,82,0.06)', border: '1px solid rgba(168,90,82,0.25)' }}>
+                    <p className="hint" style={{ margin: 0, fontSize: '0.84rem', color: '#8f3f38' }}>
+                      <strong>Permanent deletion:</strong> This permanently deletes <strong>{data?.household.name ?? 'this hearth'}</strong>, all chores, meals, recipes, events, notes, and uploaded photos for every connected device. Type <strong>{data?.household.name ?? 'Our Hearth'}</strong> to confirm.
+                    </p>
+                    <input
+                      value={deleteTyped}
+                      onChange={(e) => setDeleteTyped(e.target.value)}
+                      placeholder={data?.household.name ?? 'Our Hearth'}
+                      aria-label="Confirm household name for deletion"
+                    />
+                    {deleteError && <p className="error" style={{ margin: 0, fontSize: '0.82rem' }}>{deleteError}</p>}
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <button
+                        className="btn danger"
+                        type="button"
+                        disabled={deleting || deleteTyped.trim() !== (data?.household.name ?? '').trim()}
+                        onClick={() => void handleDeleteHearth()}
+                      >
+                        {deleting ? 'Deleting…' : 'Permanently delete hearth'}
+                      </button>
+                      <button
+                        className="text-btn"
+                        type="button"
+                        disabled={deleting}
+                        onClick={() => {
+                          setConfirmDelete(false)
+                          setDeleteTyped('')
+                          setDeleteError(null)
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
+            </div>
+          )}
         </section>
 
         <div className="row-actions">

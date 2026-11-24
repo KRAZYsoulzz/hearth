@@ -52,10 +52,16 @@ function normalize(stored: Partial<Data> & Pick<Data, 'household' | 'people' | '
       debriefIncludeTomorrow: stored.household.debriefIncludeTomorrow !== false,
       honeyDoLabel: stored.household.honeyDoLabel || 'Honey-Do List',
       showNutrition: stored.household.showNutrition !== false,
+      bannerPhotoPath: stored.household.bannerPhotoPath ?? null,
+      locationName: stored.household.locationName ?? null,
+      latitude: stored.household.latitude ?? null,
+      longitude: stored.household.longitude ?? null,
+      timezone: stored.household.timezone ?? null,
     },
     people: stored.people.map((person) => ({
       ...person,
       avatar: isAvatar(person.avatar) ? person.avatar : 'sprout',
+      avatarPhotoPath: person.avatarPhotoPath ?? null,
       notify: {
         reminders: person.notify?.reminders ?? DEFAULT_NOTIFY.reminders,
         notes: person.notify?.notes ?? DEFAULT_NOTIFY.notes,

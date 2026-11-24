@@ -1,6 +1,7 @@
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 
-export function buildIcs({ name, events, chores, meals }) {
+export function buildIcs({ name, timeZone = 'America/Chicago', events, chores, meals }) {
+  const tz = (typeof timeZone === 'string' && timeZone.trim()) || 'America/Chicago'
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -8,23 +9,23 @@ export function buildIcs({ name, events, chores, meals }) {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(name || 'Hearth')}`,
-    'X-WR-TIMEZONE:America/Chicago',
+    `X-WR-TIMEZONE:${tz}`,
     'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
     'X-PUBLISHED-TTL:PT1H',
   ]
-  for (const event of events) lines.push(...eventLines(event))
+  for (const event of events) lines.push(...eventLines(event, tz))
   for (const chore of chores) lines.push(...choreLines(chore))
-  for (const meal of meals) lines.push(...mealLines(meal))
+  for (const meal of meals) lines.push(...mealLines(meal, tz))
   lines.push('END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'
 }
 
-function eventLines(event) {
+function eventLines(event, tz) {
   if (!event.eventDate && event.daysOfWeek.length === 0) return []
   // A start date + weekdays (not all seven) is a weekly plan that starts on event_date,
   // e.g. Coffee Date on Fridays. Only plain dated plans are day-by-day ranges.
   const datedWeekly = Boolean(event.eventDate) && event.daysOfWeek.length > 0 && event.daysOfWeek.length < 7
-  if (event.eventDate && !datedWeekly) return rangedLines(event)
+  if (event.eventDate && !datedWeekly) return rangedLines(event, tz)
   return vevent({
     uid: `event-${event.id}@hearth`,
     summary: event.title,
@@ -33,12 +34,13 @@ function eventLines(event) {
     allDay: event.allDay || !event.startTime,
     startTime: event.startTime,
     endTime: event.endTime,
+    tz,
     rule: weeklyRule(event),
     exdates: event.exceptionDates,
   })
 }
 
-function rangedLines(event) {
+function rangedLines(event, tz) {
   const end = event.endDate && event.endDate >= event.eventDate ? event.endDate : event.eventDate
   if (event.exceptionDates.length === 0 && (event.allDay || !event.startTime)) {
     return vevent({
@@ -48,6 +50,7 @@ function rangedLines(event) {
       start: event.eventDate,
       allDay: true,
       endExclusive: addDays(end, 1),
+      tz,
     })
   }
   const lines = []
@@ -61,6 +64,7 @@ function rangedLines(event) {
       allDay: event.allDay || !event.startTime,
       startTime: event.startTime,
       endTime: event.endTime,
+      tz,
     }))
   }
   return lines
@@ -92,7 +96,7 @@ function choreLines(chore) {
   })
 }
 
-function mealLines(meal) {
+function mealLines(meal, tz) {
   const cook = meal.cookName ? `${meal.cookName} is cooking.` : ''
   return vevent({
     uid: `meal-${meal.id}@hearth`,
@@ -103,10 +107,12 @@ function mealLines(meal) {
     startTime: meal.dinnerTime,
     endTime: meal.dinnerTime ? addMinutes(meal.dinnerTime, 60) : null,
     transparent: true,
+    tz,
   })
 }
 
 function vevent(input) {
+  const tz = input.tz || 'America/Chicago'
   const stamp = stampNow()
   const lines = [
     'BEGIN:VEVENT',
@@ -122,8 +128,8 @@ function vevent(input) {
     const start = input.startTime || '09:00'
     const end = input.endTime || addMinutes(start, 30)
     const endDate = end <= start ? addDays(input.start, 1) : input.start
-    lines.push(`DTSTART;TZID=America/Chicago:${compactDate(input.start)}T${compactTime(start)}`)
-    lines.push(`DTEND;TZID=America/Chicago:${compactDate(endDate)}T${compactTime(end)}`)
+    lines.push(`DTSTART;TZID=${tz}:${compactDate(input.start)}T${compactTime(start)}`)
+    lines.push(`DTEND;TZID=${tz}:${compactDate(endDate)}T${compactTime(end)}`)
   }
   if (input.rule) lines.push(`RRULE:${input.rule}`)
   if (input.exdates?.length) {

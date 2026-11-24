@@ -15,14 +15,41 @@ export function todayISO(): string {
 
 export const HEARTH_TIME_ZONE = 'America/Chicago'
 
+export const COMMON_TIMEZONES: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'America/New_York', label: 'Eastern Time (ET)' },
+  { value: 'America/Chicago', label: 'Central Time (CT)' },
+  { value: 'America/Denver', label: 'Mountain Time (MT)' },
+  { value: 'America/Phoenix', label: 'Arizona (MST, no DST)' },
+  { value: 'America/Los_Angeles', label: 'Pacific Time (PT)' },
+  { value: 'America/Anchorage', label: 'Alaska Time (AKT)' },
+  { value: 'Pacific/Honolulu', label: 'Hawaii Time (HT)' },
+  { value: 'America/Toronto', label: 'Eastern – Toronto' },
+  { value: 'America/Vancouver', label: 'Pacific – Vancouver' },
+  { value: 'Europe/London', label: 'UK (London)' },
+  { value: 'Europe/Paris', label: 'Central Europe (Paris)' },
+  { value: 'Australia/Sydney', label: 'Australia (Sydney)' },
+]
+
 function chicagoInstant(now: Date | string | number): Date {
   return now instanceof Date ? now : new Date(now)
 }
 
-/** Calendar date in America/Chicago. Independent of the device time zone. */
-export function chicagoDateISO(now: Date | string | number = new Date()): string {
+export function resolveTimeZone(timeZone?: string | null): string {
+  const candidate = timeZone?.trim()
+  if (!candidate) return HEARTH_TIME_ZONE
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: candidate })
+    return candidate
+  } catch {
+    return HEARTH_TIME_ZONE
+  }
+}
+
+/** Calendar date in the given IANA time zone (defaults to America/Chicago). Independent of the device time zone. */
+export function householdDateISO(now: Date | string | number = new Date(), timeZone?: string | null): string {
+  const tz = resolveTimeZone(timeZone)
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: HEARTH_TIME_ZONE,
+    timeZone: tz,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -31,6 +58,11 @@ export function chicagoDateISO(now: Date | string | number = new Date()): string
   const month = parts.find((part) => part.type === 'month')?.value
   const day = parts.find((part) => part.type === 'day')?.value
   return `${year}-${month}-${day}`
+}
+
+/** Calendar date in America/Chicago. Independent of the device time zone. */
+export function chicagoDateISO(now: Date | string | number = new Date()): string {
+  return householdDateISO(now, HEARTH_TIME_ZONE)
 }
 
 export function formatChicagoHeading(now: Date | string | number = new Date()): string {

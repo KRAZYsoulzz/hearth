@@ -125,7 +125,7 @@ export function TodayView({
     ? allEvents.filter((event) => !event.personId || event.personId === filterPersonId)
     : allEvents
 
-  const allReminders = dueReminders(data.reminders, today)
+  const allReminders = dueReminders(data.reminders, today, data.household.timezone)
   const reminders = filterPersonId
     ? allReminders.filter((rem) => !rem.personId || rem.personId === filterPersonId)
     : allReminders
@@ -201,7 +201,10 @@ export function TodayView({
         </div>
       )}
       <p className="date-line">{formatLong(today)}</p>
-      <WeatherCard householdId={data.household.id} />
+      <WeatherCard
+        householdId={data.household.id}
+        locationKey={`${data.household.locationName ?? ''}|${data.household.latitude ?? ''}|${data.household.longitude ?? ''}|${data.household.timezone ?? ''}`}
+      />
       <section>
         <h2>From {data.household.assistantName || 'House Pip'}</h2>
         {notes.length === 0 && <Empty title="No morning note yet" body="When the house is connected, Pip can leave a debrief or a heads-up if the day bumps into itself." />}

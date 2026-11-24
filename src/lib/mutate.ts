@@ -50,12 +50,29 @@ import type {
   Status,
 } from '../types.ts'
 
+export type HouseholdSettingsPatch = Partial<
+  Pick<
+    Household,
+    | 'name'
+    | 'assistantName'
+    | 'debriefStyle'
+    | 'debriefIncludeTomorrow'
+    | 'honeyDoLabel'
+    | 'showNutrition'
+    | 'bannerPhotoPath'
+    | 'locationName'
+    | 'latitude'
+    | 'longitude'
+    | 'timezone'
+  >
+>
+
 export type Change =
   | { type: 'insert'; table: TableName; row: Record<string, unknown> }
   | { type: 'update'; table: TableName; id: string; patch: Record<string, unknown> }
   | { type: 'delete'; table: TableName; id: string; eventId?: string; householdId?: string; match?: Record<string, unknown> }
   | { type: 'rename-household'; name: string }
-  | { type: 'update-household'; patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow' | 'showNutrition'>> }
+  | { type: 'update-household'; patch: HouseholdSettingsPatch }
   | { type: 'see-assistant' }
   | { type: 'rpc'; fn: string; args: Record<string, unknown> }
   /** Mark a chore day removed (status 'skipped'); falls back to a delete before migration 032. */
@@ -84,14 +101,26 @@ export function renameHousehold(data: Data, name: string): Result {
   }
 }
 
-export function updateHouseholdSettings(data: Data, patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow' | 'showNutrition'>>): Result {
+export function updateHouseholdSettings(data: Data, patch: HouseholdSettingsPatch): Result {
   const name = patch.name !== undefined ? patch.name.trim() : data.household.name
   if (!name || name.length > 80) return fail(data, 'Give the hearth a short name.')
   const assistantName = patch.assistantName !== undefined ? patch.assistantName.trim() : (data.household.assistantName ?? 'House Pip')
   if (!assistantName || assistantName.length > 60) return fail(data, 'Give the assistant a short name.')
   const debriefStyle = patch.debriefStyle !== undefined ? patch.debriefStyle : (data.household.debriefStyle ?? 'detailed')
   const debriefIncludeTomorrow = patch.debriefIncludeTomorrow !== undefined ? patch.debriefIncludeTomorrow : (data.household.debriefIncludeTomorrow ?? true)
+  const honeyDoLabel = patch.honeyDoLabel !== undefined ? patch.honeyDoLabel.trim() : (data.household.honeyDoLabel ?? 'Honey-Do List')
+  if (!honeyDoLabel || honeyDoLabel.length > 40) return fail(data, 'Give the list a short name (1–40 characters).')
   const showNutrition = patch.showNutrition !== undefined ? patch.showNutrition : (data.household.showNutrition !== false)
+  const bannerPhotoPath = patch.bannerPhotoPath !== undefined ? patch.bannerPhotoPath : (data.household.bannerPhotoPath ?? null)
+  const locationName = patch.locationName !== undefined ? (patch.locationName?.trim() || null) : (data.household.locationName ?? null)
+  if (locationName && locationName.length > 80) return fail(data, 'Location name is too long.')
+  const latitude = patch.latitude !== undefined ? patch.latitude : (data.household.latitude ?? null)
+  const longitude = patch.longitude !== undefined ? patch.longitude : (data.household.longitude ?? null)
+  if ((latitude === null) !== (longitude === null)) return fail(data, 'Latitude and longitude must be set together.')
+  if (latitude !== null && (Number.isNaN(latitude) || latitude < -90 || latitude > 90)) return fail(data, 'Invalid latitude.')
+  if (longitude !== null && (Number.isNaN(longitude) || longitude < -180 || longitude > 180)) return fail(data, 'Invalid longitude.')
+  const timezone = patch.timezone !== undefined ? (patch.timezone?.trim() || null) : (data.household.timezone ?? null)
+  if (timezone && timezone.length > 64) return fail(data, 'Invalid timezone.')
 
   const household: Household = {
     ...data.household,
@@ -99,13 +128,32 @@ export function updateHouseholdSettings(data: Data, patch: Partial<Pick<Househol
     assistantName,
     debriefStyle,
     debriefIncludeTomorrow,
+    honeyDoLabel,
+    showNutrition,
+    bannerPhotoPath,
+    locationName,
+    latitude,
+    longitude,
+    timezone,
+  }
+  const changePatch: HouseholdSettingsPatch = {
+    name,
+    assistantName,
+    debriefStyle,
+    debriefIncludeTomorrow,
     showNutrition,
   }
+  if (patch.honeyDoLabel !== undefined) changePatch.honeyDoLabel = honeyDoLabel
+  if (patch.bannerPhotoPath !== undefined) changePatch.bannerPhotoPath = bannerPhotoPath
+  if (patch.locationName !== undefined) changePatch.locationName = locationName
+  if (patch.latitude !== undefined) changePatch.latitude = latitude
+  if (patch.longitude !== undefined) changePatch.longitude = longitude
+  if (patch.timezone !== undefined) changePatch.timezone = timezone
   return {
     data: { ...data, household },
     changes: [{
       type: 'update-household',
-      patch: { name, assistantName, debriefStyle, debriefIncludeTomorrow, showNutrition },
+      patch: changePatch,
     }],
   }
 }
@@ -120,7 +168,7 @@ export function addPerson(data: Data, input: { name: string; color: string; avat
   }
 }
 
-export function updatePerson(data: Data, id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'avatar'>>): Result {
+export function updatePerson(data: Data, id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'avatar' | 'avatarPhotoPath'>>): Result {
   const current = data.people.find((person) => person.id === id)
   if (!current) return fail(data, 'That person is gone.')
   const name = patch.name === undefined ? current.name : patch.name.trim()
@@ -130,6 +178,7 @@ export function updatePerson(data: Data, id: string, patch: Partial<Pick<Person,
   if (patch.name !== undefined) rowPatch.name = name
   if (patch.color !== undefined) rowPatch.color = patch.color
   if (patch.avatar !== undefined) rowPatch.avatar = patch.avatar
+  if (patch.avatarPhotoPath !== undefined) rowPatch.avatar_photo_path = patch.avatarPhotoPath ?? null
   return {
     data: { ...data, people: data.people.map((person) => (person.id === id ? next : person)) },
     changes: [{ type: 'update', table: 'people', id, patch: rowPatch }],
