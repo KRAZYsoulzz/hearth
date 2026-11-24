@@ -176,6 +176,7 @@ const MIGRATION_CARD = 'Apply supabase/migrations/004_recipe_card_style.sql in t
 const MIGRATION_BOOK = 'Apply supabase/migrations/005_recipe_book.sql in the SQL editor, then use Check again.'
 const PERSON_BASE = 'id, name, color, avatar, sort_order'
 const PERSON_EXTRA = `${PERSON_BASE}, notify_reminders, notify_notes, notify_inbox, notify_chores`
+const PERSON_MEDIA = `${PERSON_EXTRA}, avatar_photo_path`
 const INSTANCE_BASE = 'id, chore_id, scheduled_date, assignee_id, status'
 const INSTANCE_MULTI = `${INSTANCE_BASE}, assignee_ids`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
@@ -213,6 +214,46 @@ export function onSchemaChange(listener: () => void): () => void {
 }
 
 async function loadHousehold(householdId: string): Promise<Household> {
+  const withLocation = await supabase
+    .from('households')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label, show_nutrition, banner_photo_path, location_name, latitude, longitude, timezone')
+    .eq('id', householdId)
+    .single()
+  if (!withLocation.error && withLocation.data) {
+    return {
+      id: withLocation.data.id as string,
+      name: withLocation.data.name as string,
+      assistantName: (withLocation.data.assistant_name as string) || 'House Pip',
+      debriefStyle: (withLocation.data.debrief_style as 'detailed' | 'brief') || 'detailed',
+      debriefIncludeTomorrow: withLocation.data.debrief_include_tomorrow !== false,
+      honeyDoLabel: (withLocation.data.honey_do_label as string) || 'Honey-Do List',
+      showNutrition: withLocation.data.show_nutrition !== false,
+      bannerPhotoPath: (withLocation.data.banner_photo_path as string | null) ?? null,
+      locationName: (withLocation.data.location_name as string | null) ?? null,
+      latitude: typeof withLocation.data.latitude === 'number' ? withLocation.data.latitude : null,
+      longitude: typeof withLocation.data.longitude === 'number' ? withLocation.data.longitude : null,
+      timezone: (withLocation.data.timezone as string | null) ?? null,
+    }
+  }
+  if (!isMissingColumn(withLocation.error)) throw withLocation.error
+  const withMedia = await supabase
+    .from('households')
+    .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label, show_nutrition, banner_photo_path')
+    .eq('id', householdId)
+    .single()
+  if (!withMedia.error && withMedia.data) {
+    return {
+      id: withMedia.data.id as string,
+      name: withMedia.data.name as string,
+      assistantName: (withMedia.data.assistant_name as string) || 'House Pip',
+      debriefStyle: (withMedia.data.debrief_style as 'detailed' | 'brief') || 'detailed',
+      debriefIncludeTomorrow: withMedia.data.debrief_include_tomorrow !== false,
+      honeyDoLabel: (withMedia.data.honey_do_label as string) || 'Honey-Do List',
+      showNutrition: withMedia.data.show_nutrition !== false,
+      bannerPhotoPath: (withMedia.data.banner_photo_path as string | null) ?? null,
+    }
+  }
+  if (!isMissingColumn(withMedia.error)) throw withMedia.error
   const full = await supabase
     .from('households')
     .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label, show_nutrition')
@@ -371,6 +412,9 @@ async function loadHoneyDo(householdId: string): Promise<{ items: unknown[]; det
 }
 
 async function loadPeople(householdId: string): Promise<{ rows: unknown[] }> {
+  const media = await supabase.from('people').select(PERSON_MEDIA).eq('household_id', householdId).order('sort_order')
+  if (!media.error) return { rows: media.data ?? [] }
+  if (!isMissingColumn(media.error)) throw media.error
   const extra = await supabase.from('people').select(PERSON_EXTRA).eq('household_id', householdId).order('sort_order')
   if (!extra.error) return { rows: extra.data ?? [] }
   if (!isMissingColumn(extra.error)) throw extra.error
@@ -710,7 +754,13 @@ export async function applyChange(change: Change, householdId: string) {
     if (change.patch.assistantName !== undefined) patch.assistant_name = change.patch.assistantName
     if (change.patch.debriefStyle !== undefined) patch.debrief_style = change.patch.debriefStyle
     if (change.patch.debriefIncludeTomorrow !== undefined) patch.debrief_include_tomorrow = change.patch.debriefIncludeTomorrow
+    if (change.patch.honeyDoLabel !== undefined) patch.honey_do_label = change.patch.honeyDoLabel
     if (change.patch.showNutrition !== undefined) patch.show_nutrition = change.patch.showNutrition
+    if (change.patch.bannerPhotoPath !== undefined) patch.banner_photo_path = change.patch.bannerPhotoPath
+    if (change.patch.locationName !== undefined) patch.location_name = change.patch.locationName
+    if (change.patch.latitude !== undefined) patch.latitude = change.patch.latitude
+    if (change.patch.longitude !== undefined) patch.longitude = change.patch.longitude
+    if (change.patch.timezone !== undefined) patch.timezone = change.patch.timezone
     const { error } = await supabase.from('households').update(patch).eq('id', householdId)
     if (error) {
       if (isMissingColumn(error)) {
@@ -743,7 +793,7 @@ export async function applyChange(change: Change, householdId: string) {
 const EXTRA_KEYS: Record<string, string[]> = {
   events: ['all_day', 'end_date', 'exception_dates', 'share_scope', 'shared_with_household_id', 'source', 'external_id', 'external_calendar_id'],
   meals: ['dinner_time', 'recipe_id'],
-  people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores'],
+  people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores', 'avatar_photo_path'],
   chores: ['assignee_ids'],
   recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'sodium_mg'],
   messages: ['addressee'],
@@ -921,6 +971,55 @@ export async function recipePhotoUrl(path: string): Promise<string | null> {
   if (path.startsWith('data:') || path.startsWith('http://') || path.startsWith('https://')) return path
   const signed = await supabase.storage.from('recipe-photos').createSignedUrl(path, 3600)
   if (signed.error || !signed.data?.signedUrl) return null
+  return signed.data.signedUrl
+}
+
+const mediaUrlCache = new Map<string, { url: string; expiresAt: number }>()
+
+function validateImageFile(file: File): string {
+  if (file.size > 5 * 1024 * 1024) throw new Error('Images need to be 5 MB or smaller.')
+  const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+  if (file.type && !allowed.includes(file.type)) throw new Error('Use a JPEG, PNG, WEBP, or GIF image.')
+  return file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : file.type === 'image/gif' ? 'gif' : 'jpg'
+}
+
+export async function uploadHouseholdAvatar(householdId: string, personId: string, file: File): Promise<string> {
+  const ext = validateImageFile(file)
+  const path = `${householdId}/avatars/${personId}-${crypto.randomUUID()}.${ext}`
+  const { error } = await supabase.storage.from('household-media').upload(path, file, {
+    contentType: file.type || 'image/jpeg',
+    upsert: true,
+  })
+  if (error) throw error
+  return path
+}
+
+export async function uploadHouseholdBanner(householdId: string, file: File): Promise<string> {
+  const ext = validateImageFile(file)
+  const path = `${householdId}/banners/${crypto.randomUUID()}.${ext}`
+  const { error } = await supabase.storage.from('household-media').upload(path, file, {
+    contentType: file.type || 'image/jpeg',
+    upsert: true,
+  })
+  if (error) throw error
+  return path
+}
+
+export function cachedHouseholdMediaUrl(path: string | null | undefined): string | null {
+  if (!path) return null
+  if (path.startsWith('data:') || path.startsWith('http://') || path.startsWith('https://')) return path
+  const hit = mediaUrlCache.get(path)
+  if (hit && hit.expiresAt > Date.now()) return hit.url
+  return null
+}
+
+export async function householdMediaUrl(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null
+  const hit = cachedHouseholdMediaUrl(path)
+  if (hit) return hit
+  const signed = await supabase.storage.from('household-media').createSignedUrl(path, 3600)
+  if (signed.error || !signed.data?.signedUrl) return null
+  mediaUrlCache.set(path, { url: signed.data.signedUrl, expiresAt: Date.now() + 50 * 60 * 1000 })
   return signed.data.signedUrl
 }
 

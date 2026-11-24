@@ -1,10 +1,29 @@
 import { BANNER_CONFIG, bannersFor, isBannerEnabled, pickBanner } from '../banner.ts'
+import { useHouseholdMediaUrl } from '../lib/useHouseholdMedia.ts'
 
 interface HilltopBannerProps {
   householdId: string | null | undefined
+  bannerPhotoPath?: string | null
+  householdName?: string
 }
 
-export function HilltopBanner({ householdId }: HilltopBannerProps) {
+export function HilltopBanner({ householdId, bannerPhotoPath, householdName }: HilltopBannerProps) {
+  const customBannerUrl = useHouseholdMediaUrl(bannerPhotoPath)
+
+  if (customBannerUrl) {
+    return (
+      <div className="hilltop-banner">
+        <img
+          src={customBannerUrl}
+          alt={householdName ? `${householdName} Banner` : 'Household Banner'}
+          style={{ objectPosition: BANNER_CONFIG.objectPosition }}
+          loading="eager"
+          decoding="async"
+        />
+      </div>
+    )
+  }
+
   if (!isBannerEnabled(householdId)) return null
 
   const activeEntry = pickBanner(bannersFor(householdId))

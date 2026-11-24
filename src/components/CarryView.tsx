@@ -50,7 +50,7 @@ export function CarryView({ onBack, onOpenOptions }: { onBack: () => void; onOpe
           <div className="section-row">
             <div>
               <h3 style={{ margin: 0 }}>Notifications &amp; phone calendar sync</h3>
-              <p className="meta" style={{ margin: '2px 0 0' }}>Manage push alerts and two-way Android calendar import in Settings.</p>
+              <p className="meta" style={{ margin: '2px 0 0' }}>Manage push alerts and two-way calendar sync in Settings.</p>
             </div>
             <button className="btn secondary" type="button" onClick={onOpenOptions}>
               Open Settings

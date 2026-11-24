@@ -149,6 +149,7 @@ export type Person = {
   name: string
   color: string
   avatar: AvatarId
+  avatarPhotoPath?: string | null
   sortOrder: number
   notify: NotifyPrefs
 }
@@ -365,6 +366,11 @@ export type Household = {
   debriefIncludeTomorrow?: boolean
   honeyDoLabel?: string
   showNutrition?: boolean
+  bannerPhotoPath?: string | null
+  locationName?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  timezone?: string | null
 }
 
 /**

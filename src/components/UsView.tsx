@@ -229,7 +229,7 @@ export function UsView({
                     transform: isEditing ? 'scale(1.05)' : 'scale(1)',
                   }}
                 >
-                  <Face avatar={person.avatar} color={person.color} size={42} bob={isEditing} />
+                  <Face avatar={person.avatar} photoPath={person.avatarPhotoPath} color={person.color} size={42} bob={isEditing} />
                 </span>
                 <span
                   style={{
@@ -574,6 +574,8 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
   const myHouseholdId = api.data?.household.id
   const [name, setName] = useState(person?.name ?? '')
   const [confirm, setConfirm] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [avatarError, setAvatarError] = useState<string | null>(null)
   const [otherHouseholds, setOtherHouseholds] = useState<Array<{ id: string; name: string }>>([])
   const [syncPref, setSyncPref] = useState(() => getPersonSyncPref(id))
 
@@ -632,21 +634,58 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
         color={person.color}
         onChange={(avatar) => api.updatePerson(id, { avatar })}
       />
-      <ColorPicker color={person.color} onChange={(color) => api.updatePerson(id, { color })} />
-      <div className="card stack" style={{ padding: '12px 14px', background: '#fffdfa', border: '1px solid var(--line)' }}>
-        <p className="kicker" style={{ margin: 0 }}>Calendar Sync</p>
-        <FamilySharePicker
-          enabled={syncPref.enabled}
-          onToggleEnabled={handleToggleSync}
-          selectedHouseholdIds={syncPref.householdIds}
-          onChangeSelectedHouseholdIds={handleChangeHouseholdIds}
-          otherHouseholds={otherHouseholds}
-          label={`Sync ${person.name}'s events with other families`}
-        />
-        <p className="hint" style={{ margin: '4px 0 0', fontSize: '0.8rem' }}>
-          When enabled, all plans for {person.name} automatically sync with the selected families.
-        </p>
+      <div className="stack" style={{ gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <label className="btn secondary" style={{ cursor: uploadingAvatar ? 'wait' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            {uploadingAvatar ? 'Uploading…' : person.avatarPhotoPath ? 'Replace custom avatar' : 'Upload custom avatar'}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              style={{ display: 'none' }}
+              disabled={uploadingAvatar}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (!file || !api.uploadPersonAvatar) return
+                setAvatarError(null)
+                setUploadingAvatar(true)
+                void api.uploadPersonAvatar(id, file)
+                  .catch((err: unknown) => {
+                    setAvatarError(err instanceof Error ? err.message : 'Could not upload avatar.')
+                  })
+                  .finally(() => setUploadingAvatar(false))
+              }}
+            />
+          </label>
+          {person.avatarPhotoPath && (
+            <button
+              className="text-btn"
+              type="button"
+              onClick={() => api.updatePerson(id, { avatarPhotoPath: null })}
+            >
+              Use built-in icon
+            </button>
+          )}
+        </div>
+        {avatarError && <p className="error" style={{ margin: 0, fontSize: '0.82rem' }}>{avatarError}</p>}
       </div>
+      <ColorPicker color={person.color} onChange={(color) => api.updatePerson(id, { color })} />
+      {otherHouseholds.length > 0 && (
+        <div className="card stack" style={{ padding: '12px 14px', background: '#fffdfa', border: '1px solid var(--line)' }}>
+          <p className="kicker" style={{ margin: 0 }}>Calendar Sync</p>
+          <FamilySharePicker
+            enabled={syncPref.enabled}
+            onToggleEnabled={handleToggleSync}
+            selectedHouseholdIds={syncPref.householdIds}
+            onChangeSelectedHouseholdIds={handleChangeHouseholdIds}
+            otherHouseholds={otherHouseholds}
+            label={`Sync ${person.name}'s events with other families`}
+          />
+          <p className="hint" style={{ margin: '4px 0 0', fontSize: '0.8rem' }}>
+            When enabled, all plans for {person.name} automatically sync with the selected families.
+          </p>
+        </div>
+      )}
       {confirm ? (
         <div className="row-actions">
           <button

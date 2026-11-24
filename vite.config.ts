@@ -63,6 +63,7 @@ export default defineConfig({
           },
         ],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/privacy/, /^\/support/],
         importScripts: ['push-sw.js'],
       },
     }),

@@ -33,9 +33,9 @@
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>Hearth adds your family events to your calendar.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Hearth uses your camera so you can take photos for family recipes.</string>
+	<string>Hearth uses your camera so you can take photos for family recipes, avatars, and your household banner.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Hearth accesses your photo library so you can upload photos for family recipes.</string>
+	<string>Hearth accesses your photo library so you can upload photos for family recipes, avatars, and your household banner.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

@@ -17,7 +17,7 @@ export default async (request) => {
 
   const householdId = feed.household_id
   const [household, people, events, instances, choreRows] = await Promise.all([
-    db.from('households').select('name').eq('id', householdId).maybeSingle(),
+    loadHouseholdMeta(db, householdId),
     db.from('people').select('id, name').eq('household_id', householdId),
     loadEvents(db, householdId),
     loadInstances(db, householdId),
@@ -32,6 +32,7 @@ export default async (request) => {
 
   const ics = buildIcs({
     name: personName ? `${household.data?.name ?? 'Hearth'} · ${personName}` : (household.data?.name ?? 'Hearth'),
+    timeZone: household.data?.timezone || 'America/Chicago',
     events: feed.include_events ? filterHiddenEvents(events ?? []).filter((event) => !personId || !event.person_id || event.person_id === personId).map((event) => ({
       id: event.id,
       title: event.title,
@@ -83,6 +84,12 @@ function admin() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!key) return null
   return createClient(SUPABASE_URL, key, { auth: { persistSession: false } })
+}
+
+async function loadHouseholdMeta(db, householdId) {
+  const full = await db.from('households').select('name, timezone').eq('id', householdId).maybeSingle()
+  if (!full.error) return full
+  return db.from('households').select('name').eq('id', householdId).maybeSingle()
 }
 
 async function loadEvents(db, householdId) {

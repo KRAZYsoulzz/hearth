@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { addDays, chicagoDateISO, sundayOnOrBefore } from '../dates.ts'
+import { addDays, householdDateISO, sundayOnOrBefore } from '../dates.ts'
 import { choreDays } from '../lib/choreDays.ts'
 import { choreSlots, missingWeekChores } from '../lib/dueChores.ts'
 import {
@@ -56,6 +56,7 @@ import {
   updatePerson,
   type EventInput,
   type HoneyDoDetailInput,
+  type HouseholdSettingsPatch,
   type MealInput,
   type RecipeInput,
   type ReminderInput,
@@ -64,8 +65,8 @@ import {
 } from '../lib/mutate.ts'
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
-import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, isUniqueConflict, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
-import type { AvatarId, CalendarFeed, Chore, Data, Household, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
+import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, isUniqueConflict, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadHouseholdAvatar, uploadHouseholdBanner, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
+import type { AvatarId, CalendarFeed, Chore, Data, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
 
 type State = {
   ready: boolean
@@ -89,11 +90,15 @@ export type Api = State & {
   reload: () => Promise<void>
   createHousehold: (name: string, passcode: string) => Promise<void>
   joinHousehold: (passcode: string) => Promise<void>
+  leaveHousehold?: () => Promise<void>
+  deleteHousehold?: () => Promise<string | null>
   renameHousehold: (name: string) => void
-  updateHouseholdSettings: (patch: Partial<Pick<Household, 'name' | 'assistantName' | 'debriefStyle' | 'debriefIncludeTomorrow' | 'showNutrition'>>) => void
+  updateHouseholdSettings: (patch: HouseholdSettingsPatch) => void
   restoreLocal: () => void
   addPerson: (input: { name: string; color: string; avatar: AvatarId }) => void
-  updatePerson: (id: string, patch: Partial<{ name: string; color: string; avatar: AvatarId }>) => void
+  updatePerson: (id: string, patch: Partial<{ name: string; color: string; avatar: AvatarId; avatarPhotoPath: string | null }>) => void
+  uploadPersonAvatar?: (personId: string, file: File) => Promise<string>
+  uploadBannerPhoto?: (file: File) => Promise<string>
   removePerson: (id: string) => void
   addChore: (input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null; assigneeIds?: string[] }) => void
   updateChore: (id: string, input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null; assigneeIds?: string[] }) => void
@@ -355,7 +360,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!state.data) return
-    const today = chicagoDateISO()
+    const today = householdDateISO(new Date(), state.data.household.timezone)
     const weekStart = sundayOnOrBefore(today)
     const filled = getDailyFilled()
     const choreIdx = (c: Chore) => state.data?.chores.indexOf(c) ?? c.sortOrder
@@ -537,6 +542,82 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       clearStoredHousehold()
       await adoptHousehold(row.id)
     },
+    leaveHousehold: async () => {
+      try {
+        const ep = await thisPhoneEndpoint()
+        if (ep && modeRef.current === 'supabase') {
+          const existing = dataRef.current?.pushDevices.find((item) => item.endpoint === ep)
+          if (existing) {
+            await supabase.from('push_subscriptions').delete().eq('id', existing.id)
+          }
+          await unsubscribeThisPhone()
+        }
+      } catch {
+        // best-effort cleanup
+      }
+      clearStoredHousehold()
+      try {
+        localStorage.removeItem('hearth.speaker')
+      } catch {
+        // ignore storage restrictions
+      }
+      try {
+        await supabase.auth.signOut()
+      } catch {
+        // ignore signOut failure
+      }
+      dataRef.current = null
+      refresh(true)
+    },
+    deleteHousehold: async () => {
+      const current = dataRef.current
+      const householdId = current?.household.id
+      if (modeRef.current === 'supabase' && householdId) {
+        // Best-effort cleanup of this household's uploaded images before cascading DB delete
+        try {
+          const recipePaths = (current.recipes ?? [])
+            .map((r) => r.photoPath)
+            .filter((p): p is string => typeof p === 'string' && p.startsWith(`${householdId}/`))
+          if (recipePaths.length > 0) {
+            await supabase.storage.from('recipe-photos').remove(recipePaths)
+          }
+          const mediaPaths = [
+            ...(current.people ?? []).map((p) => p.avatarPhotoPath),
+            current.household.bannerPhotoPath,
+          ].filter((p): p is string => typeof p === 'string' && p.startsWith(`${householdId}/`))
+          if (mediaPaths.length > 0) {
+            await supabase.storage.from('household-media').remove(mediaPaths)
+          }
+        } catch {
+          // best-effort media cleanup
+        }
+        try {
+          await unsubscribeThisPhone()
+        } catch {
+          // ignore
+        }
+        const { error } = await supabase.rpc('delete_household', { p_household: householdId })
+        if (error) {
+          const message = friendly(error)
+          setState((prev) => ({ ...prev, error: message }))
+          return message
+        }
+      }
+      clearStoredHousehold()
+      try {
+        localStorage.removeItem('hearth.speaker')
+      } catch {
+        // ignore
+      }
+      try {
+        await supabase.auth.signOut()
+      } catch {
+        // ignore
+      }
+      dataRef.current = null
+      refresh(true)
+      return null
+    },
     renameHousehold: (name) => commit((data) => renameHousehold(data, name)),
     updateHouseholdSettings: (patch) => commit((data) => updateHouseholdSettings(data, patch)),
     restoreLocal: () => {
@@ -547,9 +628,51 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     },
     addPerson: (input) => commit((data) => addPerson(data, input)),
     updatePerson: (id, patch) => commit((data) => updatePerson(data, id, patch)),
+    uploadPersonAvatar: async (personId, file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        const message = 'Images need to be 5 MB or smaller.'
+        setState((prev) => ({ ...prev, error: message }))
+        throw new Error(message)
+      }
+      try {
+        const path = modeRef.current === 'local'
+          ? await readPhoto(file)
+          : await (async () => {
+              const householdId = dataRef.current?.household.id
+              if (!householdId) throw new Error('Open the hearth first.')
+              return uploadHouseholdAvatar(householdId, personId, file)
+            })()
+        commit((data) => updatePerson(data, personId, { avatarPhotoPath: path }))
+        return path
+      } catch (error) {
+        setState((prev) => ({ ...prev, error: friendly(error) }))
+        throw error
+      }
+    },
+    uploadBannerPhoto: async (file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        const message = 'Images need to be 5 MB or smaller.'
+        setState((prev) => ({ ...prev, error: message }))
+        throw new Error(message)
+      }
+      try {
+        const path = modeRef.current === 'local'
+          ? await readPhoto(file)
+          : await (async () => {
+              const householdId = dataRef.current?.household.id
+              if (!householdId) throw new Error('Open the hearth first.')
+              return uploadHouseholdBanner(householdId, file)
+            })()
+        commit((data) => updateHouseholdSettings(data, { bannerPhotoPath: path }))
+        return path
+      } catch (error) {
+        setState((prev) => ({ ...prev, error: friendly(error) }))
+        throw error
+      }
+    },
     removePerson: (id) => commit((data) => removePerson(data, id)),
-    addChore: (input) => commit((data) => addChore(data, input, chicagoDateISO())),
-    updateChore: (id, input) => commit((data) => updateChore(data, id, input, chicagoDateISO())),
+    addChore: (input) => commit((data) => addChore(data, input, householdDateISO(new Date(), data.household.timezone))),
+    updateChore: (id, input) => commit((data) => updateChore(data, id, input, householdDateISO(new Date(), data.household.timezone))),
     removeChore: (id) => commit((data) => removeChore(data, id)),
     addInstance: (choreId, date, assigneeIds) => commit((data) => addInstance(data, choreId, date, assigneeIds)),
     setInstance: (id, patch) => commit((data) => setInstance(data, id, patch)),

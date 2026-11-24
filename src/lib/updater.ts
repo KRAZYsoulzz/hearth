@@ -9,6 +9,11 @@ export const NATIVE_VERSION = BAKED_VERSION
 export const DEFAULT_BUNDLE_VERSION = BAKED_VERSION
 export const DEFAULT_MANIFEST_URL = 'https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/version.json'
 
+/** iOS App Store builds update via the App Store (Guideline 2.5.2), not in-app OTA bundles. */
+export function isOtaSupportedPlatform(): boolean {
+  return Capacitor.getPlatform() !== 'ios'
+}
+
 export type UpdateManifest = {
   version: string
   bundleUrl: string
@@ -135,8 +140,8 @@ export async function checkForUpdate(manifestUrl = DEFAULT_MANIFEST_URL): Promis
 }
 
 export async function downloadAndApplyUpdate(manifest: UpdateManifest): Promise<void> {
-  if (!Capacitor.isNativePlatform()) {
-    throw new Error('Over-The-Air updates are only available on the installed mobile app.')
+  if (!Capacitor.isNativePlatform() || !isOtaSupportedPlatform()) {
+    throw new Error('Updates for this platform are delivered through the app store.')
   }
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {

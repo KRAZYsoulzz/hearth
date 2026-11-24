@@ -12,7 +12,7 @@ import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
 import { UsView } from './components/UsView.tsx'
 import { WeekView } from './components/WeekView.tsx'
-import { addDays, chicagoDateISO, greeting, sundayOnOrBefore } from './dates.ts'
+import { addDays, greeting, householdDateISO, sundayOnOrBefore } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
@@ -40,7 +40,8 @@ export default function App() {
 
 function Shell() {
   const api = useHousehold()
-  const [today, setToday] = useState(() => chicagoDateISO())
+  const householdTz = api.data?.household.timezone
+  const [today, setToday] = useState(() => householdDateISO(new Date(), householdTz))
   const todayRef = useRef(today)
   const initialRoute = resolveTabHash(window.location.hash)
   const [composeReminder, setComposeReminder] = useState(() => {
@@ -80,7 +81,7 @@ function Shell() {
   }, [composeReminder])
 
   const checkDayRollover = useCallback(() => {
-    const nowIso = chicagoDateISO()
+    const nowIso = householdDateISO(new Date(), householdTz)
     if (nowIso !== todayRef.current) {
       const prevToday = todayRef.current
       todayRef.current = nowIso
@@ -88,7 +89,11 @@ function Shell() {
       setSelected((cur) => (cur === prevToday ? nowIso : cur))
       setWeekStart((cur) => (cur === sundayOnOrBefore(prevToday) ? sundayOnOrBefore(nowIso) : cur))
     }
-  }, [])
+  }, [householdTz])
+
+  useEffect(() => {
+    checkDayRollover()
+  }, [checkDayRollover])
 
   useEffect(() => {
     const interval = window.setInterval(checkDayRollover, 60_000)
@@ -300,7 +305,7 @@ function Shell() {
   }
 
   function jumpToday() {
-    const now = chicagoDateISO()
+    const now = householdDateISO(new Date(), householdTz)
     setWeekStart(sundayOnOrBefore(now))
     setSelected(now)
   }
@@ -317,7 +322,7 @@ function Shell() {
   if (api.needsGate) return <Gate />
   if (!data) return <HouseholdWait notice={api.notice} />
 
-  const reminderCount = dueReminders(data.reminders, today).length
+  const reminderCount = dueReminders(data.reminders, today, data.household.timezone).length
   const badge = data.messages.filter((message) => message.status === 'new').length + reminderCount
   const weekProps = { weekStart, selected, today, onSelect: setSelected, onShift: shiftWeek, onToday: jumpToday }
 
@@ -325,7 +330,11 @@ function Shell() {
     <div className="app">
       <TabBar tab={tab} badge={badge} onChange={selectTab} />
       <div className="scroll">
-        <HilltopBanner householdId={data.household.id} />
+        <HilltopBanner
+          householdId={data.household.id}
+          bannerPhotoPath={data.household.bannerPhotoPath}
+          householdName={data.household.name}
+        />
         <header className="top">
           <div>
             <p className="brand">Hearth</p>

@@ -3,7 +3,7 @@ import { fetchWeather } from '../lib/weather.ts'
 import type { WeatherResult } from '../lib/weatherParse.ts'
 import { WeatherView } from './WeatherView.tsx'
 
-export function WeatherCard({ householdId }: { householdId: string }) {
+export function WeatherCard({ householdId, locationKey = '' }: { householdId: string; locationKey?: string }) {
   const [weather, setWeather] = useState<WeatherResult | null>(null)
   useEffect(() => {
     let alive = true
@@ -14,6 +14,6 @@ export function WeatherCard({ householdId }: { householdId: string }) {
     return () => {
       alive = false
     }
-  }, [householdId])
+  }, [householdId, locationKey])
   return <WeatherView weather={weather} />
 }

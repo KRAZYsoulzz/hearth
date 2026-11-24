@@ -64,13 +64,14 @@ function asTextList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
 }
 
-export function mapPerson(row: { id: string; name: string; color: string; avatar: string; sort_order: number; notify_reminders?: boolean | null; notify_notes?: boolean | null; notify_inbox?: boolean | null; notify_chores?: boolean | null }): Person {
+export function mapPerson(row: { id: string; name: string; color: string; avatar: string; avatar_photo_path?: string | null; sort_order: number; notify_reminders?: boolean | null; notify_notes?: boolean | null; notify_inbox?: boolean | null; notify_chores?: boolean | null }): Person {
   const avatar: AvatarId = isAvatar(row.avatar) ? row.avatar : 'sprout'
   return {
     id: row.id,
     name: row.name,
     color: row.color,
     avatar,
+    avatarPhotoPath: row.avatar_photo_path ?? null,
     sortOrder: row.sort_order,
     notify: {
       reminders: row.notify_reminders ?? DEFAULT_NOTIFY.reminders,

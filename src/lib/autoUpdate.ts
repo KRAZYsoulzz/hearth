@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
-import { checkForUpdate, downloadAndApplyUpdate } from './updater.ts'
+import { checkForUpdate, downloadAndApplyUpdate, isOtaSupportedPlatform } from './updater.ts'
 
 const ATTEMPT_KEY = 'hearth.autoUpdate.attempt'
 const DEBOUNCE_MS = 60_000
@@ -39,7 +39,7 @@ function toast(text: string): () => void {
 }
 
 export async function runAutoUpdate(now = Date.now()): Promise<void> {
-  if (!Capacitor.isNativePlatform() || running) return
+  if (!Capacitor.isNativePlatform() || !isOtaSupportedPlatform() || running) return
   if (now - lastRun < DEBOUNCE_MS) return
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return
   lastRun = now
@@ -63,7 +63,7 @@ export async function runAutoUpdate(now = Date.now()): Promise<void> {
 
 let started = false
 export function startAutoUpdate(): void {
-  if (started || !Capacitor.isNativePlatform()) return
+  if (started || !Capacitor.isNativePlatform() || !isOtaSupportedPlatform()) return
   started = true
   setTimeout(() => void runAutoUpdate(), 3000)
   void CapApp.addListener('appStateChange', (state) => {
