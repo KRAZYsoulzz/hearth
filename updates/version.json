@@ -1,8 +1,8 @@
 {
-  "version": "1.4.6",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.6",
-  "releaseNotes": "Chores you remove from a day stay removed (they used to come back after restarting the app). Includes the Today weekday fix from v1.4.5.",
+  "version": "1.4.7",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.7",
+  "releaseNotes": "Fixes duplicate calendar events across phones & Month view, adds Weather/Timezone picker, custom avatars & family banners, Honey-Do rename, Switch/Delete hearth, and in-app Bot Setup Guide.",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-11-20",
-  "checksum": "729eed4d6fffee24e017f4e64641e20c216d397c01becd992d682954cdd22dc4"
+  "releasedAt": "2026-12-02",
+  "checksum": "6d70f1db6b3bc229e30265978841381f074d9282ec9cd0357a31099930bdf7a7"
 }
