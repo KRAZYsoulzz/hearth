@@ -52,18 +52,63 @@ export function normalizeEventTitle(title: string): string {
     .trim()
 }
 
+function isNoSchoolTitle(title: string): boolean {
+  const t = title.trim().toLowerCase()
+  return (
+    t.startsWith('no school') ||
+    t === 'christmas break' ||
+    t === 'winter break' ||
+    t === 'spring break' ||
+    t === 'thanksgiving break'
+  )
+}
+
 export function eventsOnDate(events: CalendarEvent[], iso: string): CalendarEvent[] {
   const matching = filterHiddenEvents(events).filter((event) => occursOn(event, iso))
-  matching.sort((a, b) => (b.eventDate ? 1 : 0) - (a.eventDate ? 1 : 0))
-  const seen = new Set<string>()
+  // Prefer manual over device, dated over repeating, and timed over all-day
+  matching.sort((a, b) => {
+    const manualDiff = (a.source === 'device' ? 1 : 0) - (b.source === 'device' ? 1 : 0)
+    if (manualDiff !== 0) return manualDiff
+    const datedDiff = (b.eventDate ? 1 : 0) - (a.eventDate ? 1 : 0)
+    if (datedDiff !== 0) return datedDiff
+    const timedDiff = (a.allDay ? 1 : 0) - (b.allDay ? 1 : 0)
+    if (timedDiff !== 0) return timedDiff
+    return (a.startTime ?? '99:99').localeCompare(b.startTime ?? '99:99')
+  })
+
+  const hasSpecificNoSchool = matching.some((e) => /^no school\s*:/i.test(e.title.trim()))
+  const hasAnyNoSchool = matching.some((e) => isNoSchoolTitle(e.title))
+
+  const seenExact = new Set<string>()
+  const seenTitleAny = new Map<string, CalendarEvent>()
   const deduped: CalendarEvent[] = []
   for (const event of matching) {
-    const normTitle = normalizeEventTitle(event.title)
+    const trimmed = event.title.trim()
+    const normTitle = normalizeEventTitle(trimmed)
+
+    // Hide repeating "School" on days that already have a No School / Break event
+    if (hasAnyNoSchool && !event.eventDate && normTitle === 'school') continue
+    // Hide generic "No school" / "Christmas Break" when a specific "No School: ..." row is present
+    if (hasSpecificNoSchool && (normTitle === 'noschool' || normTitle === 'christmasbreak')) continue
+
     const key = normTitle
       ? `${normTitle}:${event.allDay ? 'all' : event.startTime ?? 'none'}`
-      : `${event.title.trim().toLowerCase()}:${event.startTime ?? ''}`
-    if (seen.has(key)) continue
-    seen.add(key)
+      : `${trimmed.toLowerCase()}:${event.startTime ?? ''}`
+    if (seenExact.has(key)) continue
+
+    // Also collapse when the same normalized title appears as both timed + all-day,
+    // or as two synced device copies at different times on the same day (e.g. PayDay vs Pay Day 23:00).
+    if (normTitle) {
+      const prior = seenTitleAny.get(normTitle)
+      if (prior) {
+        const oneAllDay = Boolean(prior.allDay) || Boolean(event.allDay)
+        const bothDevice = prior.source === 'device' && event.source === 'device'
+        if (oneAllDay || bothDevice) continue
+      }
+      seenTitleAny.set(normTitle, event)
+    }
+
+    seenExact.add(key)
     deduped.push(event)
   }
   return deduped.sort((a, b) => sortKey(a) - sortKey(b) || a.title.localeCompare(b.title))
