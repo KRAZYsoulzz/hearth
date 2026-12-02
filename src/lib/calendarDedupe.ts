@@ -139,9 +139,48 @@ export function hasManualOverride(
     const existTitle = cleanTitle(existing.title)
     const existNorm = normalizeEventTitle(existing.title)
     const sameTitle =
-      (Boolean(candNorm) && Boolean(existNorm) && candNorm === existNorm) ||
+      (Boolean(candNorm) && Boolean(existNorm) && (
+        candNorm === existNorm ||
+        (candNorm.length >= 6 && existNorm.startsWith(candNorm))
+      )) ||
       existTitle === candTitle
     return sameTitle
+  })
+}
+
+export function isCrossDeviceDuplicate(
+  candidate: CandidateEvent,
+  existingEvents: CalendarEvent[],
+): boolean {
+  const candDate = cleanDate(candidate.eventDate)
+  if (!candDate) return false
+
+  const candTitle = cleanTitle(candidate.title)
+  const candNorm = normalizeEventTitle(candidate.title)
+  const candStart = candidate.allDay ? null : cleanTime(candidate.startTime)
+
+  return existingEvents.some((existing) => {
+    if (!existing.externalId && existing.source !== 'device') return false
+    const existDate = cleanDate(existing.eventDate)
+    if (!existDate) return false
+    const existEndDate = cleanDate(existing.endDate)
+    const dateMatches =
+      existEndDate && existEndDate >= existDate
+        ? candDate >= existDate && candDate <= existEndDate
+        : existDate === candDate
+    if (!dateMatches) return false
+
+    const existTitle = cleanTitle(existing.title)
+    const existNorm = normalizeEventTitle(existing.title)
+    const sameTitle =
+      (Boolean(candNorm) && Boolean(existNorm) && candNorm === existNorm) ||
+      existTitle === candTitle
+    if (!sameTitle) return false
+
+    // Same all-day status, either one is all-day, or same start time (same event synced by a second phone/calendar)
+    const existStart = existing.allDay ? null : cleanTime(existing.startTime)
+    if (Boolean(existing.allDay) || Boolean(candidate.allDay)) return true
+    return existStart === candStart
   })
 }
 
@@ -198,20 +237,38 @@ export function checkEventDedupe(
     return { action: 'skip_duplicate', reason: 'manual_override' }
   }
 
+  // 4b. Cross-device / multi-calendar dedupe: another phone or shared calendar already synced this event
+  if (isCrossDeviceDuplicate(candidate, existingEvents)) {
+    return { action: 'skip_duplicate', reason: 'prevent_duplicates' }
+  }
+
   // 5. Standard duplicate prevention (if enabled)
   if (settings?.preventDuplicates) {
     const candTitle = cleanTitle(candidate.title)
     const candNorm = normalizeEventTitle(candidate.title)
     const candDate = cleanDate(candidate.eventDate)
     const isDup = existingEvents.some((existing) => {
-      if (existing.externalId) return false
       const existTitle = cleanTitle(existing.title)
       const existNorm = normalizeEventTitle(existing.title)
       const sameTitle = candNorm && existNorm ? candNorm === existNorm : existTitle === candTitle
       if (!sameTitle) return false
 
       if (existing.eventDate) {
-        return cleanDate(existing.eventDate) === candDate
+        const existDate = cleanDate(existing.eventDate)
+        const existEndDate = cleanDate(existing.endDate)
+        const sameDay =
+          candDate !== null &&
+          existDate !== null &&
+          (existEndDate && existEndDate >= existDate
+            ? candDate >= existDate && candDate <= existEndDate
+            : existDate === candDate)
+        if (!sameDay) return false
+        if (existing.externalId) {
+          const existStart = existing.allDay ? null : cleanTime(existing.startTime)
+          const candStart = candidate.allDay ? null : cleanTime(candidate.startTime)
+          return Boolean(existing.allDay) || Boolean(candidate.allDay) || existStart === candStart
+        }
+        return true
       }
 
       if (candidate.daysOfWeek && existing.daysOfWeek && candidate.daysOfWeek.some((d) => existing.daysOfWeek.includes(d))) {

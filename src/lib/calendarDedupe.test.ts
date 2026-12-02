@@ -3,9 +3,11 @@ import {
   buildDeviceExternalId,
   checkEventDedupe,
   findExistingByExternalId,
+  isCrossDeviceDuplicate,
   isEventSyncIgnored,
   isLegacyManualDuplicate,
 } from './calendarDedupe.ts'
+import { eventsOnDate } from '../schedule.ts'
 import { saveEvent } from './mutate.ts'
 import { createSeed } from '../seed.ts'
 import type { CalendarEvent } from '../types.ts'
@@ -676,6 +678,176 @@ describe('calendarDedupe pure helper', () => {
       // Must be skipped as duplicate
       expect(result.changes).toHaveLength(0)
       expect(result.data.events.find((e) => e.externalId === 'dev-flight-999')).toBeUndefined()
+    })
+  })
+
+  describe('cross-phone / multi-calendar & display dedupe', () => {
+    it('skips duplicate device event synced from a second phone with a different externalId', () => {
+      const phoneAEvent: CalendarEvent = {
+        id: 'row-phone-a',
+        title: 'Pay Day',
+        personId: 'p-1',
+        startTime: '23:00',
+        endTime: '00:00',
+        leaveTime: null,
+        notes: '📅 shared@gmail.com',
+        daysOfWeek: [],
+        eventDate: '2026-12-04',
+        allDay: false,
+        endDate: null,
+        exceptionDates: [],
+        source: 'device',
+        externalId: '16:1796446800000',
+        externalCalendarId: '8',
+      }
+
+      expect(
+        isCrossDeviceDuplicate(
+          {
+            title: 'Pay Day',
+            eventDate: '2026-12-04',
+            startTime: '23:00',
+            endTime: '00:00',
+            allDay: false,
+          },
+          [phoneAEvent],
+        ),
+      ).toBe(true)
+
+      const res = checkEventDedupe(
+        {
+          externalId: '71:1796446800000',
+          title: 'Pay Day',
+          eventDate: '2026-12-04',
+          startTime: '23:00',
+          endTime: '00:00',
+          allDay: false,
+        },
+        [phoneAEvent],
+        [],
+        { preventDuplicates: true },
+      )
+      expect(res.action).toBe('skip_duplicate')
+    })
+
+    it('skips generic synced "No school" when manual "No School: Thanksgiving Break" exists', () => {
+      const manualHoliday: CalendarEvent = {
+        id: 'manual-thanksgiving',
+        title: 'No School: Thanksgiving Break',
+        personId: 'p-kid',
+        startTime: null,
+        endTime: null,
+        leaveTime: null,
+        notes: 'District closed',
+        daysOfWeek: [],
+        eventDate: '2026-11-26',
+        allDay: true,
+        endDate: null,
+        exceptionDates: [],
+        source: 'manual',
+        externalId: null,
+      }
+
+      const res = checkEventDedupe(
+        {
+          externalId: '412',
+          title: 'No school',
+          eventDate: '2026-11-26',
+          startTime: null,
+          endTime: null,
+          allDay: true,
+        },
+        [manualHoliday],
+        [],
+        { preventDuplicates: true },
+      )
+      expect(res.action).toBe('skip_duplicate')
+    })
+
+    it('eventsOnDate collapses duplicate Pay Day/PayDay, generic No school, and hides repeating School on No School days', () => {
+      const events: CalendarEvent[] = [
+        {
+          id: 'school-rep',
+          title: 'School',
+          personId: 'p-kid',
+          startTime: '08:00',
+          endTime: '15:35',
+          leaveTime: null,
+          notes: '',
+          daysOfWeek: [1, 2, 3, 4, 5],
+          eventDate: null,
+          allDay: false,
+          endDate: null,
+          exceptionDates: [],
+          source: 'manual',
+        },
+        {
+          id: 'no-school-dev',
+          title: 'No school',
+          personId: 'p-mom',
+          startTime: null,
+          endTime: null,
+          leaveTime: null,
+          notes: '',
+          daysOfWeek: [],
+          eventDate: '2026-12-18',
+          allDay: true,
+          endDate: '2027-01-05',
+          exceptionDates: [],
+          source: 'device',
+          externalId: '422',
+        },
+        {
+          id: 'no-school-man',
+          title: 'No School: Student Holiday',
+          personId: 'p-kid',
+          startTime: null,
+          endTime: null,
+          leaveTime: null,
+          notes: '',
+          daysOfWeek: [],
+          eventDate: '2026-12-18',
+          allDay: true,
+          endDate: null,
+          exceptionDates: [],
+          source: 'manual',
+        },
+        {
+          id: 'pay-1',
+          title: 'Pay Day',
+          personId: 'p-dad',
+          startTime: '23:00',
+          endTime: '00:00',
+          leaveTime: null,
+          notes: '',
+          daysOfWeek: [],
+          eventDate: '2026-12-18',
+          allDay: false,
+          endDate: null,
+          exceptionDates: [],
+          source: 'device',
+          externalId: '16:1797656400000',
+        },
+        {
+          id: 'pay-2',
+          title: 'PayDay',
+          personId: 'p-mom',
+          startTime: '13:30',
+          endTime: '14:30',
+          leaveTime: null,
+          notes: '',
+          daysOfWeek: [],
+          eventDate: '2026-12-18',
+          allDay: false,
+          endDate: null,
+          exceptionDates: [],
+          source: 'device',
+          externalId: '79:1797622200000',
+        },
+      ]
+
+      const dec18 = eventsOnDate(events, '2026-12-18')
+      expect(dec18.map((e) => e.title)).toEqual(['No School: Student Holiday', 'PayDay'])
     })
   })
 })
