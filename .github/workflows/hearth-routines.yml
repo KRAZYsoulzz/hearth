@@ -1,0 +1,57 @@
+name: Hearth Cloud Routines
+
+on:
+  schedule:
+    # Daily Family Summary (~7:00 AM CST = 13:00 UTC)
+    - cron: '0 13 * * *'
+    # Sunday Grocery Last Call (Sun 9:00 AM CST = 15:00 UTC)
+    - cron: '0 15 * * 0'
+    # Cook-Night Heads-Up (Daily 3:00 PM CST = 21:00 UTC; silent if no meal planned)
+    - cron: '0 21 * * *'
+    # Sunday Week Summary (Sun 6:00 PM CST = Mon 00:00 UTC)
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Routine mode to run'
+        required: true
+        default: 'daily'
+        type: choice
+        options:
+          - daily
+          - weekly
+          - cook_night
+          - grocery_last_call
+      dry_run:
+        description: 'Dry run (no DB writes)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  run-routine:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine routine mode
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+            echo "dry_run=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
+          else
+            case "${{ github.event.schedule }}" in
+              "0 13 * * *") echo "mode=daily" >> "$GITHUB_OUTPUT" ;;
+              "0 15 * * 0") echo "mode=grocery_last_call" >> "$GITHUB_OUTPUT" ;;
+              "0 21 * * *") echo "mode=cook_night" >> "$GITHUB_OUTPUT" ;;
+              "0 0 * * 1")  echo "mode=weekly" >> "$GITHUB_OUTPUT" ;;
+              *)            echo "mode=daily" >> "$GITHUB_OUTPUT" ;;
+            esac
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Call hearth-summary Edge Function
+        run: |
+          curl --fail-with-body -sS -X POST "https://esptevwgjgfvwdxwesgs.supabase.co/functions/v1/hearth-summary" \
+            -H "Authorization: Bearer ${{ secrets.HEARTH_INBOX_WEBHOOK_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d "{\"household_id\":\"f81ab9b2-0de0-4451-afc1-ce767859de41\",\"mode\":\"${{ steps.pick.outputs.mode }}\",\"dry_run\":${{ steps.pick.outputs.dry_run }}}"
