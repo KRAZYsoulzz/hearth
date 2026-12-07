@@ -172,7 +172,7 @@ const STATUS_LABEL: Record<Status, string> = { todo: 'To do', in_progress: 'Doin
 export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemove }: { chore: Chore; instance: ChoreInstance; people: Person[]; onAssign: (ids: string[]) => void; onStatus: (status: Status) => void; onRemove?: () => void }) {
   const isDone = instance.status === 'done'
   const isDoing = instance.status === 'in_progress'
-  const [swapping, setSwapping] = useState(false)
+  const [picking, setPicking] = useState(false)
   const assignedPeople = instance.assigneeIds
     .map((id) => people.find((p) => p.id === id))
     .filter((p): p is Person => Boolean(p))
@@ -193,37 +193,33 @@ export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemov
         <span className="chore-time-pill">{chore.durationMinutes} min</span>
       </header>
 
-      {assignedPeople.length > 0 && !swapping ? (
-        <div className="chore-assignees">
-          <div className="chore-assignee-pills">
-            {assignedPeople.map((person) => (
+      <button
+        type="button"
+        className="chore-who-btn"
+        onClick={() => setPicking(true)}
+        aria-label={`Assign who is on ${chore.name}`}
+      >
+        <span className="kicker">Who&apos;s on it?</span>
+        <span className="chore-assignee-pills">
+          {assignedPeople.length > 0 ? (
+            assignedPeople.map((person) => (
               <span
                 key={person.id}
                 className="chore-assignee-pill"
-                style={{ borderColor: `${person.color}55`, background: `${person.color}12` }}
+                style={{ borderColor: `${person.color}55`, background: `${person.color}16` }}
               >
-                <PersonMark person={person} size={22} />
+                <PersonMark person={person} size={20} />
                 <span>{person.name}</span>
               </span>
-            ))}
-          </div>
-          <button className="chore-inline-btn" type="button" onClick={() => setSwapping(true)}>
-            Swap
-          </button>
-        </div>
-      ) : (
-        <div className="chore-picker-wrap">
-          <div className="section-row">
-            <p className="kicker">Who&apos;s on it?</p>
-            {assignedPeople.length > 0 && (
-              <button className="chore-inline-btn" type="button" onClick={() => setSwapping(false)}>
-                Done
-              </button>
-            )}
-          </div>
-          <PersonMultiChips people={people} value={instance.assigneeIds} onChange={onAssign} />
-        </div>
-      )}
+            ))
+          ) : (
+            <span className="chore-assignee-pill is-unassigned">Anyone</span>
+          )}
+        </span>
+        <span className="chore-who-chevron" aria-hidden="true">
+          <ChevronIcon size={15} />
+        </span>
+      </button>
 
       <div className="seg chore-seg" role="group" aria-label={`Status for ${chore.name}`}>
         {(['todo', 'in_progress', 'done'] as const).map((status) => (
@@ -246,6 +242,23 @@ export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemov
           </button>
         </div>
       )}
+
+      <Sheet open={picking} title={chore.name} onClose={() => setPicking(false)}>
+        <div className="stack" style={{ gap: '14px' }}>
+          <span className="kicker">Who&apos;s on it?</span>
+          <PersonMultiChips
+            people={people}
+            value={instance.assigneeIds}
+            onChange={onAssign}
+            emptyLabel="Anyone"
+          />
+          <div className="row-actions">
+            <button className="btn" type="button" onClick={() => setPicking(false)}>
+              Done
+            </button>
+          </div>
+        </div>
+      </Sheet>
     </article>
   )
 }
