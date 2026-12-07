@@ -557,7 +557,8 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
         <AvatarPicker
           avatar={person.avatar}
           color={person.color}
-          onChange={(avatar) => api.updatePerson(id, { avatar })}
+          hasUploadedPhoto={Boolean(person.avatarPhotoPath)}
+          onChange={(avatar) => api.updatePerson(id, { avatar, avatarPhotoPath: null })}
         />
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <label
@@ -655,7 +656,17 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-function AvatarPicker({ avatar, color, onChange }: { avatar: AvatarId; color: string; onChange: (avatar: AvatarId) => void }) {
+function AvatarPicker({
+  avatar,
+  color,
+  hasUploadedPhoto = false,
+  onChange,
+}: {
+  avatar: AvatarId
+  color: string
+  hasUploadedPhoto?: boolean
+  onChange: (avatar: AvatarId) => void
+}) {
   const customAvatar = !PICKER_AVATARS.includes(avatar as never) ? avatar : null
   return (
     <div className="chips" role="group" aria-label="Avatar">
@@ -663,7 +674,7 @@ function AvatarPicker({ avatar, color, onChange }: { avatar: AvatarId; color: st
         <button
           type="button"
           className="chip"
-          aria-pressed={avatar === customAvatar}
+          aria-pressed={!hasUploadedPhoto && avatar === customAvatar}
           onClick={() => onChange(customAvatar)}
         >
           <Face avatar={customAvatar} color={color} size={30} />
@@ -671,7 +682,7 @@ function AvatarPicker({ avatar, color, onChange }: { avatar: AvatarId; color: st
         </button>
       )}
       {PICKER_AVATARS.map((item) => (
-        <button key={item} type="button" className="chip" aria-pressed={avatar === item} onClick={() => onChange(item)}>
+        <button key={item} type="button" className="chip" aria-pressed={!hasUploadedPhoto && avatar === item} onClick={() => onChange(item)}>
           <Face avatar={item} color={color} size={30} />
           {AVATAR_LABELS[item]}
         </button>

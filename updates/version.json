@@ -1,8 +1,8 @@
 {
-  "version": "2.2.2",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.2.2",
-  "releaseNotes": "Hearth v2.2.2 — Fix corrupted bullet/checkmark CSS characters in morning notes and prevent bold lead-in paragraphs like **Dinner:** from rendering as broken section headings.",
+  "version": "2.2.3",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.2.3",
+  "releaseNotes": "Hearth v2.2.3 — New transparent cutout avatar for Granny and fix avatar picker showing a built-in icon selected while a custom photo is active.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "a2a32518cf556a5d34fee7f1480f0d80abbe373b6a06a9b9c03677ccc1056f93"
+  "checksum": "7e1c4397c319831709c141cba172c62bd5d0706a3f4d0074fa122a73c3cabe8b"
 }
