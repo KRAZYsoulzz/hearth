@@ -782,7 +782,7 @@ a { color: #8a4b32; }
   line-height: 1.45;
 }
 .note-bullet-list li::before {
-  content: 'â€¢';
+  content: '\2022';
   position: absolute;
   left: 4px;
   color: #b36e44;
@@ -790,7 +790,7 @@ a { color: #8a4b32; }
   line-height: 1.15;
 }
 .note-bullet-list li.is-done::before {
-  content: 'âœ“';
+  content: '\2713';
   left: 3px;
   top: 1px;
   color: #5f8f5b;

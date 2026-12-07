@@ -1,8 +1,8 @@
 {
-  "version": "2.2.1",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.2.1",
-  "releaseNotes": "Hearth v2.2.1 — Fix The Fridge alphabet magnet header clipping so full household names like Hilltop Hearth render completely with crisp spacing, and center the horseshoe magnet on the agenda slip.",
+  "version": "2.2.2",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.2.2",
+  "releaseNotes": "Hearth v2.2.2 — Fix corrupted bullet/checkmark CSS characters in morning notes and prevent bold lead-in paragraphs like **Dinner:** from rendering as broken section headings.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "39a0a05c321da69d2f448b2374f4ca2c7145fdbedd911cbf423b0dd0963887ac"
+  "checksum": "a2a32518cf556a5d34fee7f1480f0d80abbe373b6a06a9b9c03677ccc1056f93"
 }

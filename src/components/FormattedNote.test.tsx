@@ -117,4 +117,12 @@ describe('FormattedNote markup', () => {
     const out = renderToString(<FormattedNote body={'- Milk ~~eggs~~ bread'} />)
     expect(out).toContain('<s class="note-struck">eggs</s>')
   })
+
+  it('keeps paragraphs with bold lead-in labels like **Dinner:** as paragraphs without stray asterisks', () => {
+    const out = renderToString(
+      <FormattedNote body={'**Dinner:** Garlic Butter Chicken & Broccoli Sheet Pan. Reheat to 165°F.'} />,
+    )
+    expect(out).toContain('<p class="note-paragraph"><strong>Dinner:</strong> Garlic Butter Chicken &amp; Broccoli Sheet Pan. Reheat to 165°F.</p>')
+    expect(out).not.toContain('**')
+  })
 })

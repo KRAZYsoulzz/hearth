@@ -165,7 +165,9 @@ export function parseNoteBody(raw: string, title?: string): NoteBlock[] {
     currentBulletList = null
     currentCheckList = null
 
-    const isEmojiHeader = new RegExp(`^(?:${SECTION_EMOJIS.join('|')}|##|###|\\*\\*)`, 'u').test(line)
+    const isStandaloneBoldHeader = /^\*\*[^*]+\*\*$/.test(line)
+    const isEmojiHeader =
+      isStandaloneBoldHeader || new RegExp(`^(?:${SECTION_EMOJIS.join('|')}|##|###)`, 'u').test(line)
     const knownSection = !isEmojiHeader ? matchKnownSection(line) : null
     const isColonHeader = !isEmojiHeader && !knownSection && line.endsWith(':') && line.length < 55
 
