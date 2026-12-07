@@ -358,11 +358,11 @@ export function PersonFilterBar({
   )
 }
 
-export function Empty({ title, body }: { title: string; body: string }) {
+export function Empty({ title, body }: { title: string; body?: string }) {
   return (
     <div className="empty">
       <h3>{title}</h3>
-      <p>{body}</p>
+      {body && <p>{body}</p>}
     </div>
   )
 }

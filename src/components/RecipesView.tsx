@@ -54,9 +54,8 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
           </button>
         </div>
       </div>
-      <p className="hint">Every card in the house, including treats that are not on a dinner night yet.</p>
       <label className="sr-only" htmlFor="recipe-search">Search recipes</label>
-      <input id="recipe-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search titles, ingredients, protein" />
+      <input id="recipe-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search recipes…" />
       <div className="filters" role="group" aria-label="Filter recipes">
         <FilterChip label="All" pressed={filter === 'all'} onClick={() => { setFilter('all'); setProtein(null) }} />
         <FilterChip label="Dinners" pressed={filter === 'dinner'} onClick={() => { setFilter('dinner'); setProtein(null) }} />
@@ -72,8 +71,8 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
           ))}
         </div>
       )}
-      {recipes.length === 0 && <Empty title="The book is empty" body="Add a card here. It stays in the book even when it is not planned for a night." />}
-      {recipes.length > 0 && shown.length === 0 && <Empty title="Nothing matches" body="Try another word, or clear the filter." />}
+      {recipes.length === 0 && <Empty title="No recipes yet" />}
+      {recipes.length > 0 && shown.length === 0 && <Empty title="No matches" />}
       <div className="recipe-grid">
         {shown.map((recipe) => (
           <RecipeTile

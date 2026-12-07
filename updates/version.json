@@ -1,8 +1,8 @@
 {
-  "version": "1.6.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.6.0",
-  "releaseNotes": "Hearth v1.6.0 elevation pass: Today at-a-glance summary strip, chore progress bars, tap-to-refresh Sync pill, interactive Week dinner pill, magazine-grade Recipe cards with live cooking progress, collapsible Settings groups, and upgraded Gate onboarding screen.",
+  "version": "1.7.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.7.0",
+  "releaseNotes": "Hearth v1.7.0 visual craft & declutter pass: Cozy Dark Mode (Light/Auto/Dark in Settings), dual-layer surface depth, custom animated checkboxes, silky tab transitions, framed hero banner, editorial Pip notes, polished Calendar Links, and stripped extra explanatory copy across every tab.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "fdb8257fd0bf42f9d10f3966f8f842b1ca4f21ccc4cf88b1bf324a4bd1322f76"
+  "checksum": "8f2b4a449490808eea0dbbd40e0395fa7faabc1d02e671efdf2c3a07d3e98761"
 }

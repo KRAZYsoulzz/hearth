@@ -105,7 +105,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
       )}
       {missingWeekChores(data, weekStart).length > 0 && <button className="btn secondary" type="button" onClick={() => api.planWeek(weekStart)}>Lay out the usual chores</button>}
       {dayItems.length === 0 && (
-        <Empty title={catchUp ? 'Open for catch-up' : 'Nothing planned'} body={catchUp ? 'Saturday can hold whatever slipped earlier in the week.' : 'Add a repeating chore to this day, or leave it quiet.'} />
+        <Empty title={catchUp ? 'Open for catch-up' : 'No chores planned'} />
       )}
       {dayItems.map((instance) => {
         const chore = data.chores.find((item) => item.id === instance.choreId)
@@ -125,13 +125,16 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
           />
         )
       })}
-      <h3 className="subhead">Add to this day</h3>
-      {available.length === 0 && <p className="quiet">Everything repeating is already on this day.</p>}
-      <div className="chips">
-        {available.map((chore) => (
-          <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected, chore.assigneeIds)}>{chore.name}</button>
-        ))}
-      </div>
+      {available.length > 0 && (
+        <>
+          <h3 className="subhead">Add to this day</h3>
+          <div className="chips">
+            {available.map((chore) => (
+              <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected, chore.assigneeIds)}>{chore.name}</button>
+            ))}
+          </div>
+        </>
+      )}
       <HoneyDoSection />
       <Sheet open={open} title="Repeating chores" onClose={() => setOpen(false)}>
         <form
@@ -277,10 +280,6 @@ function HoneyDoSection() {
         />
         <button className="btn" type="submit" disabled={!newTitle.trim()}>Add</button>
       </form>
-
-      {openItems.length === 0 && doneItems.length === 0 && (
-        <p className="quiet">No honey-do items yet.</p>
-      )}
 
       {openItems.length > 0 && (
         <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0, gap: '8px' }}>

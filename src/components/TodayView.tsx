@@ -6,7 +6,7 @@ import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
 import { ChevronIcon, ChoreCard, DinnerCard, Empty, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
-import { PersonMark } from './Face.tsx'
+import { Face, PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
 import { WeatherCard } from './WeatherCard.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
@@ -203,13 +203,18 @@ export function TodayView({
       />
       <section className="stack">
         <h2>From {data.household.assistantName || 'House Pip'}</h2>
-        {notes.length === 0 && <Empty title="No morning note yet" body="When the house is connected, Pip can leave a debrief or a heads-up if the day bumps into itself." />}
+        {notes.length === 0 && <Empty title="No note yet" />}
         {notes.map((note) => (
           <article key={note.id} className={`note note-${note.noteType}`}>
-            <p className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</p>
+            <div className="note-head">
+              <div className="note-author-badge">
+                <Face avatar="pip" color="#e8895a" size={22} />
+                <span className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</span>
+              </div>
+              <button className="chore-inline-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
+            </div>
             <h3>{note.title}</h3>
             <FormattedNote body={note.body} title={note.title} />
-            <button className="text-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
           </article>
         ))}
       </section>
@@ -378,7 +383,7 @@ export function TodayView({
             </div>
           </div>
         )}
-        {chores.length === 0 && carriedChores.length === 0 && <Empty title="Nothing to clean today" body="A clear day, or a good one for catch-up." />}
+        {chores.length === 0 && carriedChores.length === 0 && <Empty title="No chores today" />}
         {chores.map((instance) => {
           const chore = data.chores.find((item) => item.id === instance.choreId)
           if (!chore) return null
@@ -465,7 +470,7 @@ export function TodayView({
           <h2>Dinner</h2>
           <button className="text-btn" type="button" onClick={() => onOpen('meals')}>Plan</button>
         </div>
-        {meals.length === 0 && <Empty title="Dinner isn't planned" body="Add it on the meals tab when you know what's cooking." />}
+        {meals.length === 0 && <Empty title="No dinner planned" />}
         {meals.map((meal) => {
           const link = safeHttpUrl(meal.recipeUrl)
           const recipe = data.recipes.find((item) => item.id === meal.recipeId)

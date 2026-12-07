@@ -136,7 +136,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
           </button>
         )
       })}
-      {events.length === 0 && <Empty title="A clear day" body="Nothing repeating lands here. Add a plan if the day needs one." />}
+      {events.length === 0 && <Empty title="Nothing planned" />}
       <ul className="events">
         {events.map((event) => {
           const person = data.people.find((item) => item.id === event.personId)
@@ -173,8 +173,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
           )
         })}
       </ul>
-      <p className="hint">Picked days repeat every week. Set an end when the series stops. All-day plans can cover several dates.</p>
-      <button className="btn secondary" type="button" onClick={onOpenCarry}>Add to my calendar</button>
+      <button className="btn secondary" type="button" onClick={onOpenCarry}>Calendar links</button>
       <Sheet open={Boolean(draft)} title={draft && ((draft.householdId && draft.householdId !== data.household.id) || (draft.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>

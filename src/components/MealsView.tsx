@@ -49,7 +49,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
       {pane === 'dinner' && (
         <>
           <h2>{formatDayHeading(selected)}</h2>
-          {meals.length === 0 && !adding && <Empty title="No dinner yet" body="Add whatever is cooking, who is at the stove, and a recipe link if you have one." />}
+          {meals.length === 0 && !adding && <Empty title="No dinner yet" />}
           {meals.map((meal) => {
             const link = safeHttpUrl(meal.recipeUrl)
             const recipe = data.recipes.find((item) => item.id === meal.recipeId)
@@ -123,7 +123,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
             </div>
           )}
 
-          {groceries.length === 0 && <Empty title="The list is empty" body="Add milk, tap a quick staple above, or add ingredients from a recipe card." />}
+          {groceries.length === 0 && <Empty title="Grocery list is empty" />}
 
           {groupByAisle ? (
             <div className="stack" style={{ gap: '12px' }}>
@@ -342,7 +342,7 @@ function GroceryAdd() {
   const [name, setName] = useState('')
   return (
     <form className="composer-row" onSubmit={(event) => { event.preventDefault(); api.addGrocery(name); setName('') }}>
-      <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Add an item (merges duplicates)" aria-label="Grocery item" />
+      <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Add grocery item…" aria-label="Grocery item" />
       <button className="btn" type="submit" disabled={!name.trim()}>Add</button>
     </form>
   )

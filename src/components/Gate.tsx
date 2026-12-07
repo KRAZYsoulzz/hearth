@@ -52,7 +52,7 @@ export function Gate() {
       <div className="gate-header">
         <span className="kicker">Hearth</span>
         <h1>Open your hearth</h1>
-        <p className="meta">One passcode shares chores, dinners, the week, and the inbox across your family&apos;s phones.</p>
+        <p className="meta">Your family&apos;s shared home.</p>
       </div>
       <div className="card gate-card stack">
         <div className="seg seg-2" role="tablist" aria-label="Hearth setup mode">
@@ -86,9 +86,6 @@ export function Gate() {
               </button>
             </div>
           </label>
-          <p className="hint" style={{ fontSize: '0.84rem' }}>
-            Use a phrase of at least 8 characters. Anyone with it can join your household.
-          </p>
           {api.error && <p className="banner alert" role="alert">{api.error}</p>}
           <button className="btn btn-accent" type="submit" disabled={short || pending}>
             {pending ? 'Opening…' : mode === 'create' ? 'Create the hearth' : 'Join the hearth'}
@@ -119,7 +116,6 @@ export function Loading() {
       <HearthEmblem pulse />
       <div className="gate-header">
         <h1>Lighting the hearth…</h1>
-        <p className="meta">Checking whether the family cottage is connected.</p>
       </div>
     </main>
   )

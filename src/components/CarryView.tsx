@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarFeed } from '../types.ts'
-import { PersonChips } from './bits.tsx'
+import { ChevronIcon, Empty, PersonChips } from './bits.tsx'
 
 const PUBLIC_SITE_ORIGIN = 'https://hilltophearth.netlify.app'
 
@@ -18,42 +18,41 @@ export function CarryView({ onBack, onOpenOptions }: { onBack: () => void; onOpe
   const feeds = data.calendarFeeds.filter((feed) => !feed.revokedAt)
   return (
     <div className="stack">
-      <button className="text-btn" type="button" onClick={onBack}>Back</button>
-      <h2>Add to my calendar</h2>
-      <p className="hint">Subscribe to a private calendar link in Google Calendar or Samsung Calendar to see Hearth plans alongside your schedule.</p>
+      <div className="section-row">
+        <button className="chore-inline-btn" type="button" onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', paddingLeft: 0 }}>
+          <ChevronIcon dir="left" size={16} />
+          <span>Back</span>
+        </button>
+      </div>
+      <h2>Calendar Links</h2>
 
       <section className="card stack">
-        <h3>Calendar subscription links</h3>
-        <p>The link is private. Anyone with it can see the plans it includes, so revoke it if it gets passed around. Google Calendar: Other calendars → From URL. Samsung Calendar: Menu → Settings → Add calendar → Subscribe to calendar.</p>
+        <h3>Subscribe in Google or Apple Calendar</h3>
         {people.length > 0 && (
-          <>
-            <p className="kicker">Create a personal link for</p>
+          <div className="stack" style={{ gap: '6px' }}>
+            <span className="kicker">Person</span>
             <PersonChips people={people} value={chosen} onChange={setPersonId} />
-          </>
+          </div>
         )}
         <div className="row-actions">
           <button className="btn secondary" type="button" onClick={() => api.createCalendarFeed(null)}>Household link</button>
           {chosen && <button className="btn secondary" type="button" onClick={() => api.createCalendarFeed(chosen)}>{person?.name}&apos;s link</button>}
         </div>
-        {feeds.length === 0 && <p className="quiet">No link yet. A household link includes every plan. A person&apos;s link keeps their events and chores.</p>}
+        {feeds.length === 0 && <Empty title="No calendar links yet" />}
         {feeds.map((feed) => (
           <FeedCard key={feed.id} feed={feed} label={feed.personId ? people.find((item) => item.id === feed.personId)?.name ?? 'Someone' : 'Everyone'} copied={copied === feed.id} onCopy={() => {
             const url = calendarUrl(feed.token)
             void navigator.clipboard?.writeText(url).then(() => setCopied(feed.id)).catch(() => setCopied(''))
           }} />
         ))}
-        <p className="hint">External calendars refresh subscription feeds automatically. Dinners stay in Hearth only.</p>
       </section>
 
       {onOpenOptions && (
-        <section className="card stack">
+        <section className="card">
           <div className="section-row">
-            <div>
-              <h3 style={{ margin: 0 }}>Notifications &amp; phone calendar sync</h3>
-              <p className="meta" style={{ margin: '2px 0 0' }}>Manage push alerts and two-way calendar sync in Settings.</p>
-            </div>
-            <button className="btn secondary" type="button" onClick={onOpenOptions}>
-              Open Settings
+            <strong>Phone calendar sync</strong>
+            <button className="btn secondary btn-sm" type="button" onClick={onOpenOptions}>
+              Settings
             </button>
           </div>
         </section>
@@ -67,20 +66,24 @@ function FeedCard({ feed, label, copied, onCopy }: { feed: CalendarFeed; label: 
   const url = calendarUrl(feed.token)
   return (
     <article className="recipe-card stack">
-      <h3>{label}</h3>
-      <input readOnly value={url} aria-label={`${label} calendar link`} onFocus={(event) => event.currentTarget.select()} />
-      <div className="row-actions">
-        <button className="btn" type="button" onClick={onCopy}>{copied ? 'Copied' : 'Copy link'}</button>
-        <button className="text-btn" type="button" onClick={() => api.revokeCalendarFeed(feed.id)}>Revoke</button>
+      <div className="section-row">
+        <h3>{label}</h3>
+        <button className="dinner-action-btn is-muted" type="button" onClick={() => api.revokeCalendarFeed(feed.id)}>Revoke</button>
       </div>
-      <label className="checkline">
-        <input type="checkbox" checked={feed.includeEvents} onChange={(event) => api.updateCalendarFeed(feed.id, { includeEvents: event.target.checked, includeChores: feed.includeChores, includeMeals: false })} />
-        Plans
-      </label>
-      <label className="checkline">
-        <input type="checkbox" checked={feed.includeChores} onChange={(event) => api.updateCalendarFeed(feed.id, { includeEvents: feed.includeEvents, includeChores: event.target.checked, includeMeals: false })} />
-        Chores
-      </label>
+      <div className="composer-row">
+        <input readOnly value={url} aria-label={`${label} calendar link`} onFocus={(event) => event.currentTarget.select()} />
+        <button className="btn btn-sm" type="button" onClick={onCopy}>{copied ? 'Copied' : 'Copy'}</button>
+      </div>
+      <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+        <label className="checkline">
+          <input type="checkbox" checked={feed.includeEvents} onChange={(event) => api.updateCalendarFeed(feed.id, { includeEvents: event.target.checked, includeChores: feed.includeChores, includeMeals: false })} />
+          Plans
+        </label>
+        <label className="checkline">
+          <input type="checkbox" checked={feed.includeChores} onChange={(event) => api.updateCalendarFeed(feed.id, { includeEvents: feed.includeEvents, includeChores: event.target.checked, includeMeals: false })} />
+          Chores
+        </label>
+      </div>
     </article>
   )
 }

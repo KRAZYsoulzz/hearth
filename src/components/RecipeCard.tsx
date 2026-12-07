@@ -382,11 +382,7 @@ export function PipCard({
             >
               {activeScale === 1 ? '🛒 Add to groceries' : `🛒 Add (${activeScale}×) to groceries`}
             </button>
-            {groceryNote ? (
-              <span className="pip-grocery-toast">{groceryNote}</span>
-            ) : (
-              <span className="meta" style={{ fontSize: '0.75rem' }}>Tap to check off</span>
-            )}
+            {groceryNote && <span className="pip-grocery-toast">{groceryNote}</span>}
           </div>
         </section>
       )}
@@ -395,9 +391,11 @@ export function PipCard({
         <section className="pip-panel">
           <div className="pip-panel-head">
             <h4>👩‍🍳 Steps</h4>
-            <span className="meta" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
-              {stepsDoneCount > 0 ? `${stepsDoneCount} of ${steps.length} done` : 'Tap to mark done'}
-            </span>
+            {stepsDoneCount > 0 && (
+              <span className="meta" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
+                {stepsDoneCount} of {steps.length} done
+              </span>
+            )}
           </div>
           {stepsDoneCount > 0 && (
             <div className="progress-track pip-progress" role="progressbar" aria-valuenow={stepsDoneCount} aria-valuemin={0} aria-valuemax={steps.length} aria-label="Cooking progress">
@@ -474,11 +472,6 @@ export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: R
             {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
           </button>
         </div>
-        {recipe.isShared && (
-          <p className="hint" style={{ marginTop: '-4px', fontSize: '0.82rem' }}>
-            Portion pulls and person-specific ingredient notes are automatically stripped for other hearths. Family favorite tips remain intact!
-          </p>
-        )}
         <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />
         <RecipeImage path={recipe.photoPath} alt={`${recipe.title} original card`} />
         {recipe.photoPath && <p className="pip-original-label">Original card</p>}

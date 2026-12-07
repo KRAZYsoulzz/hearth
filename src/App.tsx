@@ -412,7 +412,7 @@ function Shell() {
             <button type="button" onClick={() => api.clearError()}>Dismiss</button>
           </p>
         )}
-        <div className="panel">
+        <div key={carry ? 'carry' : `${tab}-${mealsSubView}`} className="panel panel-view">
           {carry ? <CarryView onBack={() => selectTab(tab)} onOpenOptions={() => setOptionsOpen(true)} /> : (
             <>
               {tab === 'today' && (

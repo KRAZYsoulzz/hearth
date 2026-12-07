@@ -238,7 +238,6 @@ export function UsView({
       <section className="card us-family-bar" id="family" aria-label="Family members">
         <div className="us-family-bar-head">
           <span className="kicker">Our Family · {people.length}</span>
-          <span className="us-family-hint">Tap to edit</span>
         </div>
 
         <div className="us-roster" role="group" aria-label="Family members">
@@ -311,9 +310,6 @@ export function UsView({
           <div className="thread-empty" style={{ minHeight: '220px', justifyContent: 'center' }}>
             <Face avatar="pip" color="#e8895a" size={44} bob />
             <strong>The board is quiet</strong>
-            <p className="meta">
-              Ask {assistantName} to plan dinner, add to groceries, or leave a note for the house.
-            </p>
           </div>
         ) : (
           <div
@@ -468,7 +464,7 @@ export function UsView({
               <span className="us-settings-icon" aria-hidden="true"><GearIcon size={19} /></span>
               <span className="us-settings-copy">
                 <strong>Settings &amp; this phone</strong>
-                <span>Notifications, calendar sync &amp; hearth setup</span>
+                <span>Theme, alerts &amp; sync</span>
               </span>
               <span className="us-settings-chevron" aria-hidden="true"><ChevronIcon size={18} /></span>
             </button>
@@ -713,9 +709,6 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
             otherHouseholds={otherHouseholds}
             label={`Sync ${person.name}'s events with other families`}
           />
-          <p className="hint" style={{ margin: '2px 0 0', fontSize: '0.8rem' }}>
-            When enabled, all plans for {person.name} automatically sync with the selected families.
-          </p>
         </div>
       )}
 

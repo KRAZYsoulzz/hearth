@@ -12,7 +12,9 @@ import './index.css'
 import App from './App.tsx'
 import { notifyReady } from './lib/updater.ts'
 import { startAutoUpdate } from './lib/autoUpdate.ts'
+import { initTheme } from './lib/theme.ts'
 
+initTheme()
 void notifyReady().finally(() => startAutoUpdate())
 
 createRoot(document.getElementById('root')!).render(

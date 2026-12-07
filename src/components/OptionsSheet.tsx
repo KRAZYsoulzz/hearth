@@ -25,6 +25,7 @@ import { repairHouseholdBot } from '../lib/botRepair.ts'
 import { buildBotSetupGuide } from '../lib/botPrompt.ts'
 import { COMMON_TIMEZONES, resolveTimeZone } from '../dates.ts'
 import { searchLocations, type GeoPlace } from '../lib/geocode.ts'
+import { getThemePref, setThemePref, type ThemePref } from '../lib/theme.ts'
 
 export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const api = useHousehold()
@@ -92,8 +93,14 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [pendingManifest, setPendingManifest] = useState<UpdateManifest | null>(null)
   const [updateStatusText, setUpdateStatusText] = useState<string | null>(null)
 
-  // Collapsible Settings Accordion state
+  // Collapsible Settings Accordion state & Theme preference
   const [openGroup, setOpenGroup] = useState<'phone' | 'household' | 'briefings' | 'app' | null>('phone')
+  const [themePref, setThemePrefState] = useState<ThemePref>(() => getThemePref())
+
+  function handleThemeChange(next: ThemePref) {
+    setThemePrefState(next)
+    setThemePref(next)
+  }
 
   // Load state when sheet opens
   useEffect(() => {
@@ -422,27 +429,45 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
         <SettingsGroup
           title="This Phone"
-          subtitle="Push alerts & calendar sync"
+          subtitle="Theme, alerts & calendar sync"
           badge={phoneBadge}
           badgeTone={pushDevice ? 'good' : 'neutral'}
           open={openGroup === 'phone'}
           onToggle={() => setOpenGroup((cur) => (cur === 'phone' ? null : 'phone'))}
         >
-        {/* 1. Push Notifications Section */}
+        {/* 0. Appearance Theme Picker */}
         <section className="settings-sub">
-          <div>
-            <h3>Push Notifications</h3>
-            <p className="meta">Device alerts for morning debriefs, reminders, and bot messages</p>
+          <h3>Appearance</h3>
+          <div className="seg" role="group" aria-label="App theme">
+            {([
+              { id: 'light', label: '☀️ Light' },
+              { id: 'auto', label: 'Auto' },
+              { id: 'dark', label: '🌙 Dark' },
+            ] as const).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={themePref === opt.id}
+                onClick={() => handleThemeChange(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
+        </section>
+
+        {/* 1. Push Notifications Section */}
+        <section className="settings-sub settings-sub-divided">
+          <h3>Push Notifications</h3>
 
           {pushDevice ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', background: '#eaf4ee', border: '1px solid #b7dfca' }}>
+              <div className="settings-status-box is-good">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '1.2rem' }}>🔔</span>
                   <div>
-                    <strong style={{ color: '#1b4d32' }}>Notifications Active</strong>
-                    <p className="meta" style={{ color: '#2f6f62' }}>
+                    <strong>Notifications Active</strong>
+                    <p className="meta">
                       Alerts sent to this phone for <strong>{registeredPerson?.name ?? 'your family'}</strong>
                     </p>
                   </div>
@@ -506,22 +531,22 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
               )}
             </div>
           ) : notificationPerm === 'denied' ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '12px', background: '#fdf2f2', border: '1px solid #f2b8b8' }}>
+            <div className="settings-status-box is-danger">
               <span style={{ fontSize: '1.2rem' }}>🔕</span>
               <div>
-                <strong style={{ color: '#8a2b2b' }}>Notifications Blocked</strong>
-                <p className="meta" style={{ color: '#683333' }}>
+                <strong>Notifications Blocked</strong>
+                <p className="meta">
                   {getBlockedNotificationMessage()}
                 </p>
               </div>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 14px', borderRadius: '12px', background: '#f8f8f8', border: '1px solid var(--line)' }}>
+              <div className="settings-status-box">
                 <span style={{ fontSize: '1.2rem' }}>🔕</span>
                 <div style={{ flex: 1 }}>
                   <strong>Notifications Not Enabled</strong>
-                  <p className="meta">Receive morning notes, reminders, and bot messages on this phone.</p>
+                  <p className="meta">Alerts for notes, reminders, and messages.</p>
                 </div>
               </div>
 
@@ -551,23 +576,20 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
         {/* 2. Device Calendar Sync Section */}
         <section className="settings-sub settings-sub-divided">
-          <div>
-            <h3>Device Calendar Sync</h3>
-            <p className="meta">Seamlessly import upcoming events from Google & phone calendars</p>
-          </div>
+          <h3>Device Calendar Sync</h3>
 
           {!isNative ? (
             <p className="settings-info-note">
-              Direct device calendar sync is available in the installed mobile app.
+              Available in the installed mobile app.
             </p>
           ) : settings.enabled && hasPermission ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '12px', background: '#eaf4ee', border: '1px solid #b7dfca' }}>
+              <div className="settings-status-box is-good">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '1.2rem' }}>📅</span>
                   <div>
-                    <strong style={{ color: '#1b4d32' }}>Calendars Connected</strong>
-                    <p className="meta" style={{ color: '#2f6f62' }}>
+                    <strong>Calendars Connected</strong>
+                    <p className="meta">
                       Reading{' '}
                       {settings.selectedCalendarIds.length > 0
                         ? `${settings.selectedCalendarIds.length} ${settings.selectedCalendarIds.length === 1 ? 'calendar' : 'calendars'}${calendars.length > 0 ? ` (of ${calendars.length})` : ''}`
@@ -1055,12 +1077,9 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         >
         {/* 4. Morning Debriefs Section */}
         <section className="settings-sub">
+          <h3>Morning Debriefs</h3>
           <div>
-            <h3>Morning Debriefs</h3>
-            <p className="meta">Preferences for your household's daily morning briefing</p>
-          </div>
-          <div>
-            <p className="kicker" style={{ marginBottom: '6px' }}>Debrief Style</p>
+            <p className="kicker" style={{ marginBottom: '6px' }}>Style</p>
             <div className="chips" role="group" aria-label="Debrief style">
               <button
                 type="button"
@@ -1068,7 +1087,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 aria-pressed={debriefStyle === 'detailed'}
                 onClick={() => handleDebriefStyleChange('detailed')}
               >
-                Detailed (full breakdown & tips)
+                Detailed
               </button>
               <button
                 type="button"
@@ -1076,7 +1095,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 aria-pressed={debriefStyle === 'brief'}
                 onClick={() => handleDebriefStyleChange('brief')}
               >
-                Brief (quick glance)
+                Brief
               </button>
             </div>
           </div>
@@ -1086,28 +1105,25 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
               checked={includeTomorrow}
               onChange={(e) => handleIncludeTomorrowChange(e.target.checked)}
             />
-            <span>Include tomorrow's heads-up in debrief</span>
+            <span>Include tomorrow&apos;s heads-up</span>
           </label>
         </section>
 
         {/* 5. Family Recipe Sharing Section */}
         <section className="settings-sub settings-sub-divided">
           <div>
-            <h3>Family Recipe Sharing</h3>
+            <h3>Recipes</h3>
             <p className="meta">
-              {data?.recipes.filter((r) => r.isShared).length ?? 0} recipe{(data?.recipes.filter((r) => r.isShared).length ?? 0) === 1 ? '' : 's'} shared with family hearths
+              {data?.recipes.filter((r) => r.isShared).length ?? 0} shared with family hearths
             </p>
           </div>
-          <p className="hint" style={{ fontSize: '0.85rem' }}>
-            Share recipes across family hearths! Tap <strong>"🌐 Share with family"</strong> right on any recipe card, or tap <strong>"Shared Recipes"</strong> in the recipe book to copy recipes from other hearths into yours.
-          </p>
-          <label className="checkline" style={{ marginTop: '6px' }}>
+          <label className="checkline">
             <input
               type="checkbox"
               checked={showNutrition}
               onChange={(e) => handleShowNutritionChange(e.target.checked)}
             />
-            <span>Show per-serving nutrition on recipe cards</span>
+            <span>Show per-serving nutrition</span>
           </label>
         </section>
 
@@ -1123,10 +1139,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         {/* 6. Over-The-Air (OTA) Updates Section (hidden on iOS per App Review Guideline 2.5.2) */}
         {otaSupported && (
         <section className="settings-sub">
-          <div>
-            <h3>Over-The-Air (OTA) Updates</h3>
-            <p className="meta">Receive immediate UI and feature updates without reinstalling the app</p>
-          </div>
+          <h3>App Updates</h3>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '0.85rem' }}>
             <span className="meta">
@@ -1163,9 +1176,6 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
             </p>
           )}
 
-          <p className="settings-info-note">
-            Over-the-air updates instantly update recipes, debriefs, styles, and household screens. Any future additions requiring new device hardware permissions or native plugins will notify you when a fresh app install is needed.
-          </p>
         </section>
         )}
 
