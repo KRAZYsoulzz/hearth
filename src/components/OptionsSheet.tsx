@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   checkOrRequestCalendarPermission,
   fetchDeviceCalendars,
@@ -20,7 +20,7 @@ import {
   type UpdateManifest,
   type VersionStatus,
 } from '../lib/updater.ts'
-import { PersonChips, Sheet } from './bits.tsx'
+import { ChevronIcon, PersonChips, Sheet } from './bits.tsx'
 import { repairHouseholdBot } from '../lib/botRepair.ts'
 import { buildBotSetupGuide } from '../lib/botPrompt.ts'
 import { COMMON_TIMEZONES, resolveTimeZone } from '../dates.ts'
@@ -91,6 +91,9 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [updateState, setUpdateState] = useState<'idle' | 'up_to_date' | 'available' | 'native_required' | 'error'>('idle')
   const [pendingManifest, setPendingManifest] = useState<UpdateManifest | null>(null)
   const [updateStatusText, setUpdateStatusText] = useState<string | null>(null)
+
+  // Collapsible Settings Accordion state
+  const [openGroup, setOpenGroup] = useState<'phone' | 'household' | 'briefings' | 'app' | null>('phone')
 
   // Load state when sheet opens
   useEffect(() => {
@@ -404,12 +407,29 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     }
   }
 
+  const phoneBadge = pushDevice ? 'Alerts on' : settings.enabled && hasPermission ? 'Cal synced' : 'Setup'
+  const householdBadge = household?.locationName || household?.name || 'Custom'
+  const briefingsBadge = debriefStyle === 'brief' ? 'Brief' : 'Detailed'
+  const appBadge = otaSupported && updateInfo?.bundleVersion
+    ? `v${updateInfo.bundleVersion}`
+    : api.mode === 'local'
+      ? 'Local'
+      : 'Synced'
+
   return (
     <Sheet open={open} title="Options & Settings" onClose={onClose}>
-      <div className="stack" style={{ gap: '18px' }}>
-        
+      <div className="stack settings-stack">
+
+        <SettingsGroup
+          title="This Phone"
+          subtitle="Push alerts & calendar sync"
+          badge={phoneBadge}
+          badgeTone={pushDevice ? 'good' : 'neutral'}
+          open={openGroup === 'phone'}
+          onToggle={() => setOpenGroup((cur) => (cur === 'phone' ? null : 'phone'))}
+        >
         {/* 1. Push Notifications Section */}
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <section className="settings-sub">
           <div>
             <h3>Push Notifications</h3>
             <p className="meta">Device alerts for morning debriefs, reminders, and bot messages</p>
@@ -530,15 +550,15 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         </section>
 
         {/* 2. Device Calendar Sync Section */}
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <section className="settings-sub settings-sub-divided">
           <div>
             <h3>Device Calendar Sync</h3>
             <p className="meta">Seamlessly import upcoming events from Google & phone calendars</p>
           </div>
 
           {!isNative ? (
-            <p className="hint" style={{ fontSize: '0.85rem' }}>
-              ℹ️ Direct device calendar sync is available in the installed mobile app.
+            <p className="settings-info-note">
+              Direct device calendar sync is available in the installed mobile app.
             </p>
           ) : settings.enabled && hasPermission ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -699,8 +719,17 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           )}
         </section>
 
+        </SettingsGroup>
+
+        <SettingsGroup
+          title="Household & Weather"
+          subtitle="Name, banner, bot guide & location"
+          badge={householdBadge}
+          open={openGroup === 'household'}
+          onToggle={() => setOpenGroup((cur) => (cur === 'household' ? null : 'household'))}
+        >
         {/* 3. Household & Bot Identity Section */}
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <section className="settings-sub">
           <div>
             <h3>Household & Bot Identity</h3>
             <p className="meta">Configure your home and AI assistant's name</p>
@@ -945,7 +974,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         </section>
 
         {/* 3b. Weather & Timezone Section */}
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <section className="settings-sub settings-sub-divided">
           <div>
             <h3>Weather &amp; Timezone</h3>
             <p className="meta">
@@ -1015,8 +1044,17 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </p>
         </section>
 
+        </SettingsGroup>
+
+        <SettingsGroup
+          title="Briefings & Recipes"
+          subtitle="Morning notes, sharing & nutrition"
+          badge={briefingsBadge}
+          open={openGroup === 'briefings'}
+          onToggle={() => setOpenGroup((cur) => (cur === 'briefings' ? null : 'briefings'))}
+        >
         {/* 4. Morning Debriefs Section */}
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <section className="settings-sub">
           <div>
             <h3>Morning Debriefs</h3>
             <p className="meta">Preferences for your household's daily morning briefing</p>
@@ -1053,7 +1091,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         </section>
 
         {/* 5. Family Recipe Sharing Section */}
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <section className="settings-sub settings-sub-divided">
           <div>
             <h3>Family Recipe Sharing</h3>
             <p className="meta">
@@ -1073,9 +1111,18 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
           </label>
         </section>
 
+        </SettingsGroup>
+
+        <SettingsGroup
+          title="App & Account"
+          subtitle={otaSupported ? 'Updates, about & switch hearth' : 'About, support & switch hearth'}
+          badge={appBadge}
+          open={openGroup === 'app'}
+          onToggle={() => setOpenGroup((cur) => (cur === 'app' ? null : 'app'))}
+        >
         {/* 6. Over-The-Air (OTA) Updates Section (hidden on iOS per App Review Guideline 2.5.2) */}
         {otaSupported && (
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <section className="settings-sub">
           <div>
             <h3>Over-The-Air (OTA) Updates</h3>
             <p className="meta">Receive immediate UI and feature updates without reinstalling the app</p>
@@ -1116,14 +1163,14 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
             </p>
           )}
 
-          <p className="hint" style={{ fontSize: '0.82rem', marginTop: '2px' }}>
-            ℹ️ Over-the-air updates instantly update recipes, debriefs, styles, and household screens. Any future additions requiring new device hardware permissions or native plugins will notify you when a fresh app install is needed.
+          <p className="settings-info-note">
+            Over-the-air updates instantly update recipes, debriefs, styles, and household screens. Any future additions requiring new device hardware permissions or native plugins will notify you when a fresh app install is needed.
           </p>
         </section>
         )}
 
         {/* 7. Household Info & Passcode */}
-        <section className="card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <section className={`settings-sub${otaSupported ? ' settings-sub-divided' : ''}`}>
           <h3>About Hearth</h3>
           <p className="meta">
             Household: <strong>{data?.household.name ?? 'Our Hearth'}</strong> · {api.mode === 'local' ? 'On this phone' : 'Synced with Cloud'}
@@ -1232,11 +1279,53 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
             </div>
           )}
         </section>
+        </SettingsGroup>
 
         <div className="row-actions">
           <button className="btn" type="button" onClick={onClose}>Done</button>
         </div>
       </div>
     </Sheet>
+  )
+}
+
+function SettingsGroup({
+  title,
+  subtitle,
+  badge,
+  badgeTone = 'neutral',
+  open,
+  onToggle,
+  children,
+}: {
+  title: string
+  subtitle: string
+  badge: string
+  badgeTone?: 'good' | 'neutral'
+  open: boolean
+  onToggle: () => void
+  children: ReactNode
+}) {
+  return (
+    <div className={`card settings-group${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="settings-group-toggle"
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="settings-group-copy">
+          <strong>{title}</strong>
+          <span>{subtitle}</span>
+        </span>
+        <span className="settings-group-right">
+          <span className={`settings-badge${badgeTone === 'good' ? ' is-good' : ''}`}>{badge}</span>
+          <span className={`settings-group-chevron${open ? ' is-open' : ''}`} aria-hidden="true">
+            <ChevronIcon size={16} />
+          </span>
+        </span>
+      </button>
+      {open && <div className="settings-group-body">{children}</div>}
+    </div>
   )
 }

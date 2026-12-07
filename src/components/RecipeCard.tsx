@@ -255,6 +255,7 @@ export function PipCard({
   }
 
   const hasProgress = checkedIngredients.size > 0 || checkedSteps.size > 0
+  const stepsDoneCount = checkedSteps.size
   const clearProgress = () => {
     setCheckedIngredients(new Set())
     setCheckedSteps(new Set())
@@ -262,27 +263,18 @@ export function PipCard({
 
   return (
     <article className="pip-card">
-      {recipe.emoji && <div className="pip-emoji" aria-hidden="true">{recipe.emoji}</div>}
-      <h3 className="pip-title">{recipe.title}</h3>
-      {recipe.subtitle && <p className="pip-sub">{recipe.subtitle}</p>}
+      <header className="pip-hero">
+        {recipe.emoji && <div className="pip-emoji-badge" aria-hidden="true">{recipe.emoji}</div>}
+        <div className="pip-hero-copy">
+          <h3 className="pip-title">{recipe.title}</h3>
+          {recipe.subtitle && <p className="pip-sub">{recipe.subtitle}</p>}
+        </div>
+      </header>
+
       {savedScaleRecord && savedScaleRecord.scale !== 1 && (
-        <div
-          style={{
-            background: 'rgba(224, 122, 76, 0.12)',
-            border: '1px solid var(--accent, #e07a4c)',
-            borderRadius: '8px',
-            padding: '8px 12px',
-            margin: '6px 0 10px',
-            fontSize: '0.84rem',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '8px',
-            flexWrap: 'wrap',
-          }}
-        >
+        <div className="pip-scale-banner">
           <div>
-            <span style={{ fontWeight: 700 }}>🛒 Scaled when ordered: </span>
+            <strong>🛒 Scaled when ordered: </strong>
             <span>
               When you added this recipe to groceries, you scaled it to <strong>{savedScaleRecord.scale}×</strong>.
               {activeScale === savedScaleRecord.scale
@@ -293,15 +285,15 @@ export function PipCard({
           {activeScale !== savedScaleRecord.scale && (
             <button
               type="button"
-              className="text-btn"
+              className="chore-inline-btn"
               onClick={() => handleScaleSelect(savedScaleRecord.scale)}
-              style={{ fontSize: '0.8rem', padding: '2px 6px', fontWeight: 600 }}
             >
               Use {savedScaleRecord.scale}×
             </button>
           )}
         </div>
       )}
+
       {(prep || cook || portions || protein) && (
         <div className="pip-chips">
           {prep && <span className="pip-chip">{prep}</span>}
@@ -310,44 +302,21 @@ export function PipCard({
           {protein && <span className="pip-chip protein">💪 {protein}</span>}
         </div>
       )}
+
       {showNutrition && nutritionItems.length > 0 && (
-        <div
-          className="pip-nutrition-row"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '6px',
-            margin: '4px 0 8px',
-            fontSize: '0.82rem',
-            color: 'var(--muted, #666)',
-            alignItems: 'center',
-          }}
-        >
-          <span style={{ fontWeight: 600, color: 'var(--text, #333)' }}>Per serving:</span>
-          {nutritionItems.map((item, idx) => (
-            <span key={item.key}>
-              {idx > 0 && <span style={{ opacity: 0.4, margin: '0 4px' }}>·</span>}
-              <span>{item.value}</span>
-            </span>
+        <div className="pip-nutrition-row">
+          <span className="pip-nutrition-label">Per serving</span>
+          {nutritionItems.map((item) => (
+            <span key={item.key} className="pip-nutrition-item">{item.value}</span>
           ))}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', margin: '4px 0 8px', flexWrap: 'wrap' }}>
+
+      <div className="pip-toolbar">
         <button
           type="button"
+          className={`pip-awake-pill${wakeLockActive ? ' is-on' : ''}`}
           onClick={() => setKeepAwake(!keepAwake)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.78rem',
-            padding: '3px 10px',
-            borderRadius: '999px',
-            border: wakeLockActive ? '1px solid #ffb300' : '1px solid var(--border, #ccc)',
-            background: wakeLockActive ? '#fff9e6' : 'transparent',
-            color: wakeLockActive ? '#b27b00' : 'inherit',
-            cursor: 'pointer',
-          }}
           title={wakeLockActive ? 'Screen will stay on while cooking' : 'Tap to keep screen awake while cooking'}
         >
           <span>{wakeLockActive ? '🔆 Screen awake' : '💤 Keep screen awake'}</span>
@@ -355,70 +324,43 @@ export function PipCard({
         {hasProgress && (
           <button
             type="button"
-            className="text-btn"
+            className="chore-inline-btn"
             onClick={clearProgress}
-            style={{ fontSize: '0.78rem', padding: '2px 6px' }}
           >
             Clear checks ({checkedIngredients.size + checkedSteps.size})
           </button>
         )}
       </div>
+
       {recipe.ingredients.length > 0 && (
         <section className="pip-panel">
-          <div className="section-row" style={{ margin: '0 0 6px', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
-            <h4 style={{ margin: 0 }}>🛒 Ingredients</h4>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '0.75rem', opacity: 0.65, marginRight: '2px' }}>Scale:</span>
+          <div className="pip-panel-head">
+            <h4>🛒 Ingredients</h4>
+            <div className="pip-scale-group" role="group" aria-label="Recipe scale">
               {SCALE_OPTIONS.map((opt) => (
                 <button
                   key={opt}
                   type="button"
+                  className="pip-scale-btn"
                   aria-pressed={activeScale === opt}
                   onClick={() => handleScaleSelect(opt)}
-                  style={{
-                    padding: '2px 7px',
-                    borderRadius: '999px',
-                    fontSize: '0.75rem',
-                    fontWeight: activeScale === opt ? 700 : 500,
-                    border: activeScale === opt ? '1px solid var(--accent, #e07a4c)' : '1px solid var(--border, #ccc)',
-                    background: activeScale === opt ? 'var(--accent, #e07a4c)' : 'transparent',
-                    color: activeScale === opt ? '#fff' : 'inherit',
-                    cursor: 'pointer',
-                  }}
                 >
                   {opt}×
                 </button>
               ))}
             </div>
           </div>
-          <ul className="pip-ings" style={{ listStyle: 'none', paddingLeft: 0 }}>
+          <ul className="pip-ings">
             {recipe.ingredients.map((item, index) => {
               const isChecked = checkedIngredients.has(index)
               const displayText = activeScale !== 1 ? scaleIngredient(item, activeScale) : item
               return (
                 <li
                   key={item}
+                  className={`pip-ing-row${isChecked ? ' is-checked' : ''}`}
                   onClick={() => toggleIngredient(index)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '6px',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                    opacity: isChecked ? 0.45 : 1,
-                    textDecoration: isChecked ? 'line-through' : 'none',
-                    transition: 'all 0.15s ease',
-                  }}
                 >
-                  <span
-                    style={{
-                      flex: 'none',
-                      color: isChecked ? 'var(--accent, #e07a4c)' : '#aaa',
-                      fontWeight: 'bold',
-                      fontSize: '0.9em',
-                      lineHeight: '1.4',
-                    }}
-                  >
+                  <span className="pip-ing-check" aria-hidden="true">
                     {isChecked ? '✓' : '○'}
                   </span>
                   <span><Rich text={displayText} /></span>
@@ -426,10 +368,10 @@ export function PipCard({
               )
             })}
           </ul>
-          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+          <div className="pip-panel-foot">
             <button
               type="button"
-              className="text-btn"
+              className="chore-inline-btn"
               onClick={() => {
                 api.addIngredientsToGroceries(recipe.id, activeScale)
                 setRecipeScale(recipe.id, activeScale)
@@ -437,52 +379,47 @@ export function PipCard({
                 setGroceryNote(activeScale === 1 ? '✓ Added to groceries' : `✓ Added (${activeScale}×) to groceries`)
                 setTimeout(() => setGroceryNote(null), 3500)
               }}
-              style={{ fontSize: '0.8rem', padding: '3px 8px' }}
             >
               {activeScale === 1 ? '🛒 Add to groceries' : `🛒 Add (${activeScale}×) to groceries`}
             </button>
             {groceryNote ? (
-              <span style={{ fontSize: '0.78rem', color: 'var(--accent, #e07a4c)', fontWeight: 600 }}>
-                {groceryNote}
-              </span>
+              <span className="pip-grocery-toast">{groceryNote}</span>
             ) : (
-              <span className="meta" style={{ fontSize: '0.75rem' }}>Tap ingredient to check off</span>
+              <span className="meta" style={{ fontSize: '0.75rem' }}>Tap to check off</span>
             )}
           </div>
         </section>
       )}
+
       {steps.length > 0 && (
         <section className="pip-panel">
-          <div className="section-row" style={{ margin: '0 0 6px' }}>
-            <h4 style={{ margin: 0 }}>👩‍🍳 Steps</h4>
-            <span className="meta" style={{ fontSize: '0.75rem' }}>Tap to mark done</span>
+          <div className="pip-panel-head">
+            <h4>👩‍🍳 Steps</h4>
+            <span className="meta" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
+              {stepsDoneCount > 0 ? `${stepsDoneCount} of ${steps.length} done` : 'Tap to mark done'}
+            </span>
           </div>
+          {stepsDoneCount > 0 && (
+            <div className="progress-track pip-progress" role="progressbar" aria-valuenow={stepsDoneCount} aria-valuemin={0} aria-valuemax={steps.length} aria-label="Cooking progress">
+              <div
+                className={`progress-fill${stepsDoneCount === steps.length ? ' is-done' : ''}`}
+                style={{ width: `${Math.round((stepsDoneCount / steps.length) * 100)}%` }}
+              />
+            </div>
+          )}
           <ol className="pip-steps">
             {steps.map((step, index) => {
               const isChecked = checkedSteps.has(index)
               return (
                 <li
                   key={`${step.kind}-${step.body}`}
-                  className={step.kind === 'step' ? undefined : 'pip-pull'}
+                  className={`${step.kind === 'step' ? 'pip-step-row' : 'pip-step-row pip-pull'}${isChecked ? ' is-checked' : ''}`}
                   onClick={() => toggleStep(index)}
-                  style={{
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                    opacity: isChecked ? 0.45 : 1,
-                    transition: 'all 0.15s ease',
-                  }}
                 >
-                  <span
-                    className="pip-n"
-                    style={
-                      isChecked
-                        ? { background: 'var(--accent, #e07a4c)', color: '#fff', borderColor: 'transparent' }
-                        : undefined
-                    }
-                  >
+                  <span className={`pip-n${isChecked ? ' is-checked' : ''}`}>
                     {isChecked ? '✓' : step.kind === 'tip' ? '✨' : index + 1}
                   </span>
-                  <div style={{ textDecoration: isChecked ? 'line-through' : 'none' }}>
+                  <div className="pip-step-copy">
                     {step.kind === 'pull' && <><b>✋ Special portion pull</b><br /></>}
                     {step.kind === 'tip' && <><b>Fun tip!</b><br /></>}
                     <Rich text={step.body} />
@@ -518,7 +455,7 @@ export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: R
   return (
     <Sheet open title={recipe.title} hideTitle onClose={onClose}>
       <div className="stack">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="chips" style={{ alignItems: 'center' }}>
           <button
             className={`recipe-heart ${recipe.favorite ? 'is-on' : ''}`}
             type="button"
@@ -533,19 +470,6 @@ export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: R
             className={`chip ${recipe.isShared ? 'is-on' : ''}`}
             aria-pressed={recipe.isShared}
             onClick={() => api.saveRecipe({ ...recipe, isShared: !recipe.isShared })}
-            style={{
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '999px',
-              border: recipe.isShared ? '1px solid var(--accent, #e07a4c)' : '1px solid var(--border, #ccc)',
-              background: recipe.isShared ? 'var(--accent-tint, rgba(224,122,76,0.12))' : 'transparent',
-              color: recipe.isShared ? 'var(--accent, #e07a4c)' : 'inherit',
-              fontWeight: 500,
-              fontSize: '0.88rem',
-            }}
           >
             {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
           </button>

@@ -165,6 +165,38 @@ export function TodayView({
         subtitle="schedule & tasks"
       />
       <p className="date-line">{formatLong(today)}</p>
+      <div className="today-glance" role="navigation" aria-label="Today at a glance">
+        <button
+          type="button"
+          className={`glance-tile${chores.length > 0 && done === chores.length ? ' is-complete' : ''}`}
+          onClick={() => document.getElementById('today-chores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        >
+          <span className="glance-kicker">Chores</span>
+          <strong className="glance-value">
+            {chores.length === 0 ? 'All clear' : done === chores.length ? '✓ All done' : `${done} of ${chores.length}`}
+          </strong>
+        </button>
+        <button
+          type="button"
+          className={`glance-tile${meals.length > 0 ? ' is-warm' : ''}`}
+          onClick={() => document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        >
+          <span className="glance-kicker">Dinner</span>
+          <strong className="glance-value">
+            {meals[0]?.title ?? 'Not set'}
+          </strong>
+        </button>
+        <button
+          type="button"
+          className="glance-tile"
+          onClick={() => document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        >
+          <span className="glance-kicker">Plans</span>
+          <strong className="glance-value">
+            {events.length === 0 ? 'Open day' : `${events.length} ${events.length === 1 ? 'plan' : 'plans'}`}
+          </strong>
+        </button>
+      </div>
       <WeatherCard
         householdId={data.household.id}
         locationKey={`${data.household.locationName ?? ''}|${data.household.latitude ?? ''}|${data.household.longitude ?? ''}|${data.household.timezone ?? ''}`}
@@ -290,11 +322,19 @@ export function TodayView({
           )
         })}
       </section>
-      <section className="stack">
+      <section className="stack" id="today-chores">
         <div className="section-row">
           <h2>Chores</h2>
-          {chores.length > 0 && <span className="pill">{done} of {chores.length}</span>}
+          {chores.length > 0 && <span className={`pill${done === chores.length ? ' pill-done' : ''}`}>{done} of {chores.length}</span>}
         </div>
+        {chores.length > 0 && (
+          <div className="progress-track" role="progressbar" aria-valuenow={done} aria-valuemin={0} aria-valuemax={chores.length} aria-label="Chore progress">
+            <div
+              className={`progress-fill${done === chores.length ? ' is-done' : ''}`}
+              style={{ width: `${Math.round((done / chores.length) * 100)}%` }}
+            />
+          </div>
+        )}
         {carriedChores.length > 0 && (
           <div className="card carried-card">
             <p className="kicker">Carried over from yesterday</p>
@@ -420,7 +460,7 @@ export function TodayView({
           </div>
         )}
       </section>
-      <section className="stack">
+      <section className="stack" id="today-dinner">
         <div className="section-row">
           <h2>Dinner</h2>
           <button className="text-btn" type="button" onClick={() => onOpen('meals')}>Plan</button>
@@ -455,7 +495,7 @@ export function TodayView({
           )
         })}
       </section>
-      <section className="stack">
+      <section className="stack" id="today-plans">
         <div className="section-row">
           <h2>Plans</h2>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

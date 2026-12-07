@@ -62,6 +62,7 @@ function Shell() {
   const [selected, setSelected] = useState(today)
   const [announce, setAnnounce] = useState('')
   const [celebrateCount, setCelebrateCount] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   const launchSyncedHouseholdRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -317,6 +318,24 @@ function Shell() {
     setCelebrateCount((c) => c + 1)
   }
 
+  async function handleManualRefresh() {
+    if (refreshing) return
+    setRefreshing(true)
+    const minWait = new Promise((r) => window.setTimeout(r, 450))
+    try {
+      if (api.mode === 'local') {
+        api.retrySync()
+      } else if (api.reload) {
+        await Promise.all([api.reload(), minWait])
+      } else {
+        api.refresh()
+        await minWait
+      }
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
   const data = api.data
 
   if (!api.ready) return <Loading />
@@ -351,10 +370,23 @@ function Shell() {
           </div>
           <div className="top-actions">
             <div className="top-controls">
-              <span className={`pill sync-pill${api.mode === 'local' ? ' is-local' : ''}`}>
-                <i className="sync-dot" aria-hidden="true" />
-                {api.mode === 'local' ? 'On this phone' : 'Synced'}
-              </span>
+              <button
+                type="button"
+                className={`pill sync-pill${api.mode === 'local' ? ' is-local' : ''}${refreshing ? ' is-syncing' : ''}`}
+                onClick={() => void handleManualRefresh()}
+                aria-label={refreshing ? 'Refreshing household data' : 'Refresh household data'}
+                title="Tap to refresh"
+              >
+                {refreshing ? (
+                  <svg className="sync-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <polyline points="21 3 21 9 15 9" />
+                  </svg>
+                ) : (
+                  <i className="sync-dot" aria-hidden="true" />
+                )}
+                <span>{refreshing ? 'Syncing…' : api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
+              </button>
               <button
                 className="header-icon-btn"
                 type="button"
@@ -428,7 +460,7 @@ function Shell() {
                   )}
                 </div>
               )}
-              {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} />}
+              {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} onOpenMeals={() => selectTab('meals', 'plan')} />}
               {tab === 'us' && (
                 <UsView
                   active

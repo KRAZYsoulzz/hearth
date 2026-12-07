@@ -80,6 +80,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
     marks[day] = { count: items.length, done: items.length > 0 && items.every((item) => item.status === 'done') }
   }
   const dayItems = choresForDay(data, selected)
+  const dayDone = dayItems.filter((item) => item.status === 'done').length
   const available = data.chores.filter((chore) => !dayItems.some((item) => item.choreId === chore.id))
   const catchUp = selected === addDays(weekStart, 6)
   return (
@@ -89,6 +90,19 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
         <h2>{formatDayHeading(selected)}</h2>
         <button className="text-btn" type="button" onClick={() => setOpen(true)}>Repeating chores</button>
       </div>
+      {dayItems.length > 0 && (
+        <div className="chores-progress-row">
+          <div className="progress-track" role="progressbar" aria-valuenow={dayDone} aria-valuemin={0} aria-valuemax={dayItems.length} aria-label="Day chore progress">
+            <div
+              className={`progress-fill${dayDone === dayItems.length ? ' is-done' : ''}`}
+              style={{ width: `${Math.round((dayDone / dayItems.length) * 100)}%` }}
+            />
+          </div>
+          <span className="chores-progress-label">
+            {dayDone === dayItems.length ? '✓ All done' : `${dayDone}/${dayItems.length}`}
+          </span>
+        </div>
+      )}
       {missingWeekChores(data, weekStart).length > 0 && <button className="btn secondary" type="button" onClick={() => api.planWeek(weekStart)}>Lay out the usual chores</button>}
       {dayItems.length === 0 && (
         <Empty title={catchUp ? 'Open for catch-up' : 'Nothing planned'} body={catchUp ? 'Saturday can hold whatever slipped earlier in the week.' : 'Add a repeating chore to this day, or leave it quiet.'} />

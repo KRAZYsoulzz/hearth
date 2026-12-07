@@ -1,8 +1,8 @@
 {
-  "version": "1.5.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.5.0",
-  "releaseNotes": "Full Hearth studio UI/UX polish: frosted bottom tab bar with crisp SVG icons, tightened header with live sync dot, animated bottom sheets with drag handle, warm framed Week & Month calendars, Everyone person filter bar, color-striped event cards, upgraded Weather & Reminder cards, aisle-grouped Grocery cards, and cleaner Recipes & Empty states.",
+  "version": "1.6.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.6.0",
+  "releaseNotes": "Hearth v1.6.0 elevation pass: Today at-a-glance summary strip, chore progress bars, tap-to-refresh Sync pill, interactive Week dinner pill, magazine-grade Recipe cards with live cooking progress, collapsible Settings groups, and upgraded Gate onboarding screen.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "83c155916d89da8430911ba62c4c88edb53c4bc9f77db87b0ff93a609dfefe7b"
+  "checksum": "fdb8257fd0bf42f9d10f3966f8f842b1ca4f21ccc4cf88b1bf324a4bd1322f76"
 }

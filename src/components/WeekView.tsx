@@ -5,16 +5,18 @@ import { getPersonSyncPref } from '../lib/storage.ts'
 import { eventsOnDate, formatSpan, isDatedWeekly, unscheduledEvents } from '../schedule.ts'
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { CalendarEvent, EventSource, ShareScope } from '../types.ts'
+import type { CalendarEvent, EventSource, Meal, ShareScope } from '../types.ts'
 import { ChevronIcon, Empty, FamilySharePicker, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { MonthGrid } from './MonthGrid.tsx'
+import { RecipeSheet } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
-export function WeekView({ weekStart, selected, today, onSelect, onShift, onToday, onOpenCarry }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onOpenCarry: () => void }) {
+export function WeekView({ weekStart, selected, today, onSelect, onShift, onToday, onOpenCarry, onOpenMeals }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onOpenCarry: () => void; onOpenMeals?: () => void }) {
   const api = useHousehold()
   const data = api.data
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   const [rawFilterPersonId, setRawFilterPersonId] = useState<string | null>(() => {
     try {
       return typeof localStorage !== 'undefined' ? localStorage.getItem('hearth.personFilter') || null : null
@@ -109,14 +111,29 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       </div>
       {dinners.map((meal) => {
         const when = formatClock(meal.dinnerTime)
+        const recipe = meal.recipeId ? data.recipes.find((r) => r.id === meal.recipeId) ?? null : null
         return (
-          <p key={meal.id} className="dinner-pill">
+          <button
+            key={meal.id}
+            type="button"
+            className="dinner-pill is-interactive"
+            onClick={() => {
+              if (recipe) setRecipeMeal(meal)
+              else onOpenMeals?.()
+            }}
+          >
             <DinnerMark />
             <span className="dinner-pill-copy">
-              <span className="dinner-pill-kicker">{when ? `Dinner at ${when}` : 'Dinner'}</span>
+              <span className="dinner-pill-kicker">
+                {when ? `Dinner at ${when}` : 'Dinner'}
+                {recipe ? ' · Recipe card' : ''}
+              </span>
               <strong>{meal.title}</strong>
             </span>
-          </p>
+            <span className="dinner-pill-chevron" aria-hidden="true">
+              <ChevronIcon size={16} />
+            </span>
+          </button>
         )
       })}
       {events.length === 0 && <Empty title="A clear day" body="Nothing repeating lands here. Add a plan if the day needs one." />}
@@ -161,6 +178,13 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
       <Sheet open={Boolean(draft)} title={draft && ((draft.householdId && draft.householdId !== data.household.id) || (draft.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>
+      {recipeMeal && (
+        <RecipeSheet
+          meal={recipeMeal}
+          recipe={data.recipes.find((item) => item.id === recipeMeal.recipeId) ?? null}
+          onClose={() => setRecipeMeal(null)}
+        />
+      )}
     </div>
   )
 }
