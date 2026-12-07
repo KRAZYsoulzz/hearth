@@ -1,8 +1,8 @@
 {
-  "version": "1.4.8",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.8",
-  "releaseNotes": "Overhauled the Us tab with a compact family bar, slide-up edit/add sheets, chat date dividers, inline speaker switcher, quick House Pip prompts, and a slimmer settings footer.",
+  "version": "1.4.9",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.9",
+  "releaseNotes": "Facelift for Chore and Dinner cards across Today, Chores, and Meals tabs with cleaner spacing, status accents, shared Dinner card styling, fixed 2-column segmented toggles, and horizontal Honey-Do/Grocery add bars.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "4444ceef529b3b32aa44616644e71a10e75e01d429cf52103f6f1762fba652a7"
+  "checksum": "624f9b6992145824dbc016cb2ce628a433a27d82056f0261773c77ba8f9f423f"
 }

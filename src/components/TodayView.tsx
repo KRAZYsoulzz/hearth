@@ -5,7 +5,7 @@ import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safe
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
-import { ChoreCard, CooksLine, Empty, PersonChips, Sheet } from './bits.tsx'
+import { ChoreCard, DinnerCard, Empty, PersonChips, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
 import { WeatherCard } from './WeatherCard.tsx'
@@ -205,7 +205,7 @@ export function TodayView({
         householdId={data.household.id}
         locationKey={`${data.household.locationName ?? ''}|${data.household.latitude ?? ''}|${data.household.longitude ?? ''}|${data.household.timezone ?? ''}`}
       />
-      <section>
+      <section className="stack">
         <h2>From {data.household.assistantName || 'House Pip'}</h2>
         {notes.length === 0 && <Empty title="No morning note yet" body="When the house is connected, Pip can leave a debrief or a heads-up if the day bumps into itself." />}
         {notes.map((note) => (
@@ -217,7 +217,7 @@ export function TodayView({
           </article>
         ))}
       </section>
-      <section>
+      <section className="stack">
         <div className="section-row">
           <h2>Reminders</h2>
           <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -316,52 +316,52 @@ export function TodayView({
           )
         })}
       </section>
-      <section>
+      <section className="stack">
         <div className="section-row">
           <h2>Chores</h2>
-          <span>{chores.length === 0 ? '' : `${done} of ${chores.length}`}</span>
+          {chores.length > 0 && <span className="pill">{done} of {chores.length}</span>}
         </div>
         {carriedChores.length > 0 && (
-          <div className="card stack" style={{ background: '#fff8eb', border: '1px solid rgba(230, 180, 110, 0.4)' }}>
+          <div className="card carried-card">
             <p className="kicker">Carried over from yesterday</p>
-            {carriedChores.map((inst) => {
-              const chore = data.chores.find((c) => c.id === inst.choreId)
-              if (!chore) return null
-              const assignees = inst.assigneeIds
-                .map((id) => data.people.find((p) => p.id === id))
-                .filter(Boolean)
-              return (
-                <div key={inst.id} className="section-row" style={{ gap: '8px', flexWrap: 'wrap' }}>
-                  <div>
-                    <strong>{chore.name}</strong>
-                    <span className="meta" style={{ marginLeft: '6px' }}>
-                      ({chore.durationMinutes} min{assignees.length > 0 ? ` · ${assignees.map((p) => p!.name).join(', ')}` : ''})
-                    </span>
+            <div className="carried-list">
+              {carriedChores.map((inst) => {
+                const chore = data.chores.find((c) => c.id === inst.choreId)
+                if (!chore) return null
+                const assignees = inst.assigneeIds
+                  .map((id) => data.people.find((p) => p.id === id))
+                  .filter(Boolean)
+                return (
+                  <div key={inst.id} className="carried-row">
+                    <div className="carried-copy">
+                      <strong>{chore.name}</strong>
+                      <span className="meta">
+                        {chore.durationMinutes} min{assignees.length > 0 ? ` · ${assignees.map((p) => p!.name).join(', ')}` : ''}
+                      </span>
+                    </div>
+                    <div className="carried-actions">
+                      <button
+                        className="chip carried-btn"
+                        type="button"
+                        onClick={() => handleMoveChoreToToday(inst.id, inst.choreId, inst.assigneeIds)}
+                      >
+                        Move to Today
+                      </button>
+                      <button
+                        className="chip carried-btn carried-btn-done"
+                        type="button"
+                        onClick={() => {
+                          api.setInstance(inst.id, { status: 'done' })
+                          onCelebrate(chore.name)
+                        }}
+                      >
+                        ✓ Done
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
-                    <button
-                      className="chip"
-                      type="button"
-                      onClick={() => handleMoveChoreToToday(inst.id, inst.choreId, inst.assigneeIds)}
-                      style={{ padding: '5px 10px', fontSize: '0.82rem', fontWeight: 700 }}
-                    >
-                      Move to Today
-                    </button>
-                    <button
-                      className="chip"
-                      type="button"
-                      onClick={() => {
-                        api.setInstance(inst.id, { status: 'done' })
-                        onCelebrate(chore.name)
-                      }}
-                      style={{ padding: '5px 10px', fontSize: '0.82rem' }}
-                    >
-                      ✓ Done
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         )}
         {chores.length === 0 && carriedChores.length === 0 && <Empty title="Nothing to clean today" body="A clear day, or a good one for catch-up." />}
@@ -389,41 +389,41 @@ export function TodayView({
               <span>{unassignedChores.length === 0 ? '' : `${unassignedDone} of ${unassignedChores.length}`}</span>
             </div>
             {carriedUnassignedChores.length > 0 && (
-              <div className="card stack" style={{ background: '#fff8eb', border: '1px solid rgba(230, 180, 110, 0.4)' }}>
+              <div className="card carried-card">
                 <p className="kicker">Carried over from yesterday (Anyone)</p>
-                {carriedUnassignedChores.map((inst) => {
-                  const chore = data.chores.find((c) => c.id === inst.choreId)
-                  if (!chore) return null
-                  return (
-                    <div key={inst.id} className="section-row" style={{ gap: '8px', flexWrap: 'wrap' }}>
-                      <div>
-                        <strong>{chore.name}</strong>
-                        <span className="meta" style={{ marginLeft: '6px' }}>({chore.durationMinutes} min)</span>
+                <div className="carried-list">
+                  {carriedUnassignedChores.map((inst) => {
+                    const chore = data.chores.find((c) => c.id === inst.choreId)
+                    if (!chore) return null
+                    return (
+                      <div key={inst.id} className="carried-row">
+                        <div className="carried-copy">
+                          <strong>{chore.name}</strong>
+                          <span className="meta">{chore.durationMinutes} min</span>
+                        </div>
+                        <div className="carried-actions">
+                          <button
+                            className="chip carried-btn"
+                            type="button"
+                            onClick={() => handleMoveChoreToToday(inst.id, inst.choreId, inst.assigneeIds)}
+                          >
+                            Move to Today
+                          </button>
+                          <button
+                            className="chip carried-btn carried-btn-done"
+                            type="button"
+                            onClick={() => {
+                              api.setInstance(inst.id, { status: 'done' })
+                              onCelebrate(chore.name)
+                            }}
+                          >
+                            ✓ Done
+                          </button>
+                        </div>
                       </div>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          className="chip"
-                          type="button"
-                          onClick={() => handleMoveChoreToToday(inst.id, inst.choreId, inst.assigneeIds)}
-                          style={{ padding: '5px 10px', fontSize: '0.82rem', fontWeight: 700 }}
-                        >
-                          Move to Today
-                        </button>
-                        <button
-                          className="chip"
-                          type="button"
-                          onClick={() => {
-                            api.setInstance(inst.id, { status: 'done' })
-                            onCelebrate(chore.name)
-                          }}
-                          style={{ padding: '5px 10px', fontSize: '0.82rem' }}
-                        >
-                          ✓ Done
-                        </button>
-                      </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </div>
             )}
             {unassignedChores.map((instance) => {
@@ -446,7 +446,7 @@ export function TodayView({
           </div>
         )}
       </section>
-      <section>
+      <section className="stack">
         <div className="section-row">
           <h2>Dinner</h2>
           <button className="text-btn" type="button" onClick={() => onOpen('meals')}>Plan</button>
@@ -458,26 +458,30 @@ export function TodayView({
           const when = formatClock(meal.dinnerTime)
           const timing = recipe ? recipeTiming(recipe) : ''
           return (
-            <article key={meal.id} className="card">
-              <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
-              <h3>{meal.title}</h3>
-              <CooksLine people={data.people} cookIds={meal.cookIds} />
-              {meal.notes && <p>{meal.notes}</p>}
-              {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
+            <DinnerCard
+              key={meal.id}
+              title={meal.title}
+              when={when}
+              people={data.people}
+              cookIds={meal.cookIds}
+              notes={meal.notes}
+              link={link}
+            >
               {recipe && (
                 <button className="pip-peek" type="button" onClick={() => setRecipeMeal(meal)}>
                   <span className="pip-peek-emoji" aria-hidden="true">{recipe.emoji || '🍽'}</span>
-                  <span>
+                  <span className="pip-peek-copy">
                     <strong>{recipe.title}</strong>
-                    <em>{recipe.subtitle || timing || 'Recipe card'}</em>
+                    <em>{recipe.subtitle || timing || 'Open recipe card'}</em>
                   </span>
+                  <span className="pip-peek-chevron" aria-hidden="true">›</span>
                 </button>
               )}
-            </article>
+            </DinnerCard>
           )
         })}
       </section>
-      <section>
+      <section className="stack">
         <div className="section-row">
           <h2>Plans</h2>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

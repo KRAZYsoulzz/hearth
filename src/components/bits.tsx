@@ -127,53 +127,66 @@ const STATUS_LABEL: Record<Status, string> = { todo: 'To do', in_progress: 'Doin
 
 export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemove }: { chore: Chore; instance: ChoreInstance; people: Person[]; onAssign: (ids: string[]) => void; onStatus: (status: Status) => void; onRemove?: () => void }) {
   const isDone = instance.status === 'done'
+  const isDoing = instance.status === 'in_progress'
   const [swapping, setSwapping] = useState(false)
   const assignedPeople = instance.assigneeIds
     .map((id) => people.find((p) => p.id === id))
     .filter((p): p is Person => Boolean(p))
+  const scheduleText = chore.daysOfWeek && chore.daysOfWeek.length > 0
+    ? dayPickerLabel(chore.daysOfWeek)
+    : frequencyLabel(chore.timesPerWeek)
 
   return (
-    <article className={`card ${isDone ? 'is-done' : ''}`}>
-      <header className="card-head">
-        <div className="card-title-row">
-          <h3>{chore.name}</h3>
-          {isDone && <span className="done-badge">✓ Done</span>}
+    <article className={`card chore-card${isDone ? ' is-done' : ''}${isDoing ? ' is-doing' : ''}`}>
+      <header className="chore-head">
+        <div className="chore-head-copy">
+          <div className="card-title-row">
+            <h3 className="chore-title">{chore.name}</h3>
+            {isDone && <span className="done-badge">✓ Done</span>}
+          </div>
+          <p className="chore-schedule">{scheduleText}</p>
         </div>
-        <p>{chore.durationMinutes} min · {chore.daysOfWeek && chore.daysOfWeek.length > 0 ? dayPickerLabel(chore.daysOfWeek) : frequencyLabel(chore.timesPerWeek)}</p>
+        <span className="chore-time-pill">{chore.durationMinutes} min</span>
       </header>
+
       {assignedPeople.length > 0 && !swapping ? (
-        <div className="section-row" style={{ margin: '2px 0 6px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+        <div className="chore-assignees">
+          <div className="chore-assignee-pills">
             {assignedPeople.map((person) => (
-              <span key={person.id} className="chip" style={{ padding: '4px 10px' }}>
-                <PersonMark person={person} size={24} />
-                {person.name}
+              <span
+                key={person.id}
+                className="chore-assignee-pill"
+                style={{ borderColor: `${person.color}55`, background: `${person.color}12` }}
+              >
+                <PersonMark person={person} size={22} />
+                <span>{person.name}</span>
               </span>
             ))}
           </div>
-          <button className="text-btn" type="button" onClick={() => setSwapping(true)}>
+          <button className="chore-inline-btn" type="button" onClick={() => setSwapping(true)}>
             Swap
           </button>
         </div>
       ) : (
-        <>
+        <div className="chore-picker-wrap">
           <div className="section-row">
-            <p className="kicker">Who's on it?</p>
+            <p className="kicker">Who&apos;s on it?</p>
             {assignedPeople.length > 0 && (
-              <button className="text-btn" type="button" onClick={() => setSwapping(false)}>
+              <button className="chore-inline-btn" type="button" onClick={() => setSwapping(false)}>
                 Done
               </button>
             )}
           </div>
           <PersonMultiChips people={people} value={instance.assigneeIds} onChange={onAssign} />
-        </>
+        </div>
       )}
-      <div className="seg" role="group" aria-label={`Status for ${chore.name}`}>
+
+      <div className="seg chore-seg" role="group" aria-label={`Status for ${chore.name}`}>
         {(['todo', 'in_progress', 'done'] as const).map((status) => (
           <button
             key={status}
             type="button"
-            className={status === 'done' ? 'seg-done' : undefined}
+            className={status === 'done' ? 'seg-done' : status === 'in_progress' ? 'seg-doing' : undefined}
             aria-pressed={instance.status === status}
             onClick={() => onStatus(status)}
           >
@@ -181,7 +194,66 @@ export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemov
           </button>
         ))}
       </div>
-      {onRemove && <button className="text-btn" type="button" onClick={onRemove}>Take off this day</button>}
+
+      {onRemove && (
+        <div className="chore-foot">
+          <button className="chore-remove-btn" type="button" onClick={onRemove}>
+            Take off this day
+          </button>
+        </div>
+      )}
+    </article>
+  )
+}
+
+export function DinnerCard({
+  title,
+  when,
+  people,
+  cookIds,
+  notes,
+  link,
+  actions,
+  children,
+}: {
+  title: string
+  when: string | null
+  people: Person[]
+  cookIds: string[]
+  notes?: string | null
+  link?: string | null
+  actions?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <article className="card meal-card dinner-card">
+      <div className="dinner-head">
+        <span className="dinner-time-badge">
+          <span aria-hidden="true">🍽️</span>
+          <span>{when ? `Dinner · ${when}` : 'Dinner'}</span>
+        </span>
+        {actions && <div className="dinner-actions">{actions}</div>}
+      </div>
+
+      <h3 className="dinner-title">{title}</h3>
+
+      <div className="dinner-cooks">
+        <CooksLine people={people} cookIds={cookIds} />
+      </div>
+
+      {notes && <p className="dinner-note">{notes}</p>}
+
+      {link && (
+        <div className="dinner-link-row">
+          <a className="dinner-link-pill" href={link} target="_blank" rel="noreferrer">
+            <span aria-hidden="true">🔗</span>
+            <span>Open recipe link</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      )}
+
+      {children}
     </article>
   )
 }

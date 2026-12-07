@@ -100,7 +100,7 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', margin: '2px 0 6px' }}>
-        <div className="seg" role="group" aria-label="Calendar view format" style={{ margin: 0 }}>
+        <div className="seg seg-2" role="group" aria-label="Calendar view format" style={{ margin: 0 }}>
           <button
             type="button"
             aria-pressed={viewMode === 'week'}

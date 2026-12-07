@@ -4,7 +4,7 @@ import { AISLE_LABELS, AISLE_ORDER, classifyAisle, QUICK_STAPLES, type Aisle } f
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { GroceryItem, Meal } from '../types.ts'
-import { CooksLine, Empty, PersonMultiChips } from './bits.tsx'
+import { DinnerCard, Empty, PersonMultiChips } from './bits.tsx'
 import { RecipeCard } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
@@ -40,7 +40,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   return (
     <div className="stack">
       <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
-      <div className="seg">
+      <div className="seg seg-2">
         <button type="button" aria-pressed={pane === 'dinner'} onClick={() => setPane('dinner')}>Dinners</button>
         <button type="button" aria-pressed={pane === 'groceries'} onClick={() => setPane('groceries')}>
           Groceries{uncheckedGroceries.length > 0 ? ` (${uncheckedGroceries.length})` : ''}
@@ -58,18 +58,27 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               return <MealForm key={meal.id} date={selected} initial={meal} onDone={() => setEditing(null)} />
             }
             return (
-              <article key={meal.id} className="card meal-card">
-                <p className="kicker">{when ? `Dinner at ${when}` : 'Dinner'}</p>
-                <h3>{meal.title}</h3>
-                <CooksLine people={data.people} cookIds={meal.cookIds} />
-                {meal.notes && <p>{meal.notes}</p>}
-                {link && <a href={link} target="_blank" rel="noreferrer">Recipe link</a>}
-                {recipe && <RecipeCard recipe={recipe} />}
-                <div className="row-actions">
-                  <button className="text-btn" type="button" onClick={() => setEditing(meal.id)}>Edit</button>
-                  <button className="text-btn" type="button" onClick={() => api.removeMeal(meal.id)}>Remove</button>
-                </div>
-              </article>
+              <DinnerCard
+                key={meal.id}
+                title={meal.title}
+                when={when}
+                people={data.people}
+                cookIds={meal.cookIds}
+                notes={meal.notes}
+                link={link}
+                actions={
+                  <>
+                    <button className="dinner-action-btn" type="button" onClick={() => setEditing(meal.id)}>Edit</button>
+                    <button className="dinner-action-btn is-muted" type="button" onClick={() => api.removeMeal(meal.id)}>Remove</button>
+                  </>
+                }
+              >
+                {recipe && (
+                  <div className="dinner-recipe-wrap">
+                    <RecipeCard recipe={recipe} />
+                  </div>
+                )}
+              </DinnerCard>
             )
           })}
           {adding || meals.length === 0 ? (
@@ -331,9 +340,9 @@ function GroceryAdd() {
   const api = useHousehold()
   const [name, setName] = useState('')
   return (
-    <form className="composer" onSubmit={(event) => { event.preventDefault(); api.addGrocery(name); setName('') }}>
+    <form className="composer-row" onSubmit={(event) => { event.preventDefault(); api.addGrocery(name); setName('') }}>
       <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Add an item (merges duplicates)" aria-label="Grocery item" />
-      <button className="btn" type="submit">Add</button>
+      <button className="btn" type="submit" disabled={!name.trim()}>Add</button>
     </form>
   )
 }

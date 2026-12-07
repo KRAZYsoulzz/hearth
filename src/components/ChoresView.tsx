@@ -254,14 +254,14 @@ function HoneyDoSection() {
         <h3 className="subhead" style={{ margin: 0 }}>{label}</h3>
       </div>
 
-      <form className="composer" onSubmit={handleAdd}>
+      <form className="composer-row" onSubmit={handleAdd}>
         <input
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
           placeholder={`Add to ${label}...`}
           aria-label="Honey-Do item"
         />
-        <button className="btn" type="submit">Add</button>
+        <button className="btn" type="submit" disabled={!newTitle.trim()}>Add</button>
       </form>
 
       {openItems.length === 0 && doneItems.length === 0 && (
