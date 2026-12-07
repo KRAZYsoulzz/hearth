@@ -1,8 +1,8 @@
 {
-  "version": "2.2.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.2.0",
-  "releaseNotes": "Hearth v2.2.0 — All 3 Custom Worlds at Nano Banana Pro Flagship Standard! Upgraded The Fridge (photographed oak chalkboard, sunlit corkboard Sticky Notes Wall, pantry Kroger Thermal Receipt, lamp-lit Polaroid Board, stamp thump audio) + Pocket Deck (live rotating CNC orange mode dial, sequencer/thermal/tape-deck/field-radio hardware faceplates, dark OLED Supply Manifest, mechanical click & synth audio) + studio artwork thumbnails in Choose Your Hearth!",
+  "version": "2.2.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.2.1",
+  "releaseNotes": "Hearth v2.2.1 — Fix The Fridge alphabet magnet header clipping so full household names like Hilltop Hearth render completely with crisp spacing, and center the horseshoe magnet on the agenda slip.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "7979d0e7bca1f66b122286e05cb36b88cd49d95e57c6b0979c94359026736a20"
+  "checksum": "39a0a05c321da69d2f448b2374f4ca2c7145fdbedd911cbf423b0dd0963887ac"
 }

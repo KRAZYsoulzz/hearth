@@ -128,11 +128,10 @@ export function FridgeExperience(p: WorldProps) {
     ),
   )
 
-  const brandLetters = (data.household.name || 'OUR HEARTH')
-    .toUpperCase()
-    .replace(/\s+/g, '')
-    .slice(0, 11)
-    .split('')
+  const brandText = (data.household.name || 'OUR HEARTH').trim().toUpperCase()
+  const brandWords = brandText.split(/\s+/).filter(Boolean)
+  const brandLen = brandText.length
+  const brandSizeClass = brandLen >= 15 ? ' is-long' : brandLen >= 11 ? ' is-med' : ''
 
   const goView = (next: FridgeTab) => {
     navigator.vibrate?.(10)
@@ -181,19 +180,35 @@ export function FridgeExperience(p: WorldProps) {
     <div className={`world-fridge${isBoard ? ' is-board-lock' : ''}`}>
       {/* Magnetic Plastic Alphabet Header */}
       <header className="fridge-top">
-        <button type="button" className="fridge-magnets" style={{ border: 0, background: 'transparent', padding: 0 }} onClick={() => goView('door')} aria-label="Go to Fridge Door">
-          {brandLetters.map((ch, idx) => (
-            <span
-              key={`${ch}-${idx}`}
-              className="fridge-letter"
-              style={{
-                color: MAGNET_COLORS[idx % MAGNET_COLORS.length],
-                transform: `rotate(${(idx % 2 === 0 ? -1 : 1) * (3 + (idx % 4))}deg)`,
-              }}
-            >
-              {ch}
-            </span>
-          ))}
+        <button
+          type="button"
+          className={`fridge-magnets${brandSizeClass}`}
+          style={{ border: 0, background: 'transparent', padding: 0 }}
+          onClick={() => goView('door')}
+          aria-label={data.household.name || 'Hearth'}
+        >
+          {(() => {
+            let colorIdx = 0
+            return brandWords.map((word, wIdx) => (
+              <span key={`${word}-${wIdx}`} className="fridge-word">
+                {word.split('').map((ch, cIdx) => {
+                  const i = colorIdx++
+                  return (
+                    <span
+                      key={`${ch}-${cIdx}`}
+                      className="fridge-letter"
+                      style={{
+                        color: MAGNET_COLORS[i % MAGNET_COLORS.length],
+                        transform: `rotate(${(i % 2 === 0 ? -1 : 1) * (2.5 + (i % 4))}deg)`,
+                      }}
+                    >
+                      {ch}
+                    </span>
+                  )
+                })}
+              </span>
+            ))
+          })()}
         </button>
 
         <div className="fridge-top-pins">
