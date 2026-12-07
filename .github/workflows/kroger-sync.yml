@@ -1,0 +1,19 @@
+name: Hearth Kroger Cart Sync
+
+on:
+  schedule:
+    # 9:00 AM and 6:00 PM Central (UTC-6 standard / UTC-5 DST -> runs at 15:00 & 00:00 UTC)
+    - cron: '0 15 * * *'
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger hearth-kroger sync
+        run: |
+          curl --fail-with-body -sS -X POST "https://esptevwgjgfvwdxwesgs.supabase.co/functions/v1/hearth-kroger" \
+            -H "Authorization: Bearer ${{ secrets.HEARTH_INBOX_WEBHOOK_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{"household_id":"f81ab9b2-0de0-4451-afc1-ce767859de41"}'
