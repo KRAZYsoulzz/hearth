@@ -347,7 +347,7 @@ function Shell() {
   const weekProps = { weekStart, selected, today, onSelect: setSelected, onShift: shiftWeek, onToday: jumpToday }
 
   return (
-    <div className="app">
+    <div className={`app${tab === 'us' && !carry ? ' is-chat-layout' : ''}`}>
       <TabBar tab={tab} badge={badge} onChange={selectTab} />
       <div className="scroll">
         <HilltopBanner

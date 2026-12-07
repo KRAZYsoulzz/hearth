@@ -9,13 +9,6 @@ import { addDays, householdDateISO, parseISODate, resolveTimeZone } from '../dat
 import { FamilySharePicker, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 
-const QUICK_PROMPTS = [
-  { label: '🍽️ Dinner', text: 'Can you suggest dinner ideas for tonight?' },
-  { label: '🛒 Groceries', text: 'Add to groceries: ' },
-  { label: '📅 Tomorrow', text: "What's on the schedule tomorrow?" },
-  { label: '🧹 Chores', text: 'How are chores looking this week?' },
-] as const
-
 function formatMessageTime(iso: string, timeZone?: string | null): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
@@ -53,15 +46,14 @@ export function UsView({
   const data = api.data
   const messages = useMemo(() => data?.messages ?? [], [data?.messages])
 
-  // Speaker & chat state
-  const [speaker, setSpeaker] = useState<string | null>(() => (
+  // Chat state
+  const [speaker] = useState<string | null>(() => (
     typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function'
       ? localStorage.getItem('hearth.speaker')
       : null
   ))
   const [text, setText] = useState('')
   const threadRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   const [highlightId, setHighlightId] = useState<string | null>(() => (
     focusMessageId && messages.some((m) => m.id === focusMessageId) ? focusMessageId : null
   ))
@@ -86,15 +78,7 @@ export function UsView({
     const scrollToBottom = () => {
       const el = threadRef.current
       if (!el) return
-      const scroller = el.closest('.scroll')
-      if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
-        scroller.scrollTop = scroller.scrollHeight
-      } else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-        const docH = document.documentElement.scrollHeight
-        if (docH > window.innerHeight + 2) {
-          window.scrollTo(0, docH)
-        }
-      }
+      el.scrollTop = el.scrollHeight
     }
     scrollToBottom()
     const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(scrollToBottom) : 0
@@ -203,7 +187,6 @@ export function UsView({
 
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   const chosen = speaker && people.some((person) => person.id === speaker) ? speaker : people[0]?.id ?? null
-  const chosenPerson = people.find((p) => p.id === chosen) ?? null
   const selectedPerson = editingPersonId ? people.find((p) => p.id === editingPersonId) ?? null : null
   const assistantName = data.household.assistantName || 'House Pip'
   const isOffline = api.mode === 'local' || Boolean(api.notice)
@@ -225,62 +208,39 @@ export function UsView({
     }
   }
 
-  function chooseSpeaker(id: string) {
-    setSpeaker(id)
-    if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
-      localStorage.setItem('hearth.speaker', id)
-    }
-  }
-
-  function applyQuickPrompt(promptText: string) {
-    setText(promptText)
-    requestAnimationFrame(() => {
-      const input = inputRef.current
-      if (input) {
-        input.focus()
-        input.setSelectionRange(promptText.length, promptText.length)
-      }
-    })
-  }
-
   return (
     <div className="stack us-view">
-      {/* 1. Compact Family Roster Strip (tap any avatar to edit in a slide-up sheet) */}
+      {/* 1. Compact Pinned Family Roster Strip (tap any avatar to edit in a slide-up sheet) */}
       <section className="card us-family-bar" id="family" aria-label="Family members">
         <div className="us-roster" role="group" aria-label="Family members">
-          {people.map((person) => {
-            const isSpeaker = person.id === chosen
-            return (
-              <button
-                key={person.id}
-                type="button"
-                className={`us-roster-item${isSpeaker ? ' is-speaker' : ''}`}
-                onClick={() => {
-                  setAddingPerson(false)
-                  setEditingPersonId(person.id)
+          {people.map((person) => (
+            <button
+              key={person.id}
+              type="button"
+              className="us-roster-item"
+              onClick={() => {
+                setAddingPerson(false)
+                setEditingPersonId(person.id)
+              }}
+              aria-label={`Edit ${person.name}`}
+            >
+              <span
+                className="us-avatar-ring"
+                style={{
+                  borderColor: person.color,
+                  boxShadow: '0 3px 8px rgba(90, 52, 28, 0.08)',
                 }}
-                aria-label={`Edit ${person.name}`}
               >
-                <span
-                  className="us-avatar-ring"
-                  style={{
-                    borderColor: isSpeaker ? person.color : `${person.color}77`,
-                    boxShadow: isSpeaker
-                      ? `0 0 0 2.5px ${person.color}2e, 0 4px 10px rgba(90, 52, 28, 0.1)`
-                      : '0 3px 8px rgba(90, 52, 28, 0.06)',
-                  }}
-                >
-                  <Face
-                    avatar={person.avatar}
-                    photoPath={person.avatarPhotoPath}
-                    color={person.color}
-                    size={40}
-                  />
-                </span>
-                <span className="us-roster-name">{person.name}</span>
-              </button>
-            )
-          })}
+                <Face
+                  avatar={person.avatar}
+                  photoPath={person.avatarPhotoPath}
+                  color={person.color}
+                  size={40}
+                />
+              </span>
+              <span className="us-roster-name">{person.name}</span>
+            </button>
+          ))}
 
           <button
             type="button"
@@ -383,81 +343,38 @@ export function UsView({
             ))}
           </div>
         )}
-      </section>
+        {isOffline && (
+          <div className="us-offline-bar">
+            <span className="meta">Offline · saved on this phone</span>
+            <button
+              className="btn secondary btn-sm"
+              type="button"
+              onClick={() => api.retrySync()}
+            >
+              Reconnect
+            </button>
+          </div>
+        )}
 
-      {isOffline && (
-        <div className="us-offline-bar">
-          <span className="meta">Offline · saved on this phone</span>
-          <button
-            className="btn secondary btn-sm"
-            type="button"
-            onClick={() => api.retrySync()}
-          >
-            Reconnect
-          </button>
-        </div>
-      )}
-
-      {/* 3. Sticky Bottom Chat Composer Dock */}
-      <form
-        className="composer us-composer-dock"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!chosen || !text.trim()) return
-          navigator.vibrate?.(8)
-          api.sendMessage(chosen, text.trim(), 'house_pip')
-          setText('')
-        }}
-      >
-        <div className="us-composer-inner">
-          {people.length > 0 && (
-            <div className="composer-speaker-bar" role="group" aria-label="Posting messages as">
-              <span className="composer-speaker-label">As</span>
-              <div className="composer-speaker-pills">
-                {people.map((person) => {
-                  const selected = person.id === chosen
-                  return (
-                    <button
-                      key={person.id}
-                      type="button"
-                      className="composer-speaker-pill"
-                      aria-pressed={selected}
-                      style={selected ? { borderColor: person.color, background: `${person.color}1a` } : undefined}
-                      onClick={() => chooseSpeaker(person.id)}
-                    >
-                      <PersonMark person={person} size={18} />
-                      <span>{person.name}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          {!text.trim() && chosen && (
-            <div className="composer-prompts" role="group" aria-label="Quick message starters">
-              {QUICK_PROMPTS.map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  className="composer-prompt-chip"
-                  onClick={() => applyQuickPrompt(item.text)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          )}
-
+        {/* 3. Pinned 1-Row Chat Composer */}
+        <form
+          className="composer us-composer-dock"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!chosen || !text.trim()) return
+            navigator.vibrate?.(8)
+            api.sendMessage(chosen, text.trim(), 'house_pip')
+            setText('')
+          }}
+        >
           <div className="composer-row">
             <input
-              ref={inputRef}
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder={
                 !chosen
                   ? 'Add a family member first'
-                  : `Message ${assistantName} as ${chosenPerson?.name ?? 'you'}…`
+                  : `Message ${assistantName}…`
               }
               aria-label="Message"
               className="composer-input"
@@ -470,8 +387,8 @@ export function UsView({
               Send
             </button>
           </div>
-        </div>
-      </form>
+        </form>
+      </section>
 
       {/* Slide-up Sheet: Edit Family Member */}
       <Sheet

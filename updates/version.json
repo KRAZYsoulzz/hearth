@@ -1,8 +1,8 @@
 {
-  "version": "1.8.1",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.8.1",
-  "releaseNotes": "Us tab sticky bottom chat composer, single-scroll message feed that opens on the newest message, compact family avatar strip, and removed redundant bottom Settings button.",
+  "version": "1.8.2",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.8.2",
+  "releaseNotes": "Locked-viewport Us tab: Settings gear, family avatars, and slim 1-row chat bar stay pinned while only messages scroll; removed speaker selector buttons and quick-prompt chips.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "16b2d5e4e7466fe4f757f31881fb71927b734515e0bce1ee7fc4cd29109050a4"
+  "checksum": "8cfa4aff71bfb8dde294d68bb0069fcc9840ced728e2eedbca112ad601bf5cf5"
 }

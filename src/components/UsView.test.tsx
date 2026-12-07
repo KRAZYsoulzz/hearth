@@ -134,7 +134,7 @@ describe('UsView messages section', () => {
     expect(html).toContain('bubble-focus')
   })
 
-  it('renders family roster strip, House Pip badge, date dividers, inline speaker picker, and quick prompts', () => {
+  it('renders family roster strip, House Pip badge, date dividers, and streamlined 1-row composer', () => {
     const mockApi = createMockApi({ mode: 'supabase', notice: null })
     const html = renderToString(
       <HouseholdContext.Provider value={mockApi}>
@@ -152,14 +152,11 @@ describe('UsView messages section', () => {
     expect(html).toContain('House Pip')
     expect(html).toContain('thread-day-divider')
 
-    // Inline speaker switcher & quick prompt chips in composer
-    expect(html).toContain('aria-label="Posting messages as"')
-    expect(html).toContain('composer-speaker-pill')
-    expect(html).toContain('aria-label="Quick message starters"')
-    expect(html).toContain('Dinner')
-
-    // Sticky bottom composer dock and no redundant settings or duplicate sync pill
+    // Streamlined 1-row composer: no speaker picker, no quick prompts, no redundant settings
     expect(html).toContain('us-composer-dock')
+    expect(html).toContain('placeholder="Message House Pip…"')
+    expect(html).not.toContain('Posting messages as')
+    expect(html).not.toContain('Quick message starters')
     expect(html).not.toContain('Settings &amp; this phone')
     expect(html).not.toContain('Synced with the family')
   })
