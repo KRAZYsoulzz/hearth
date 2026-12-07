@@ -6,6 +6,7 @@ import { fetchSharedRecipes } from '../lib/supabase.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
 import { Empty, Sheet } from './bits.tsx'
+import { DinnerRouletteSheet } from './DinnerRouletteSheet.tsx'
 import { IngredientGroceryPicker, PipCard } from './RecipeCard.tsx'
 import { RecipeEditor } from './RecipeEditor.tsx'
 
@@ -25,6 +26,7 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
     setOpen(initialRecipeId ? { id: initialRecipeId } : null)
   }
   const [showShared, setShowShared] = useState(false)
+  const [showRoulette, setShowRoulette] = useState(false)
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null | undefined>(undefined)
   const [night, setNight] = useState(() => householdDateISO(new Date(), data?.household.timezone))
   const [planned, setPlanned] = useState('')
@@ -36,8 +38,17 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
   return (
     <div className="stack">
       <div className="section-row recipe-head-row">
-        <h2>Recipe book</h2>
+        <h2>Recipes</h2>
         <div className="recipe-head-actions">
+          {shown.length > 1 && (
+            <button
+              className="btn secondary btn-sm"
+              type="button"
+              onClick={() => setShowRoulette(true)}
+            >
+              🎲 Spin
+            </button>
+          )}
           <button
             className="btn btn-sm btn-accent"
             type="button"
@@ -100,6 +111,20 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
         )}
       </Sheet>
       <SharedRecipesSheet open={showShared} onClose={() => setShowShared(false)} />
+      <DinnerRouletteSheet
+        open={showRoulette}
+        recipes={shown}
+        plannedIds={new Set(data.meals.map((m) => m.recipeId).filter((id): id is string => Boolean(id)))}
+        targetDate={night}
+        onPlan={(rec, date) => {
+          api.planRecipe(rec.id, date)
+        }}
+        onOpenRecipe={(rec) => {
+          setPlanned('')
+          setOpen({ id: rec.id })
+        }}
+        onClose={() => setShowRoulette(false)}
+      />
       <RecipeEditor
         recipe={editingRecipe}
         open={editingRecipe !== undefined}

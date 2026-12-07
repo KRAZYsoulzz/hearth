@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --tabbar-h: 63px;
   --tabbar-clear: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   --accent: #e07a4c;
@@ -399,7 +399,7 @@ a { color: #8a4b32; }
 }
 .recipe-editor-details summary::-webkit-details-marker { display: none; }
 .recipe-editor-details summary::after {
-  content: '›';
+  content: '\203A';
   font-size: 1.2rem;
   color: var(--soft);
   transition: transform 0.14s ease;
@@ -782,7 +782,7 @@ a { color: #8a4b32; }
   line-height: 1.45;
 }
 .note-bullet-list li::before {
-  content: '•';
+  content: 'â€¢';
   position: absolute;
   left: 4px;
   color: #b36e44;
@@ -790,7 +790,7 @@ a { color: #8a4b32; }
   line-height: 1.15;
 }
 .note-bullet-list li.is-done::before {
-  content: '✓';
+  content: 'âœ“';
   left: 3px;
   top: 1px;
   color: #5f8f5b;
@@ -2761,7 +2761,7 @@ textarea { min-height: 72px; resize: vertical; }
 }
 .recipe-editor-details summary::-webkit-details-marker { display: none; }
 .recipe-editor-details summary::after {
-  content: '›';
+  content: '\203A';
   font-size: 1.2rem;
   color: var(--soft);
   transition: transform 0.14s ease;
@@ -2817,6 +2817,261 @@ textarea { min-height: 72px; resize: vertical; }
     font-size: 0.78rem;
   }
 }
+/* ===== v1.9.0 Creative Elevation: Step Timers, Dinner Roulette, Up Next, Weekly Pulse ===== */
+.up-next-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(224, 122, 76, 0.34);
+  background: linear-gradient(135deg, #fff6eb 0%, #ffeedc 100%);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 4px 14px rgba(224, 122, 76, 0.1);
+  transition: transform 0.12s ease, box-shadow 0.14s ease;
+}
+.up-next-pill:active { transform: scale(0.985); }
+.up-next-pill.is-urgent {
+  border-color: rgba(224, 122, 76, 0.65);
+  background: linear-gradient(135deg, #ffeedb 0%, #ffe2c6 100%);
+  box-shadow: 0 6px 18px rgba(224, 122, 76, 0.18);
+}
+.up-next-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.8);
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  flex: none;
+}
+.up-next-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.up-next-copy strong {
+  font-size: 0.92rem;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.up-next-copy span {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #8a4b32;
+}
+
+.week-pulse-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 13px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-highlight), 0 2px 8px rgba(90, 52, 28, 0.04);
+}
+.week-pulse-ring { flex: none; }
+.week-pulse-track { stroke: #efe0cf; }
+.week-pulse-arc {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), stroke 0.2s ease;
+}
+.week-pulse-arc.is-done { stroke: var(--leaf); }
+.week-pulse-copy { flex: 1; min-width: 0; font-size: 0.86rem; color: var(--ink); }
+.week-pulse-pct {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.grocery-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.grocery-week-chip {
+  background: linear-gradient(180deg, #fff8ef 0%, #ffeedc 100%);
+  border-color: rgba(224, 122, 76, 0.36);
+  color: #7b4228;
+  font-weight: 800;
+  padding: 7px 12px;
+  font-size: 0.82rem;
+}
+
+.pip-timer-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff3e4 0%, #ffe8d0 100%);
+  border: 1px solid rgba(224, 122, 76, 0.42);
+  box-shadow: 0 4px 14px rgba(224, 122, 76, 0.14);
+}
+.pip-timer-dock.is-done {
+  background: linear-gradient(135deg, #ebf7ed 0%, #dcf2e0 100%);
+  border-color: rgba(99, 164, 110, 0.55);
+}
+.pip-timer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pip-timer-step {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8a4b32;
+}
+.pip-timer-dock.is-done .pip-timer-step { color: #2b683b; }
+.pip-timer-clock {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.pip-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pip-timer-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(224, 122, 76, 0.35);
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.pip-timer-btn.is-muted {
+  padding: 4px 9px;
+  color: var(--soft);
+  border-color: var(--line);
+}
+.pip-step-timers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.pip-step-timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(224, 122, 76, 0.36);
+  background: #fff5ea;
+  color: #8a4b32;
+  font-size: 0.76rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.12s ease, background 0.14s ease;
+}
+.pip-step-timer-chip:active { transform: scale(0.95); }
+.pip-step-timer-chip.is-running {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fffaf4;
+}
+.pip-step-timer-chip.is-done {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: #fff;
+}
+
+.roulette-wrap { gap: 14px; }
+.roulette-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 22px 16px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fffaf2 0%, #fff1e2 100%);
+  border: 1.5px solid rgba(224, 122, 76, 0.32);
+  box-shadow: 0 8px 24px rgba(90, 52, 28, 0.08);
+  transition: transform 0.14s ease, border-color 0.2s ease;
+}
+.roulette-stage.is-spinning {
+  transform: scale(0.985);
+  opacity: 0.9;
+}
+.roulette-stage.is-landed {
+  animation: roulettePop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes roulettePop {
+  0% { transform: scale(0.95); }
+  65% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+.roulette-emoji {
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
+  background: #fff;
+  border: 1px solid rgba(224, 122, 76, 0.24);
+  display: grid;
+  place-items: center;
+  font-size: 2.2rem;
+  box-shadow: 0 6px 16px rgba(90, 52, 28, 0.08);
+}
+.roulette-title {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.32rem;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.roulette-sub {
+  font-size: 0.86rem;
+  color: var(--soft);
+}
+.roulette-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.roulette-pills span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--line);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--soft);
+}
+.roulette-pills span.is-fresh {
+  background: #eef8f0;
+  border-color: rgba(99, 164, 110, 0.38);
+  color: #2f6f46;
+}
+.roulette-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.roulette-secondary-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
@@ -3145,6 +3400,50 @@ textarea { min-height: 72px; resize: vertical; }
 :root[data-theme="dark"] .honeydo-badge { background: #2c231e; border-color: var(--line); color: var(--soft); }
 :root[data-theme="dark"] .recipe-editor-details { background: #1c1612; border-color: var(--line); }
 :root[data-theme="dark"] .pip-ing-check { border-color: rgba(255, 222, 194, 0.28); }
+:root[data-theme="dark"] .up-next-pill {
+  background: linear-gradient(135deg, #2b2019 0%, #34241a 100%);
+  border-color: rgba(236, 138, 92, 0.36);
+}
+:root[data-theme="dark"] .up-next-pill.is-urgent {
+  background: linear-gradient(135deg, #35241a 0%, #40291c 100%);
+  border-color: rgba(236, 138, 92, 0.62);
+}
+:root[data-theme="dark"] .up-next-icon { background: rgba(236, 138, 92, 0.16); }
+:root[data-theme="dark"] .up-next-copy span { color: #f4b692; }
+:root[data-theme="dark"] .week-pulse-track { stroke: #312620; }
+:root[data-theme="dark"] .grocery-week-chip {
+  background: rgba(236, 138, 92, 0.16);
+  border-color: rgba(236, 138, 92, 0.34);
+  color: #f4b692;
+}
+:root[data-theme="dark"] .pip-timer-dock {
+  background: linear-gradient(135deg, #2f2219 0%, #38271c 100%);
+  border-color: rgba(236, 138, 92, 0.42);
+}
+:root[data-theme="dark"] .pip-timer-dock.is-done {
+  background: linear-gradient(135deg, #1f2e22 0%, #243828 100%);
+  border-color: rgba(109, 184, 122, 0.48);
+}
+:root[data-theme="dark"] .pip-timer-step { color: #f4b692; }
+:root[data-theme="dark"] .pip-timer-dock.is-done .pip-timer-step { color: #9de2a9; }
+:root[data-theme="dark"] .pip-timer-btn { background: #261e19; border-color: rgba(236, 138, 92, 0.34); color: var(--ink); }
+:root[data-theme="dark"] .pip-step-timer-chip {
+  background: rgba(236, 138, 92, 0.16);
+  border-color: rgba(236, 138, 92, 0.36);
+  color: #f4b692;
+}
+:root[data-theme="dark"] .pip-step-timer-chip.is-running {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1c130e;
+}
+:root[data-theme="dark"] .roulette-stage {
+  background: linear-gradient(180deg, #29201b 0%, #221a15 100%);
+  border-color: rgba(236, 138, 92, 0.32);
+}
+:root[data-theme="dark"] .roulette-emoji { background: #1c1612; border-color: rgba(236, 138, 92, 0.28); }
+:root[data-theme="dark"] .roulette-pills span { background: #1f1814; border-color: var(--line); color: var(--soft); }
+:root[data-theme="dark"] .roulette-pills span.is-fresh { background: rgba(109, 184, 122, 0.18); border-color: rgba(109, 184, 122, 0.35); color: #9ae0a7; }
 @media (min-width: 960px) {
   :root[data-theme="dark"] .app { background: rgba(26, 20, 17, 0.88); }
   :root[data-theme="dark"] .tabs button[aria-current="page"] { background: #2b221d; }

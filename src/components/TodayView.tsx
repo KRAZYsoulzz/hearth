@@ -3,6 +3,7 @@ import { addDays, formatClock, formatDue, formatLong } from '../dates.ts'
 import { dueChoresOn } from '../lib/dueChores.ts'
 import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
+import { computeUpNext, currentMinutesInZone } from '../lib/upNext.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
 import { ChevronIcon, ChoreCard, DinnerCard, Empty, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
@@ -75,6 +76,12 @@ export function TodayView({
   const [remDue, setRemDue] = useState(() => defaultDueLocal())
   const [remPersonId, setRemPersonId] = useState<string | null>(null)
   const [remRepeat, setRemRepeat] = useState<Repeat>('none')
+  const [nowTick, setNowTick] = useState(() => new Date())
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(new Date()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
 
   useEffect(() => {
     if (initialComposeReminder) {
@@ -130,6 +137,13 @@ export function TodayView({
     ? allReminders.filter((rem) => !rem.personId || rem.personId === filterPersonId)
     : allReminders
 
+  const upNext = computeUpNext({
+    events,
+    meals,
+    recipes: data.recipes,
+    nowMinutes: currentMinutesInZone(nowTick, data.household.timezone),
+  })
+
   function handleMoveChoreToToday(yesterdayInstanceId: string, choreId: string, assigneeIds: string[]) {
     if (api.moveInstanceToDate) {
       api.moveInstanceToDate(yesterdayInstanceId, today)
@@ -165,6 +179,30 @@ export function TodayView({
         subtitle="schedule & tasks"
       />
       <p className="date-line">{formatLong(today)}</p>
+      {upNext && (
+        <button
+          type="button"
+          className={`up-next-pill${upNext.urgent ? ' is-urgent' : ''}`}
+          onClick={() => {
+            if (upNext.meal && upNext.recipe) {
+              setRecipeMeal(upNext.meal)
+            } else if (upNext.kind === 'event') {
+              document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            } else {
+              document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+          }}
+        >
+          <span className="up-next-icon" aria-hidden="true">
+            {upNext.kind === 'cook' ? '🍳' : upNext.kind === 'dinner' ? '🍽️' : '⏰'}
+          </span>
+          <span className="up-next-copy">
+            <strong>{upNext.label}</strong>
+            {upNext.detail && <span>{upNext.detail}</span>}
+          </span>
+          <ChevronIcon size={15} />
+        </button>
+      )}
       <div className="today-glance" role="navigation" aria-label="Today at a glance">
         <button
           type="button"

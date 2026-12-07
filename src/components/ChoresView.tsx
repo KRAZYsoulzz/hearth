@@ -77,10 +77,17 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
+  let weekTotal = 0
+  let weekDone = 0
   for (const day of days) {
     const items = data.instances.filter((item) => item.date === day)
+    weekTotal += items.length
+    weekDone += items.filter((item) => item.status === 'done').length
     marks[day] = { count: items.length, done: items.length > 0 && items.every((item) => item.status === 'done') }
   }
+  const weekPct = weekTotal > 0 ? Math.round((weekDone / weekTotal) * 100) : 0
+  const ringCircumference = 2 * Math.PI * 11
+  const ringOffset = ringCircumference * (1 - weekPct / 100)
   const dayItems = choresForDay(data, selected)
   const dayDone = dayItems.filter((item) => item.status === 'done').length
   const available = data.chores.filter((chore) => !dayItems.some((item) => item.choreId === chore.id))
@@ -88,6 +95,29 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   return (
     <div className="stack">
       <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
+      {weekTotal > 0 && (
+        <div className="week-pulse-pill" aria-label={`Weekly chores: ${weekDone} of ${weekTotal} done`}>
+          <svg className="week-pulse-ring" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+            <circle className="week-pulse-track" cx="14" cy="14" r="11" fill="none" strokeWidth="3" />
+            <circle
+              className={`week-pulse-arc${weekDone === weekTotal ? ' is-done' : ''}`}
+              cx="14"
+              cy="14"
+              r="11"
+              fill="none"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={ringCircumference}
+              strokeDashoffset={ringOffset}
+              transform="rotate(-90 14 14)"
+            />
+          </svg>
+          <span className="week-pulse-copy">
+            <strong>{weekDone === weekTotal ? 'All weekly chores done!' : `${weekDone} of ${weekTotal} done this week`}</strong>
+          </span>
+          <span className="week-pulse-pct">{weekPct}%</span>
+        </div>
+      )}
       <div className="section-row">
         <h2>{formatDayHeading(selected)}</h2>
         <button className="text-btn" type="button" onClick={() => setOpen(true)}>Repeating chores</button>

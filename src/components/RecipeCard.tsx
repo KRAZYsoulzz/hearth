@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { extractStepDurations, formatCountdown, playTimerChime } from '../lib/stepTimers.ts'
 import { recipePhotoUrl } from '../lib/supabase.ts'
 import { getRecipeScale, setRecipeScale, type RecipeScaleRecord } from '../lib/storage.ts'
 import { cookChip, getNutritionItems, parseCardSteps, plainIngredient, prepChip, proteinChip, richParts, scaleIngredient, servingsChip, type RichPart } from '../recipeStyle.ts'
@@ -201,6 +202,41 @@ export function PipCard({
   const [checkedSteps, setCheckedSteps] = useState<Set<number>>(() => new Set())
   const [wakeLockActive, setWakeLockActive] = useState(false)
   const [keepAwake, setKeepAwake] = useState(true)
+  const [timer, setTimer] = useState<{
+    key: string
+    stepNum: number
+    total: number
+    remaining: number
+    running: boolean
+    done: boolean
+  } | null>(null)
+
+  useEffect(() => {
+    if (!timer || !timer.running || timer.done) return
+    const id = window.setInterval(() => {
+      setTimer((curr) => {
+        if (!curr || !curr.running || curr.done) return curr
+        const next = curr.remaining - 1
+        if (next <= 0) {
+          playTimerChime()
+          navigator.vibrate?.([140, 80, 140])
+          return { ...curr, remaining: 0, running: false, done: true }
+        }
+        return { ...curr, remaining: next }
+      })
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [timer?.running, timer?.done, timer?.key])
+
+  const startOrToggleStepTimer = (key: string, stepNum: number, seconds: number) => {
+    navigator.vibrate?.(10)
+    setTimer((curr) => {
+      if (curr && curr.key === key && !curr.done) {
+        return { ...curr, running: !curr.running }
+      }
+      return { key, stepNum, total: seconds, remaining: seconds, running: true, done: false }
+    })
+  }
 
   useEffect(() => {
     if (!keepAwake) return
@@ -334,6 +370,43 @@ export function PipCard({
         )}
       </div>
 
+      {timer && (
+        <div className={`pip-timer-dock${timer.done ? ' is-done' : ''}`} role="status" aria-live="polite">
+          <div className="pip-timer-info">
+            <span className="pip-timer-step">{timer.done ? '🔔 Timer done!' : `⏱ Step ${timer.stepNum}`}</span>
+            <strong className="pip-timer-clock">{timer.done ? '0:00' : formatCountdown(timer.remaining)}</strong>
+          </div>
+          <div className="pip-timer-actions">
+            {!timer.done && (
+              <>
+                <button
+                  type="button"
+                  className="pip-timer-btn"
+                  onClick={() => setTimer((c) => (c ? { ...c, running: !c.running } : null))}
+                >
+                  {timer.running ? 'Pause' : 'Resume'}
+                </button>
+                <button
+                  type="button"
+                  className="pip-timer-btn"
+                  onClick={() => setTimer((c) => (c ? { ...c, remaining: c.remaining + 60, total: c.total + 60 } : null))}
+                >
+                  +1m
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="pip-timer-btn is-muted"
+              onClick={() => setTimer(null)}
+              aria-label="Dismiss timer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       {recipe.ingredients.length > 0 && (
         <section className="pip-panel">
           <div className="pip-panel-head">
@@ -423,6 +496,35 @@ export function PipCard({
                     {step.kind === 'pull' && <><b>✋ Special portion pull</b><br /></>}
                     {step.kind === 'tip' && <><b>Fun tip!</b><br /></>}
                     <Rich text={step.body} />
+                    {(() => {
+                      const durations = extractStepDurations(step.body)
+                      if (durations.length === 0) return null
+                      return (
+                        <div className="pip-step-timers">
+                          {durations.map((dur) => {
+                            const key = `${index}-${dur.seconds}`
+                            const active = timer?.key === key
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                className={`pip-step-timer-chip${active ? (timer.done ? ' is-done' : ' is-running') : ''}`}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  startOrToggleStepTimer(key, index + 1, dur.seconds)
+                                }}
+                              >
+                                {active
+                                  ? timer.done
+                                    ? '🔔 Done!'
+                                    : `${timer.running ? '⏱' : '⏸'} ${formatCountdown(timer.remaining)}`
+                                  : `⏱ ${dur.label}`}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )
+                    })()}
                   </div>
                 </li>
               )

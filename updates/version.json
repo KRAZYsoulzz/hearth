@@ -1,8 +1,8 @@
 {
-  "version": "1.8.2",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.8.2",
-  "releaseNotes": "Locked-viewport Us tab: Settings gear, family avatars, and slim 1-row chat bar stay pinned while only messages scroll; removed speaker selector buttons and quick-prompt chips.",
+  "version": "1.9.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.9.0",
+  "releaseNotes": "Hearth v1.9.0 creative elevation: smart inline recipe step timers with live floating dock & chime, Dinner Roulette ('What's for dinner?') picker, Today live 'Up Next / Start Cooking' cue, Weekly Household Chore Pulse ring, and Kroger cart progress bar + 1-tap pull from this week's dinners.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "8cfa4aff71bfb8dde294d68bb0069fcc9840ced728e2eedbca112ad601bf5cf5"
+  "checksum": "e8dc728e30efa275d60496dc91fbd1242326cdc2f4669472cc4c7dd31aca12e4"
 }

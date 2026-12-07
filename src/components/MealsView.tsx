@@ -5,7 +5,8 @@ import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { GroceryItem, Meal } from '../types.ts'
 import { DinnerCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
-import { RecipeCard } from './RecipeCard.tsx'
+import { DinnerRouletteSheet } from './DinnerRouletteSheet.tsx'
+import { IngredientGroceryPicker, RecipeCard } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function MealsView({ weekStart, selected, today, onSelect, onShift, onToday }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
@@ -13,6 +14,10 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const data = api.data
   const [pane, setPane] = useState<'dinner' | 'groceries'>('dinner')
   const [sheetMeal, setSheetMeal] = useState<{ date: string; meal?: Meal } | null>(null)
+  const [showRoulette, setShowRoulette] = useState(false)
+  const [showWeekImport, setShowWeekImport] = useState(false)
+  const [pickingRecipeId, setPickingRecipeId] = useState<string | null>(null)
+  const [importToast, setImportToast] = useState<string | null>(null)
   const [groupByAisle, setGroupByAisle] = useState(true)
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
@@ -25,6 +30,16 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const groceries = [...data.groceries].sort((a, b) => Number(a.done) - Number(b.done) || a.sortOrder - b.sortOrder)
   const uncheckedGroceries = groceries.filter((item) => !item.done)
   const doneGroceries = groceries.filter((item) => item.done)
+  const weekRecipeMeals = days.flatMap((dayIso) =>
+    data.meals
+      .filter((m) => m.date === dayIso && m.recipeId)
+      .map((m) => {
+        const recipe = data.recipes.find((r) => r.id === m.recipeId)
+        return recipe && recipe.ingredients.length > 0 ? { meal: m, recipe } : null
+      })
+      .filter((entry): entry is { meal: Meal; recipe: (typeof data.recipes)[number] } => Boolean(entry))
+  )
+  const pickingRecipe = pickingRecipeId ? data.recipes.find((r) => r.id === pickingRecipeId) ?? null : null
 
   const byAisle = new Map<Aisle, GroceryItem[]>()
   if (groupByAisle) {
@@ -49,13 +64,24 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
         <>
           <div className="section-row">
             <h2>{formatDayHeading(selected)}</h2>
-            <button
-              className={meals.length === 0 ? 'btn btn-sm btn-accent' : 'text-btn'}
-              type="button"
-              onClick={() => setSheetMeal({ date: selected })}
-            >
-              {meals.length === 0 ? '+ Plan dinner' : '+ Meal'}
-            </button>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+              {meals.length === 0 && data.recipes.length > 1 && (
+                <button
+                  className="btn secondary btn-sm"
+                  type="button"
+                  onClick={() => setShowRoulette(true)}
+                >
+                  🎲 Surprise
+                </button>
+              )}
+              <button
+                className={meals.length === 0 ? 'btn btn-sm btn-accent' : 'text-btn'}
+                type="button"
+                onClick={() => setSheetMeal({ date: selected })}
+              >
+                {meals.length === 0 ? '+ Plan dinner' : '+ Meal'}
+              </button>
+            </div>
           </div>
           {meals.length === 0 && <Empty title="No dinner planned" />}
           {meals.map((meal) => {
@@ -136,11 +162,58 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               />
             )}
           </Sheet>
+          <DinnerRouletteSheet
+            open={showRoulette}
+            recipes={data.recipes}
+            plannedIds={new Set(days.flatMap((d) => data.meals.filter((m) => m.date === d).map((m) => m.recipeId)).filter((id): id is string => Boolean(id)))}
+            targetDate={selected}
+            onPlan={(rec, date) => {
+              api.planRecipe(rec.id, date)
+            }}
+            onClose={() => setShowRoulette(false)}
+          />
         </>
       )}
       {pane === 'groceries' && (
         <>
           <GroceryAdd />
+          {groceries.length > 0 && (
+            <div className="chores-progress-row grocery-progress-bar">
+              <div
+                className="progress-track"
+                role="progressbar"
+                aria-valuenow={doneGroceries.length}
+                aria-valuemin={0}
+                aria-valuemax={groceries.length}
+                aria-label="Grocery shopping progress"
+              >
+                <div
+                  className={`progress-fill${uncheckedGroceries.length === 0 ? ' is-done' : ''}`}
+                  style={{ width: `${Math.round((doneGroceries.length / groceries.length) * 100)}%` }}
+                />
+              </div>
+              <span className="chores-progress-label">
+                {uncheckedGroceries.length === 0
+                  ? '✓ All in cart'
+                  : `${doneGroceries.length}/${groceries.length} in cart`}
+              </span>
+            </div>
+          )}
+          {weekRecipeMeals.length > 0 && (
+            <div className="grocery-tools-row">
+              <button
+                type="button"
+                className="chip grocery-week-chip"
+                onClick={() => {
+                  setPickingRecipeId(null)
+                  setImportToast(null)
+                  setShowWeekImport(true)
+                }}
+              >
+                🍽️ From this week&apos;s dinners ({weekRecipeMeals.length})
+              </button>
+            </div>
+          )}
           <div>
             <p className="kicker" style={{ marginBottom: '6px' }}>Quick staples</p>
             <div className="chips" role="group" aria-label="Quick add staples">
@@ -247,6 +320,50 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               )}
             </>
           )}
+
+          <Sheet
+            open={showWeekImport}
+            title={pickingRecipe ? pickingRecipe.title : "Pull from this week's dinners"}
+            onClose={() => {
+              setShowWeekImport(false)
+              setPickingRecipeId(null)
+            }}
+          >
+            <div className="stack" style={{ gap: '10px' }}>
+              {importToast && <p className="pip-grocery-toast">{importToast}</p>}
+              {pickingRecipe ? (
+                <IngredientGroceryPicker
+                  recipe={pickingRecipe}
+                  scale={1}
+                  onCancel={() => setPickingRecipeId(null)}
+                  onConfirm={(indices) => {
+                    api.addIngredientsToGroceries(pickingRecipe.id, 1, indices)
+                    setImportToast(`✓ Added ${indices.length} items from ${pickingRecipe.title}`)
+                    setPickingRecipeId(null)
+                  }}
+                />
+              ) : (
+                <div className="week-meals-list">
+                  {weekRecipeMeals.map(({ meal, recipe }) => (
+                    <button
+                      key={meal.id}
+                      type="button"
+                      className="week-meal-row"
+                      onClick={() => setPickingRecipeId(recipe.id)}
+                    >
+                      <span className="week-meal-day">
+                        <strong>{WEEKDAY_SHORT[weekdayIndex(meal.date)]}</strong>
+                      </span>
+                      <span className="week-meal-title">
+                        {recipe.emoji ? `${recipe.emoji} ` : ''}{recipe.title}
+                      </span>
+                      <span className="week-meal-cue">{recipe.ingredients.length} items ›</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </Sheet>
         </>
       )}
     </div>
