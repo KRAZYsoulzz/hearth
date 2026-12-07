@@ -1,8 +1,8 @@
 {
-  "version": "2.1.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.1.0",
-  "releaseNotes": "Hearth v2.1.0 — Hearth Manor Flagship (9 custom Nano Banana Pro hand-painted Studio Ghibli assets, Day-to-Night morphing cottage, painted Room Portals & Heroes, glossy Royal Wax Seals, Wicker Market Basket) + The Fridge + Pocket Deck + Classic!",
+  "version": "2.2.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.2.0",
+  "releaseNotes": "Hearth v2.2.0 — All 3 Custom Worlds at Nano Banana Pro Flagship Standard! Upgraded The Fridge (photographed oak chalkboard, sunlit corkboard Sticky Notes Wall, pantry Kroger Thermal Receipt, lamp-lit Polaroid Board, stamp thump audio) + Pocket Deck (live rotating CNC orange mode dial, sequencer/thermal/tape-deck/field-radio hardware faceplates, dark OLED Supply Manifest, mechanical click & synth audio) + studio artwork thumbnails in Choose Your Hearth!",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "9d9ab3f2458180947c3fd29bf5f3c5eb4aad433d562c7efb81dbc1e13028ab19"
+  "checksum": "7979d0e7bca1f66b122286e05cb36b88cd49d95e57c6b0979c94359026736a20"
 }

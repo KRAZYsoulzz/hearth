@@ -56,3 +56,72 @@ export function playSoftTap(): void {
     // ignore
   }
 }
+
+/** Tactile wooden rubber-stamp thump for The Fridge DONE! seals. */
+export function playStampThump(): void {
+  try {
+    const audio = getCtx()
+    if (!audio) return
+    const now = audio.currentTime
+    const osc = audio.createOscillator()
+    const gain = audio.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(190, now)
+    osc.frequency.exponentialRampToValueAtTime(62, now + 0.09)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.exponentialRampToValueAtTime(0.14, now + 0.008)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12)
+    osc.connect(gain)
+    gain.connect(audio.destination)
+    osc.start(now)
+    osc.stop(now + 0.13)
+  } catch {
+    // ignore
+  }
+}
+
+/** Crisp Teenage Engineering mechanical keycap click for Pocket Deck. */
+export function playMechClick(): void {
+  try {
+    const audio = getCtx()
+    if (!audio) return
+    const now = audio.currentTime
+    const osc = audio.createOscillator()
+    const gain = audio.createGain()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(1180, now)
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.025)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.exponentialRampToValueAtTime(0.04, now + 0.003)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03)
+    osc.connect(gain)
+    gain.connect(audio.destination)
+    osc.start(now)
+    osc.stop(now + 0.035)
+  } catch {
+    // ignore
+  }
+}
+
+/** Warm analog hardware synth blip when flipping a Pocket Deck chore rocker ON. */
+export function playSynthToggle(on: boolean): void {
+  try {
+    const audio = getCtx()
+    if (!audio) return
+    const now = audio.currentTime
+    const osc = audio.createOscillator()
+    const gain = audio.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(on ? 520 : 440, now)
+    osc.frequency.exponentialRampToValueAtTime(on ? 880 : 280, now + 0.09)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.exponentialRampToValueAtTime(0.06, now + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13)
+    osc.connect(gain)
+    gain.connect(audio.destination)
+    osc.start(now)
+    osc.stop(now + 0.14)
+  } catch {
+    // ignore
+  }
+}

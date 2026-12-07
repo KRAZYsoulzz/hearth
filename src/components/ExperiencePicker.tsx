@@ -14,40 +14,15 @@ function ExperienceThumb({ id }: { id: ExperienceId }) {
   }
   if (id === 'fridge') {
     return (
-      <div className="exp-thumb exp-thumb-fridge" aria-hidden="true">
-        <div className="exp-th-magnets">
-          <i style={{ background: '#e05a47' }} />
-          <i style={{ background: '#3c91e6' }} />
-          <i style={{ background: '#f4b942' }} />
-          <i style={{ background: '#41a86d' }} />
-        </div>
-        <div className="exp-th-fridge-grid">
-          <span className="exp-th-chalk" />
-          <span className="exp-th-postit">DONE</span>
-        </div>
-        <div className="exp-th-tabs-brass" />
+      <div className="exp-thumb exp-thumb-art" aria-hidden="true">
+        <img src="/assets/fridge/fridge-thumb.webp" alt="" />
       </div>
     )
   }
   if (id === 'pocket') {
     return (
-      <div className="exp-thumb exp-thumb-pocket" aria-hidden="true">
-        <div className="exp-th-oled">
-          <span />
-          <i />
-        </div>
-        <div className="exp-th-keys">
-          <b className="is-hot" />
-          <b />
-          <b />
-          <b />
-        </div>
-        <div className="exp-th-leds">
-          <i style={{ height: '45%' }} />
-          <i style={{ height: '85%' }} className="is-hot" />
-          <i style={{ height: '65%' }} className="is-green" />
-          <i style={{ height: '30%' }} />
-        </div>
+      <div className="exp-thumb exp-thumb-art" aria-hidden="true">
+        <img src="/assets/pocket/pocket-thumb.webp" alt="" />
       </div>
     )
   }

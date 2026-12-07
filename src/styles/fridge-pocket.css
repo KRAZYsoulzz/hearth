@@ -1,0 +1,506 @@
+/* ==========================================================================
+   FLAGSHIP UPGRADES FOR: STYLE PICKER, THE FRIDGE & POCKET DECK
+   ========================================================================== */
+
+/* Real Nano Banana Pro studio thumbnails inside Choose Your Hearth */
+.exp-thumb-art {
+  position: relative;
+  overflow: hidden;
+  padding: 0 !important;
+}
+.exp-thumb-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+/* ==========================================================================
+   THE FRIDGE — STUDIO PHOTOGRAPHY CHALKBOARD, HERO BANNERS & TACTILE FLOWS
+   ========================================================================== */
+.fridge-surface { animation: manorRoomEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Polaroid "All" tile using photographed crimson horseshoe magnet */
+.fridge-pol-pic.is-all {
+  padding: 0;
+  overflow: hidden;
+}
+.fridge-sub-wrap { display: flex; flex-direction: column; gap: 12px; }
+.polaroid-all-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.15);
+}
+
+/* Real Photographed Oak-Framed Slate Chalkboard */
+.fridge-chalkboard.has-photo {
+  position: relative;
+  overflow: hidden;
+  padding: 0 !important;
+  border: 3px solid #8c5c32 !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24), inset 0 0 0 1px rgba(255, 240, 210, 0.25);
+  min-height: 122px;
+}
+.fridge-chalk-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+}
+.fridge-chalk-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 22, 19, 0.45) 0%, rgba(14, 18, 16, 0.62) 100%);
+  pointer-events: none;
+}
+.fridge-chalk-content {
+  position: relative;
+  z-index: 2;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+/* Photographed Horseshoe Magnet on Agenda Slip */
+.slip-magnet-art {
+  position: absolute;
+  top: -12px;
+  right: 16px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
+}
+.slip-magnet-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.3);
+}
+
+/* Full-Bleed Nano Banana Pro Fridge Room Heroes */
+.fridge-studio-hero {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 5px 16px rgba(22, 34, 44, 0.16);
+  min-height: 106px;
+  display: flex;
+  align-items: flex-end;
+}
+.fridge-board-wrap .fridge-studio-hero { min-height: 78px; flex-shrink: 0; }
+.fridge-studio-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: manorKenBurns 22s ease-in-out infinite alternate;
+}
+.fridge-studio-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(18, 22, 26, 0.15) 0%, rgba(16, 20, 24, 0.78) 100%);
+  pointer-events: none;
+}
+.fridge-studio-hero-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+}
+.fridge-back-magnet {
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 253, 246, 0.94);
+  color: #1e2428;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-weight: 800;
+  font-size: 0.75rem;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+}
+.fridge-studio-hero-copy { flex: 1; min-width: 0; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+.fridge-studio-hero-copy h2 {
+  margin: 0;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 1.16rem;
+  color: #fff;
+  line-height: 1.1;
+}
+.fridge-studio-hero-copy span {
+  display: block;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: rgba(255, 250, 238, 0.92);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fridge-hero-spin {
+  flex-shrink: 0;
+  border: 2px solid #b57b10;
+  background: linear-gradient(180deg, #ffe27a 0%, #e5a824 100%);
+  color: #241603;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-weight: 800;
+  font-size: 0.75rem;
+}
+
+/* Sticky Notes Wall 7-Day Magnet Strip & Assignable Post-Its */
+.fridge-day-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1.5px solid #c4cfd8;
+  box-shadow: 0 4px 10px rgba(24, 38, 52, 0.08);
+}
+.fridge-wk-arrow {
+  border: 0;
+  background: transparent;
+  width: 26px;
+  height: 34px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #4f5f6b;
+}
+.fridge-day-cells { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.fridge-day-cell {
+  border: 1.5px solid transparent;
+  background: transparent;
+  border-radius: 10px;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #2c3740;
+}
+.fridge-day-cell span { font-size: 0.6rem; font-weight: 800; opacity: 0.65; }
+.fridge-day-cell strong { font-size: 0.84rem; }
+.fridge-day-cell em { font-style: normal; font-size: 0.66rem; height: 11px; color: #c94132; font-weight: 900; }
+.fridge-day-cell.is-today { background: #fff5df; border-color: #e6c678; }
+.fridge-day-cell.is-sel { background: #c94132; color: #fff; }
+.fridge-day-cell.is-sel em { color: #ffe484; }
+
+.postit-tap-area {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.postit-who-chip {
+  align-self: flex-start;
+  margin-top: 6px;
+  border: 1px dashed rgba(30, 36, 40, 0.32);
+  background: rgba(255, 255, 255, 0.56);
+  color: #2b3338;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+/* 3-Tab Manila Strip & Full Thermal Supermarket Receipt */
+.fridge-menu-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #d8ccb4;
+  border: 1.5px solid #bfa984;
+}
+.fridge-menu-tabs button {
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  padding: 8px 5px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #4f412d;
+}
+.fridge-menu-tabs button[aria-selected="true"] {
+  background: #fffdf6;
+  color: #1e2428;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+.receipt-pull-btn {
+  width: 100%;
+  margin: 8px 0 6px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1.5px dashed #2b7fd4;
+  background: #eef6ff;
+  color: #175494;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.receipt-toast {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #1f2429;
+  color: #ffe484;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  text-align: center;
+  margin-bottom: 6px;
+}
+.receipt-aisle { margin-top: 8px; }
+.receipt-aisle-head {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #6a757e;
+  letter-spacing: 0.06em;
+  margin-bottom: 3px;
+}
+.receipt-aisle-head.is-done-head { display: flex; justify-content: space-between; align-items: center; }
+.receipt-aisle-head.is-done-head button {
+  border: 0;
+  background: transparent;
+  color: #c94132;
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 900;
+}
+.receipt-row-wrap { display: flex; align-items: center; gap: 4px; }
+.receipt-del { border: 0; background: transparent; color: #8c969e; font-size: 1rem; padding: 2px 6px; }
+.fridge-board-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+:root[data-theme="dark"][data-experience="fridge"] .fridge-studio-hero { border-color: #36414c; }
+:root[data-theme="dark"][data-experience="fridge"] .fridge-day-strip { background: #1c2228; border-color: #333e49; }
+:root[data-theme="dark"][data-experience="fridge"] .fridge-day-cell { color: #eef3f7; }
+:root[data-theme="dark"][data-experience="fridge"] .fridge-day-cell.is-today { background: #2c2618; border-color: #85682a; }
+:root[data-theme="dark"][data-experience="fridge"] .fridge-menu-tabs { background: #181e24; border-color: #313b45; }
+:root[data-theme="dark"][data-experience="fridge"] .fridge-menu-tabs button { color: #96a4b0; }
+:root[data-theme="dark"][data-experience="fridge"] .fridge-menu-tabs button[aria-selected="true"] { background: #28313a; color: #eef3f7; }
+:root[data-theme="dark"][data-experience="fridge"] .receipt-pull-btn { background: #162738; border-color: #4686c4; color: #b5dcff; }
+
+/* ==========================================================================
+   POCKET DECK — ROTATING CNC KNURLED DIAL, HARDWARE FACEPLATES & OLED SUPPLY
+   ========================================================================== */
+.pocket-deck-body { animation: manorRoomEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Recessed OLED + Live Rotating CNC Knurled Orange Dial Strip */
+.pocket-oled-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.pocket-oled-strip .pocket-oled {
+  flex: 1;
+  min-width: 0;
+  margin: 0 !important;
+}
+.pocket-rotary-btn {
+  flex: 0 0 64px;
+  border: 2px solid #2b2f38;
+  background: #14171e;
+  border-radius: 12px;
+  padding: 5px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.6), 0 2px 0 rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+}
+.pocket-rotary-btn:active .pocket-rotary-img { filter: brightness(1.12); }
+.pocket-rotary-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  transition: transform 0.38s cubic-bezier(0.34, 1.4, 0.64, 1);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55);
+}
+.pocket-rotary-cap {
+  font-size: 0.54rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #9ba4b4;
+}
+
+/* Nano Banana Pro Industrial Hardware Module Faceplate Heroes */
+.pocket-faceplate {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #22262f;
+  box-shadow: 0 4px 0 #14171d;
+  min-height: 98px;
+  display: flex;
+  align-items: flex-end;
+}
+.pocket-comms-wrap .pocket-faceplate { min-height: 76px; flex-shrink: 0; margin-bottom: 8px; }
+.pocket-fp-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.pocket-fp-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, rgba(11, 14, 19, 0.88) 0%, rgba(11, 14, 19, 0.56) 58%, rgba(11, 14, 19, 0.16) 100%);
+  pointer-events: none;
+}
+.pocket-fp-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.pocket-fp-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pocket-fp-code {
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #ffb833;
+}
+.pocket-fp-copy h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  line-height: 1.1;
+}
+.pocket-fp-meta {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #b7c4d6;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pocket-fp-btn {
+  flex-shrink: 0;
+  border: 1.5px solid #4d5668;
+  background: rgba(24, 29, 38, 0.92);
+  color: #eef2f6;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  box-shadow: 0 3px 0 #090b0f;
+}
+.pocket-fp-btn.is-hot {
+  background: #ff441f;
+  border-color: #9e2107;
+  color: #fff;
+}
+
+/* VU-Meter Week Nav & Hardware Assign Tag */
+.pocket-vu-nav { display: flex; gap: 6px; }
+.pocket-vu-nav button {
+  border: 1px solid #2d3646;
+  background: #141922;
+  color: #ffb833;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 0.62rem;
+  font-weight: 900;
+}
+.pocket-assign-tag {
+  align-self: flex-start;
+  margin-top: 2px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #5c626e;
+  text-align: left;
+}
+:root[data-theme="dark"][data-experience="pocket"] .pocket-assign-tag { color: #96a2b5; }
+:root[data-theme="dark"][data-experience="pocket"] .pocket-rotary-btn {
+  border-color: #3a4252;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+
+/* 3-Key Fuel Sub-Bank & Dark OLED Supply Manifest */
+.pocket-sub-keys.is-three { grid-template-columns: repeat(3, 1fr); }
+.pocket-sub-keys.is-three button { padding: 9px 4px; font-size: 0.67rem; }
+.pocket-supply-add { display: flex; gap: 6px; margin-bottom: 8px; }
+.pocket-supply-add input {
+  flex: 1;
+  border: 1.5px solid #2a3342;
+  background: #0b0e14;
+  color: #eef2f6;
+  border-radius: 5px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 0.76rem;
+}
+.pocket-supply-add button {
+  border: 1.5px solid #8f1d06;
+  background: #ff441f;
+  color: #fff;
+  border-radius: 5px;
+  padding: 0 12px;
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+.pocket-sync-recipes {
+  width: 100%;
+  margin-bottom: 8px;
+  border: 1.5px dashed #ffb833;
+  background: rgba(255, 184, 51, 0.1);
+  color: #ffd166;
+  border-radius: 5px;
+  padding: 7px 8px;
+  font-size: 0.66rem;
+  font-weight: 900;
+}
+.pocket-supply-toast {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: #18b865;
+  color: #07140d;
+  font-size: 0.66rem;
+  font-weight: 900;
+  text-align: center;
+}
+.pocket-supply-aisle { margin-top: 6px; }
+.pocket-aisle-code {
+  display: block;
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #798aa0;
+  margin-bottom: 2px;
+}
+.pocket-supply-row { display: flex; align-items: center; gap: 4px; }
+.pocket-supply-del { border: 0; background: transparent; color: #67758a; font-size: 1rem; padding: 4px 8px; }
+.pocket-log-row.is-packed strong { text-decoration: line-through; opacity: 0.45; }
+.pocket-comms-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }

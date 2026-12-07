@@ -24,14 +24,14 @@ export const EXPERIENCES: readonly ExperienceMeta[] = [
   {
     id: 'fridge',
     name: 'The Fridge',
-    tagline: 'Polaroids, Post-its, chalkboard & receipt',
-    badge: 'Tactile',
+    tagline: 'Oak chalkboard, Post-its, Polaroids & receipt',
+    badge: '★ Tactile',
   },
   {
     id: 'pocket',
     name: 'Pocket Deck',
-    tagline: 'OLED screen, 3D keycaps & LED switches',
-    badge: 'Gadget',
+    tagline: 'CNC aluminum synth, OLED, dial & LED switches',
+    badge: '★ Hardware',
   },
 ] as const
 
