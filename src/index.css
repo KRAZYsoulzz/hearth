@@ -262,6 +262,179 @@ a { color: #8a4b32; }
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-1.5px); }
 }
+.today-compact-row { display: block; }
+.week-links-foot { display: flex; justify-content: center; padding-top: 2px; }
+.week-meals-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+}
+.week-meals-list {
+  display: flex;
+  flex-direction: column;
+}
+.week-meal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border-bottom: 1px solid rgba(240, 221, 204, 0.55);
+  text-align: left;
+  transition: background 0.12s ease;
+}
+.week-meal-row:last-child { border-bottom: 0; }
+.week-meal-row.is-selected {
+  background: rgba(224, 122, 76, 0.11);
+}
+.week-meal-day {
+  width: 44px;
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.week-meal-day strong { color: var(--ink); font-size: 0.82rem; }
+.week-meal-row.is-today .week-meal-day strong { color: var(--accent); }
+.week-meal-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.week-meal-title.is-empty {
+  color: var(--soft);
+  font-weight: 600;
+  opacity: 0.75;
+}
+.week-meal-cue {
+  flex: none;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #8a4b32;
+  font-variant-numeric: tabular-nums;
+}
+.honeydo-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.honeydo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f6ece1;
+  border: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.recipe-reader-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin-bottom: -2px;
+}
+.recipe-bar-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+}
+.recipe-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recipe-plan-row input { flex: 1; min-width: 0; }
+.recipe-plan-row .btn { flex: none; min-height: 44px; padding: 0 20px; }
+.recipe-editor-details {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 250, 244, 0.7);
+  padding: 10px 12px;
+}
+.recipe-editor-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--ink);
+  list-style: none;
+}
+.recipe-editor-details summary::-webkit-details-marker { display: none; }
+.recipe-editor-details summary::after {
+  content: '›';
+  font-size: 1.2rem;
+  color: var(--soft);
+  transition: transform 0.14s ease;
+}
+.recipe-editor-details[open] summary::after { transform: rotate(90deg); }
+@media (max-width: 639px) {
+  .sheet .pip-card {
+    margin: 0 -6px;
+    padding: 14px 12px;
+    border-radius: 20px;
+    gap: 10px;
+  }
+  .sheet .pip-panel {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .pip-ing-row {
+    min-height: 36px;
+    align-items: center;
+    padding: 3px 0;
+    font-size: 0.94rem;
+  }
+  .pip-ing-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid #d5bca6;
+    display: grid;
+    place-items: center;
+    font-size: 0.74rem;
+  }
+  .pip-ing-row.is-checked .pip-ing-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .pip-step-row {
+    padding: 6px 2px;
+    font-size: 0.96rem;
+    line-height: 1.5;
+  }
+  .pip-step-row.pip-pull {
+    padding: 10px 12px;
+  }
+  .pip-n {
+    width: 28px;
+    height: 28px;
+    font-size: 0.84rem;
+  }
+  .pip-scale-btn {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 0.78rem;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .face-bob, .face-eyes { animation: none; }
 }
@@ -2161,11 +2334,24 @@ textarea { min-height: 72px; resize: vertical; }
 }
 .pip-ing-check {
   flex: none;
-  color: #bfa592;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid #d5bca6;
+  background: transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
   font-weight: 800;
-  line-height: 1.4;
+  font-size: 0.74rem;
+  line-height: 1;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
-.pip-ing-row.is-checked .pip-ing-check { color: var(--accent); }
+.pip-ing-row.is-checked .pip-ing-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .pip-panel-foot {
   display: flex;
   align-items: center;
@@ -2422,6 +2608,179 @@ textarea { min-height: 72px; resize: vertical; }
   .sheet { border-radius: 24px; }
 }
 
+.today-compact-row { display: block; }
+.week-links-foot { display: flex; justify-content: center; padding-top: 2px; }
+.week-meals-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px;
+}
+.week-meals-list {
+  display: flex;
+  flex-direction: column;
+}
+.week-meal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border-bottom: 1px solid rgba(240, 221, 204, 0.55);
+  text-align: left;
+  transition: background 0.12s ease;
+}
+.week-meal-row:last-child { border-bottom: 0; }
+.week-meal-row.is-selected {
+  background: rgba(224, 122, 76, 0.11);
+}
+.week-meal-day {
+  width: 44px;
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.week-meal-day strong { color: var(--ink); font-size: 0.82rem; }
+.week-meal-row.is-today .week-meal-day strong { color: var(--accent); }
+.week-meal-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.week-meal-title.is-empty {
+  color: var(--soft);
+  font-weight: 600;
+  opacity: 0.75;
+}
+.week-meal-cue {
+  flex: none;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #8a4b32;
+  font-variant-numeric: tabular-nums;
+}
+.honeydo-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.honeydo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f6ece1;
+  border: 1px solid var(--line);
+  color: var(--soft);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.recipe-reader-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  margin-bottom: -2px;
+}
+.recipe-bar-chip {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+}
+.recipe-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.recipe-plan-row input { flex: 1; min-width: 0; }
+.recipe-plan-row .btn { flex: none; min-height: 44px; padding: 0 20px; }
+.recipe-editor-details {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 250, 244, 0.7);
+  padding: 10px 12px;
+}
+.recipe-editor-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--ink);
+  list-style: none;
+}
+.recipe-editor-details summary::-webkit-details-marker { display: none; }
+.recipe-editor-details summary::after {
+  content: '›';
+  font-size: 1.2rem;
+  color: var(--soft);
+  transition: transform 0.14s ease;
+}
+.recipe-editor-details[open] summary::after { transform: rotate(90deg); }
+@media (max-width: 639px) {
+  .sheet .pip-card {
+    margin: 0 -6px;
+    padding: 14px 12px;
+    border-radius: 20px;
+    gap: 10px;
+  }
+  .sheet .pip-panel {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .pip-ing-row {
+    min-height: 36px;
+    align-items: center;
+    padding: 3px 0;
+    font-size: 0.94rem;
+  }
+  .pip-ing-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid #d5bca6;
+    display: grid;
+    place-items: center;
+    font-size: 0.74rem;
+  }
+  .pip-ing-row.is-checked .pip-ing-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .pip-step-row {
+    padding: 6px 2px;
+    font-size: 0.96rem;
+    line-height: 1.5;
+  }
+  .pip-step-row.pip-pull {
+    padding: 10px 12px;
+  }
+  .pip-n {
+    width: 28px;
+    height: 28px;
+    font-size: 0.84rem;
+  }
+  .pip-scale-btn {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 0.78rem;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }
@@ -2743,6 +3102,12 @@ textarea { min-height: 72px; resize: vertical; }
 :root[data-theme="dark"] .banner.alert { background: rgba(184, 92, 84, 0.2); }
 :root[data-theme="dark"] .pill-done,
 :root[data-theme="dark"] .settings-badge.is-good { background: rgba(109, 184, 122, 0.18); color: #8ad497; }
+:root[data-theme="dark"] .week-meal-row { border-bottom-color: var(--line); }
+:root[data-theme="dark"] .week-meal-row.is-selected { background: rgba(236, 138, 92, 0.16); }
+:root[data-theme="dark"] .week-meal-cue { color: #f0a179; }
+:root[data-theme="dark"] .honeydo-badge { background: #2c231e; border-color: var(--line); color: var(--soft); }
+:root[data-theme="dark"] .recipe-editor-details { background: #1c1612; border-color: var(--line); }
+:root[data-theme="dark"] .pip-ing-check { border-color: rgba(255, 222, 194, 0.28); }
 @media (min-width: 960px) {
   :root[data-theme="dark"] .app { background: rgba(26, 20, 17, 0.88); }
   :root[data-theme="dark"] .tabs button[aria-current="page"] { background: #2b221d; }

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { addDays, formatClock, formatDayHeading } from '../dates.ts'
+import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_SHORT, weekdayIndex } from '../dates.ts'
 import { AISLE_LABELS, AISLE_ORDER, classifyAisle, QUICK_STAPLES, type Aisle } from '../lib/groceries.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { GroceryItem, Meal } from '../types.ts'
-import { DinnerCard, Empty, PersonMultiChips } from './bits.tsx'
+import { DinnerCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
 import { RecipeCard } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
@@ -12,8 +12,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const api = useHousehold()
   const data = api.data
   const [pane, setPane] = useState<'dinner' | 'groceries'>('dinner')
-  const [editing, setEditing] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [sheetMeal, setSheetMeal] = useState<{ date: string; meal?: Meal } | null>(null)
   const [groupByAisle, setGroupByAisle] = useState(true)
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
@@ -48,15 +47,21 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
       </div>
       {pane === 'dinner' && (
         <>
-          <h2>{formatDayHeading(selected)}</h2>
-          {meals.length === 0 && !adding && <Empty title="No dinner yet" />}
+          <div className="section-row">
+            <h2>{formatDayHeading(selected)}</h2>
+            <button
+              className={meals.length === 0 ? 'btn btn-sm btn-accent' : 'text-btn'}
+              type="button"
+              onClick={() => setSheetMeal({ date: selected })}
+            >
+              {meals.length === 0 ? '+ Plan dinner' : '+ Meal'}
+            </button>
+          </div>
+          {meals.length === 0 && <Empty title="No dinner planned" />}
           {meals.map((meal) => {
             const link = safeHttpUrl(meal.recipeUrl)
             const recipe = data.recipes.find((item) => item.id === meal.recipeId)
             const when = formatClock(meal.dinnerTime)
-            if (editing === meal.id) {
-              return <MealForm key={meal.id} date={selected} initial={meal} onDone={() => setEditing(null)} />
-            }
             return (
               <DinnerCard
                 key={meal.id}
@@ -68,7 +73,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                 link={link}
                 actions={
                   <>
-                    <button className="dinner-action-btn" type="button" onClick={() => setEditing(meal.id)}>Edit</button>
+                    <button className="dinner-action-btn" type="button" onClick={() => setSheetMeal({ date: selected, meal })}>Edit</button>
                     <button className="dinner-action-btn is-muted" type="button" onClick={() => api.removeMeal(meal.id)}>Remove</button>
                   </>
                 }
@@ -81,9 +86,56 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               </DinnerCard>
             )
           })}
-          {adding || meals.length === 0 ? (
-            <MealForm key={selected} date={selected} onDone={() => setAdding(false)} />
-          ) : <button className="btn secondary" type="button" onClick={() => setAdding(true)}>Add another meal</button>}
+
+          {/* 7-day weekly dinner lineup */}
+          <section className="card week-meals-card" aria-label="This week's dinners">
+            <span className="kicker">This week&apos;s dinners</span>
+            <div className="week-meals-list">
+              {days.map((dayIso) => {
+                const dayMeals = data.meals.filter((m) => m.date === dayIso)
+                const isSelected = dayIso === selected
+                const isToday = dayIso === today
+                const label = WEEKDAY_SHORT[weekdayIndex(dayIso)]
+                return (
+                  <button
+                    key={dayIso}
+                    type="button"
+                    className={`week-meal-row${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
+                    onClick={() => {
+                      onSelect(dayIso)
+                      if (dayMeals.length === 0) setSheetMeal({ date: dayIso })
+                    }}
+                  >
+                    <span className="week-meal-day">
+                      <strong>{label}</strong>
+                      <span>{Number(dayIso.slice(-2))}</span>
+                    </span>
+                    <span className={`week-meal-title${dayMeals.length === 0 ? ' is-empty' : ''}`}>
+                      {dayMeals.length > 0 ? dayMeals.map((m) => m.title).join(' · ') : 'Open'}
+                    </span>
+                    <span className="week-meal-cue">
+                      {dayMeals.length > 0 ? (formatClock(dayMeals[0].dinnerTime) ?? '') : '+ Plan'}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+
+          <Sheet
+            open={Boolean(sheetMeal)}
+            title={sheetMeal?.meal ? 'Edit dinner' : sheetMeal ? `Plan dinner · ${formatMonthDay(sheetMeal.date)}` : 'Plan dinner'}
+            onClose={() => setSheetMeal(null)}
+          >
+            {sheetMeal && (
+              <MealForm
+                key={sheetMeal.meal?.id ?? `new-${sheetMeal.date}`}
+                date={sheetMeal.date}
+                initial={sheetMeal.meal}
+                onDone={() => setSheetMeal(null)}
+              />
+            )}
+          </Sheet>
         </>
       )}
       {pane === 'groceries' && (
@@ -243,7 +295,14 @@ function GroceryRow({
   return (
     <li className="grocery-row">
       <label className="grocery-label">
-        <input type="checkbox" checked={item.done} onChange={onToggle} />
+        <input
+          type="checkbox"
+          checked={item.done}
+          onChange={() => {
+            navigator.vibrate?.(8)
+            onToggle()
+          }}
+        />
         <span className={item.done ? 'struck' : ''}>{item.name}</span>
       </label>
       <div className="grocery-row-actions">
@@ -276,7 +335,7 @@ function MealForm({ date, initial, onDone }: { date: string; initial?: Meal; onD
   const [cookIds, setCookIds] = useState<string[]>(initial?.cookIds ?? [])
   const [dinnerTime, setDinnerTime] = useState(initial?.dinnerTime ?? (initial ? '' : '18:00'))
   return (
-    <form className="card stack" onSubmit={(event) => {
+    <form className="stack" style={{ gap: '12px' }} onSubmit={(event) => {
       event.preventDefault()
       if (!title.trim()) return
       api.saveMeal({

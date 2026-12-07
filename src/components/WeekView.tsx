@@ -173,7 +173,9 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
           )
         })}
       </ul>
-      <button className="btn secondary" type="button" onClick={onOpenCarry}>Calendar links</button>
+      <div className="week-links-foot">
+        <button className="text-btn" type="button" onClick={onOpenCarry}>Calendar links ›</button>
+      </div>
       <Sheet open={Boolean(draft)} title={draft && ((draft.householdId && draft.householdId !== data.household.id) || (draft.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}
       </Sheet>

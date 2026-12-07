@@ -1,8 +1,8 @@
 {
-  "version": "1.7.1",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.7.1",
-  "releaseNotes": "Shorter, more compact Chore cards with inline Who's on it? assignee pill that opens a slide-up picker sheet.",
+  "version": "1.8.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.8.0",
+  "releaseNotes": "Hearth v1.8.0 everyday UX pass: tighter Today above-the-fold, 7-day Meals dinner lineup & slide-up Dinner sheet, compact expandable Repeating Chores sheet, Honey-Do detail badges, mobile-friendly Recipe Cards with circular check targets & streamlined Recipe Editor, swipeable WeekBar, and haptic feedback.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "ca0d6112b63f20a1f8cf3e2b29a780a243a4d163605ec208a1ba568c2f5ce1cd"
+  "checksum": "0a95081b9974220c7ecee1b32d0580d62e953681d1ee69518ce648aba97a2a39"
 }

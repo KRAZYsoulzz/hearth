@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { addDays, formatDayHeading } from '../dates.ts'
-import { isEveryDay, toggleDay } from '../lib/choreDays.ts'
+import { addDays, formatDayHeading, frequencyLabel } from '../dates.ts'
+import { dayPickerLabel, isEveryDay, toggleDay } from '../lib/choreDays.ts'
 import { choreSlots, dueChoresOn, missingWeekChores } from '../lib/dueChores.ts'
 import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Chore, ChoreInstance, Data, HoneyDoDetail, HoneyDoItem, Person } from '../types.ts'
-import { ChoreCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
+import { ChevronIcon, ChoreCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function choresForDay(
@@ -71,6 +71,8 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   const api = useHousehold()
   const data = api.data
   const [open, setOpen] = useState(false)
+  const [addingNew, setAddingNew] = useState(false)
+  const [editingChoreId, setEditingChoreId] = useState<string | null>(null)
   const [draft, setDraft] = useState<{ name: string; days: number[]; minutes: number; assigneeIds: string[] }>({ name: '', days: [], minutes: 30, assigneeIds: [] })
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
@@ -118,6 +120,7 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
             people={data.people}
             onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
             onStatus={(status) => {
+              navigator.vibrate?.(8)
               api.setInstance(instance.id, { status })
               if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
             }}
@@ -136,36 +139,105 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
         </>
       )}
       <HoneyDoSection />
-      <Sheet open={open} title="Repeating chores" onClose={() => setOpen(false)}>
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (draft.days.length === 0 || !draft.name.trim()) return
-            api.addChore({
-              name: draft.name,
-              timesPerWeek: draft.days.length,
-              durationMinutes: draft.minutes,
-              daysOfWeek: draft.days,
-              assigneeIds: draft.assigneeIds,
-            })
-            setDraft({ name: '', days: [], minutes: 30, assigneeIds: [] })
-          }}
-        >
-          <label>New chore
-            <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Water plants" />
-          </label>
-          <WeekdayPicker days={draft.days} onChange={(days) => setDraft({ ...draft, days })} />
-          <label>Minutes
-            <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
-          </label>
-          <div>
-            <p className="kicker" style={{ marginBottom: '4px' }}>Usual assignees</p>
-            <PersonMultiChips people={data.people} value={draft.assigneeIds} onChange={(ids) => setDraft({ ...draft, assigneeIds: ids })} emptyLabel="Anyone" />
+      <Sheet
+        open={open}
+        title="Repeating chores"
+        onClose={() => {
+          setOpen(false)
+          setAddingNew(false)
+          setEditingChoreId(null)
+        }}
+      >
+        <div className="stack" style={{ gap: '12px' }}>
+          {addingNew ? (
+            <form
+              className="card stack"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (draft.days.length === 0 || !draft.name.trim()) return
+                api.addChore({
+                  name: draft.name,
+                  timesPerWeek: draft.days.length,
+                  durationMinutes: draft.minutes,
+                  daysOfWeek: draft.days,
+                  assigneeIds: draft.assigneeIds,
+                })
+                setDraft({ name: '', days: [], minutes: 30, assigneeIds: [] })
+                setAddingNew(false)
+              }}
+            >
+              <div className="section-row">
+                <h3>New chore</h3>
+                <button className="chore-inline-btn" type="button" onClick={() => setAddingNew(false)}>Cancel</button>
+              </div>
+              <label>Name
+                <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Water plants" autoFocus />
+              </label>
+              <WeekdayPicker days={draft.days} onChange={(days) => setDraft({ ...draft, days })} />
+              <label>Minutes
+                <input type="number" min={1} max={480} step={1} value={draft.minutes} onChange={(event) => setDraft({ ...draft, minutes: Number(event.target.value) })} />
+              </label>
+              <div>
+                <p className="kicker" style={{ marginBottom: '6px' }}>Usual assignees</p>
+                <PersonMultiChips people={data.people} value={draft.assigneeIds} onChange={(ids) => setDraft({ ...draft, assigneeIds: ids })} emptyLabel="Anyone" />
+              </div>
+              <button className="btn btn-accent" type="submit" disabled={draft.days.length === 0 || !draft.name.trim()}>Add chore</button>
+            </form>
+          ) : (
+            <button
+              className="btn btn-accent"
+              type="button"
+              onClick={() => {
+                setEditingChoreId(null)
+                setAddingNew(true)
+              }}
+            >
+              + New chore
+            </button>
+          )}
+
+          <div className="stack" style={{ gap: '8px' }}>
+            {data.chores.map((chore) => {
+              const isOpen = editingChoreId === chore.id
+              const sched = chore.daysOfWeek && chore.daysOfWeek.length > 0
+                ? dayPickerLabel(chore.daysOfWeek)
+                : frequencyLabel(chore.timesPerWeek)
+              return (
+                <div key={chore.id} className="card settings-group">
+                  <button
+                    type="button"
+                    className="settings-group-toggle"
+                    aria-expanded={isOpen}
+                    onClick={() => {
+                      setAddingNew(false)
+                      setEditingChoreId(isOpen ? null : chore.id)
+                    }}
+                  >
+                    <span className="settings-group-copy">
+                      <strong>{chore.name}</strong>
+                      <span>{sched}</span>
+                    </span>
+                    <span className="settings-group-right">
+                      <span className="chore-time-pill">{chore.durationMinutes} min</span>
+                      <span className={`settings-group-chevron${isOpen ? ' is-open' : ''}`} aria-hidden="true">
+                        <ChevronIcon size={16} />
+                      </span>
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="settings-group-body">
+                      <ChoreEditor
+                        chore={chore}
+                        people={data.people}
+                        onSaved={() => setEditingChoreId(null)}
+                      />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
-          <button className="btn" type="submit" disabled={draft.days.length === 0 || !draft.name.trim()}>Add chore</button>
-        </form>
-        {data.chores.map((chore) => <ChoreEditor key={chore.id} chore={chore} people={data.people} />)}
+        </div>
       </Sheet>
     </div>
   )
@@ -178,6 +250,7 @@ function ChoreEditor({
   times = chore?.timesPerWeek ?? 1,
   minutes = chore?.durationMinutes ?? 30,
   people = [],
+  onSaved,
 }: {
   chore?: Chore
   id?: string
@@ -185,6 +258,7 @@ function ChoreEditor({
   times?: number
   minutes?: number
   people?: Person[]
+  onSaved?: () => void
 }) {
   const api = useHousehold()
   const choreObj: Chore = chore ?? {
@@ -205,7 +279,8 @@ function ChoreEditor({
   const [confirm, setConfirm] = useState(false)
   return (
     <form
-      className="card stack"
+      className="stack"
+      style={{ paddingTop: '10px' }}
       onSubmit={(event) => {
         event.preventDefault()
         if (draft.days.length === 0 || !draft.name.trim()) return
@@ -216,6 +291,7 @@ function ChoreEditor({
           daysOfWeek: draft.days,
           assigneeIds: draft.assigneeIds,
         })
+        onSaved?.()
       }}
     >
       <label>Name
@@ -359,22 +435,37 @@ function HoneyDoItemCard({ item, details }: { item: HoneyDoItem; details: HoneyD
   const links = details.filter((d) => d.kind === 'link')
   const noteDetails = details.filter((d) => d.kind === 'note')
 
+  const hasNotes = Boolean(item.notes?.trim()) || noteDetails.length > 0
+
   return (
     <li className={`card ${item.done ? 'is-done' : ''}`} style={{ padding: '12px 14px', margin: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
         <input
           type="checkbox"
           checked={item.done}
-          onChange={() => api.toggleHoneyDoItem(item.id)}
-          style={{ margin: 0, cursor: 'pointer' }}
+          onChange={() => {
+            navigator.vibrate?.(8)
+            api.toggleHoneyDoItem(item.id)
+          }}
         />
-        <span
-          className={item.done ? 'struck' : ''}
-          style={{ flex: 1, fontWeight: 700, fontSize: '0.95rem', wordBreak: 'break-word', cursor: 'pointer' }}
+        <div
+          style={{ flex: 1, minWidth: 0, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '4px' }}
           onClick={() => setExpanded((v) => !v)}
         >
-          {item.title}
-        </span>
+          <span
+            className={item.done ? 'struck' : ''}
+            style={{ fontWeight: 700, fontSize: '0.95rem', wordBreak: 'break-word' }}
+          >
+            {item.title}
+          </span>
+          {!expanded && (parts.length > 0 || links.length > 0 || hasNotes) && (
+            <div className="honeydo-badges">
+              {parts.length > 0 && <span className="honeydo-badge">{parts.length} {parts.length === 1 ? 'part' : 'parts'}</span>}
+              {links.length > 0 && <span className="honeydo-badge">{links.length} {links.length === 1 ? 'link' : 'links'}</span>}
+              {hasNotes && <span className="honeydo-badge">Note</span>}
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className="text-btn"

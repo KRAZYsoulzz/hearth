@@ -237,6 +237,7 @@ export function PipCard({
   }, [keepAwake])
 
   const toggleIngredient = (idx: number) => {
+    navigator.vibrate?.(8)
     setCheckedIngredients((prev) => {
       const next = new Set(prev)
       if (next.has(idx)) next.delete(idx)
@@ -246,6 +247,7 @@ export function PipCard({
   }
 
   const toggleStep = (idx: number) => {
+    navigator.vibrate?.(8)
     setCheckedSteps((prev) => {
       const next = new Set(prev)
       if (next.has(idx)) next.delete(idx)
@@ -303,7 +305,7 @@ export function PipCard({
         </div>
       )}
 
-      {showNutrition && nutritionItems.length > 0 && (
+      {showNutrition && nutritionItems.length > 0 && !(nutritionItems.length === 1 && protein && nutritionItems[0].key === 'protein') && (
         <div className="pip-nutrition-row">
           <span className="pip-nutrition-label">Per serving</span>
           {nutritionItems.map((item) => (
@@ -361,7 +363,7 @@ export function PipCard({
                   onClick={() => toggleIngredient(index)}
                 >
                   <span className="pip-ing-check" aria-hidden="true">
-                    {isChecked ? '✓' : '○'}
+                    {isChecked ? '✓' : ''}
                   </span>
                   <span><Rich text={displayText} /></span>
                 </li>
@@ -453,7 +455,7 @@ export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: R
   return (
     <Sheet open title={recipe.title} hideTitle onClose={onClose}>
       <div className="stack">
-        <div className="chips" style={{ alignItems: 'center' }}>
+        <div className="recipe-reader-bar">
           <button
             className={`recipe-heart ${recipe.favorite ? 'is-on' : ''}`}
             type="button"
@@ -465,11 +467,11 @@ export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: R
           </button>
           <button
             type="button"
-            className={`chip ${recipe.isShared ? 'is-on' : ''}`}
+            className={`chip recipe-bar-chip${recipe.isShared ? ' is-on' : ''}`}
             aria-pressed={recipe.isShared}
             onClick={() => api.saveRecipe({ ...recipe, isShared: !recipe.isShared })}
           >
-            {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
+            {recipe.isShared ? '🌐 Shared' : '🌐 Share'}
           </button>
         </div>
         <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />

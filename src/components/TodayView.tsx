@@ -201,27 +201,28 @@ export function TodayView({
         householdId={data.household.id}
         locationKey={`${data.household.locationName ?? ''}|${data.household.latitude ?? ''}|${data.household.longitude ?? ''}|${data.household.timezone ?? ''}`}
       />
-      <section className="stack">
-        <h2>From {data.household.assistantName || 'House Pip'}</h2>
-        {notes.length === 0 && <Empty title="No note yet" />}
-        {notes.map((note) => (
-          <article key={note.id} className={`note note-${note.noteType}`}>
-            <div className="note-head">
-              <div className="note-author-badge">
-                <Face avatar="pip" color="#e8895a" size={22} />
-                <span className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</span>
+      {notes.length > 0 && (
+        <section className="stack">
+          <h2>From {data.household.assistantName || 'House Pip'}</h2>
+          {notes.map((note) => (
+            <article key={note.id} className={`note note-${note.noteType}`}>
+              <div className="note-head">
+                <div className="note-author-badge">
+                  <Face avatar="pip" color="#e8895a" size={22} />
+                  <span className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</span>
+                </div>
+                <button className="chore-inline-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
               </div>
-              <button className="chore-inline-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
-            </div>
-            <h3>{note.title}</h3>
-            <FormattedNote body={note.body} title={note.title} />
-          </article>
-        ))}
-      </section>
-      <section className="stack">
+              <h3>{note.title}</h3>
+              <FormattedNote body={note.body} title={note.title} />
+            </article>
+          ))}
+        </section>
+      )}
+      <section className={reminders.length === 0 && !addingReminder ? 'today-compact-row' : 'stack'}>
         <div className="section-row">
           <h2>Reminders</h2>
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <button
               className="text-btn"
               type="button"
@@ -233,7 +234,6 @@ export function TodayView({
             >
               {addingReminder ? 'Cancel' : '+ Reminder'}
             </button>
-            <button className="text-btn" type="button" onClick={() => onOpen('inbox')}>Board</button>
           </div>
         </div>
         {addingReminder && (
@@ -281,7 +281,6 @@ export function TodayView({
             <button className="btn" type="submit">Save reminder</button>
           </form>
         )}
-        {reminders.length === 0 && !addingReminder && <p className="quiet">Nothing due today.</p>}
         {reminders.map((reminder) => {
           const person = data.people.find((item) => item.id === reminder.personId)
           const overdue = new Date(reminder.dueAt).getTime() < Date.now()
@@ -395,6 +394,7 @@ export function TodayView({
               people={data.people}
               onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
               onStatus={(status) => {
+                navigator.vibrate?.(8)
                 api.setInstance(instance.id, { status })
                 if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
               }}

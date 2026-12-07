@@ -225,101 +225,109 @@ export function RecipeEditor({
           </label>
         </div>
 
-        {/* Nutrition Section */}
-        <div className="card stack" style={{ background: 'var(--card-subtle, rgba(0,0,0,0.02))', padding: '12px' }}>
-          <h4 style={{ margin: 0, fontSize: '0.95rem' }}>Per-Serving Nutrition (Optional)</h4>
-          <p className="meta" style={{ margin: 0 }}>Values are shown compactly on recipe cards and kitchen display.</p>
-
-          <div className="split-fields">
-            <label>
-              Calories (cal)
-              <input type="number" min={0} max={10000} value={calories} onChange={(e) => setCalories(e.target.value)} placeholder="e.g. 450" />
-            </label>
-            <label>
-              Protein (g)
-              <input type="number" step="0.1" min={0} max={1000} value={proteinG} onChange={(e) => setProteinG(e.target.value)} placeholder="e.g. 38" />
-            </label>
-          </div>
-
-          <div className="split-fields">
-            <label>
-              Carbs (g)
-              <input type="number" step="0.1" min={0} max={1000} value={carbsG} onChange={(e) => setCarbsG(e.target.value)} placeholder="e.g. 24" />
-            </label>
-            <label>
-              Fat (g)
-              <input type="number" step="0.1" min={0} max={1000} value={fatG} onChange={(e) => setFatG(e.target.value)} placeholder="e.g. 18" />
-            </label>
-          </div>
-
-          <div className="split-fields">
-            <label>
-              Fiber (g)
-              <input type="number" step="0.1" min={0} max={1000} value={fiberG} onChange={(e) => setFiberG(e.target.value)} placeholder="e.g. 4" />
-            </label>
-            <label>
-              Sugar (g)
-              <input type="number" step="0.1" min={0} max={1000} value={sugarG} onChange={(e) => setSugarG(e.target.value)} placeholder="e.g. 6" />
-            </label>
-          </div>
-
-          <label>
-            Sodium (mg)
-            <input type="number" min={0} max={50000} value={sodiumMg} onChange={(e) => setSodiumMg(e.target.value)} placeholder="e.g. 620" />
-          </label>
-
-          <label>
-            Protein Note / Highlights (legacy or custom text)
-            <input value={proteinNote} onChange={(e) => setProteinNote(e.target.value)} placeholder="e.g. 38g per serving" />
-          </label>
-        </div>
-
         <label>
           Ingredients (one per line)
           <textarea
-            rows={6}
+            rows={5}
             value={ingredientsText}
             onChange={(e) => setIngredientsText(e.target.value)}
-            placeholder={"2 lbs chicken thighs\n2 tbsp honey\n1 tbsp dijon mustard\n1/2 tsp salt"}
+            placeholder={"2 lbs chicken thighs\n2 tbsp honey\n1 tbsp dijon mustard"}
           />
         </label>
 
         <label>
-          Instructions / Steps (one step per line)
+          Steps (one per line)
           <textarea
-            rows={6}
+            rows={5}
             value={steps}
             onChange={(e) => setSteps(e.target.value)}
-            placeholder={"Preheat oven to 400°F.\nMix honey, mustard, and salt in a small bowl.\nPULL|Dad's portion without seasoning.\nBake for 25-30 minutes until golden."}
+            placeholder={"Preheat oven to 400°F.\nPULL|Set aside plain portion.\nBake 25–30 min until golden."}
           />
         </label>
 
-        <label>
-          Source URL
-          <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://example.com/recipe" />
-        </label>
-
-        <div className="card stack" style={{ padding: '12px', gap: '8px', background: 'var(--card-subtle, rgba(0,0,0,0.02))' }}>
-          <div className="section-row" style={{ margin: 0 }}>
-            <strong style={{ fontSize: '0.9rem' }}>Recipe photo (optional)</strong>
-            {photoPath && (
-              <button className="text-btn" type="button" onClick={() => setPhotoPath('')}>
-                Remove photo
-              </button>
+        {/* Collapsible Nutrition Section */}
+        <details className="recipe-editor-details" open={Boolean(calories || proteinG || carbsG || fatG)}>
+          <summary>
+            <span>Nutrition (optional)</span>
+            {(calories || proteinG) && (
+              <span className="settings-badge">
+                {[calories ? `${calories} cal` : '', proteinG ? `${proteinG}g P` : ''].filter(Boolean).join(' · ')}
+              </span>
             )}
+          </summary>
+          <div className="stack" style={{ gap: '10px', paddingTop: '10px' }}>
+            <div className="split-fields">
+              <label>
+                Calories
+                <input type="number" min={0} max={10000} value={calories} onChange={(e) => setCalories(e.target.value)} placeholder="450" />
+              </label>
+              <label>
+                Protein (g)
+                <input type="number" step="0.1" min={0} max={1000} value={proteinG} onChange={(e) => setProteinG(e.target.value)} placeholder="38" />
+              </label>
+            </div>
+            <div className="split-fields">
+              <label>
+                Carbs (g)
+                <input type="number" step="0.1" min={0} max={1000} value={carbsG} onChange={(e) => setCarbsG(e.target.value)} placeholder="24" />
+              </label>
+              <label>
+                Fat (g)
+                <input type="number" step="0.1" min={0} max={1000} value={fatG} onChange={(e) => setFatG(e.target.value)} placeholder="18" />
+              </label>
+            </div>
+            <div className="split-fields">
+              <label>
+                Fiber (g)
+                <input type="number" step="0.1" min={0} max={1000} value={fiberG} onChange={(e) => setFiberG(e.target.value)} placeholder="4" />
+              </label>
+              <label>
+                Sugar (g)
+                <input type="number" step="0.1" min={0} max={1000} value={sugarG} onChange={(e) => setSugarG(e.target.value)} placeholder="6" />
+              </label>
+            </div>
+            <div className="split-fields">
+              <label>
+                Sodium (mg)
+                <input type="number" min={0} max={50000} value={sodiumMg} onChange={(e) => setSodiumMg(e.target.value)} placeholder="620" />
+              </label>
+              <label>
+                Protein highlight
+                <input value={proteinNote} onChange={(e) => setProteinNote(e.target.value)} placeholder="38g protein" />
+              </label>
+            </div>
           </div>
-          {photoPath && <RecipeImage path={photoPath} alt={title || 'Recipe photo'} />}
-          <label className="btn secondary" style={{ alignSelf: 'flex-start', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
-            {uploadingPhoto ? 'Uploading…' : photoPath ? 'Replace photo' : '📷 Upload photo'}
-            <input
-              type="file"
-              accept="image/*"
-              disabled={uploadingPhoto}
-              onChange={(e) => void handlePhotoUpload(e)}
-              style={{ display: 'none' }}
-            />
-          </label>
-        </div>
+        </details>
+
+        <details className="recipe-editor-details" open={Boolean(sourceUrl || photoPath)}>
+          <summary>
+            <span>Photo &amp; source link (optional)</span>
+          </summary>
+          <div className="stack" style={{ gap: '10px', paddingTop: '10px' }}>
+            <label>
+              Source URL
+              <input value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://example.com/recipe" />
+            </label>
+            {photoPath && (
+              <div className="stack" style={{ gap: '6px' }}>
+                <RecipeImage path={photoPath} alt={title || 'Recipe photo'} />
+                <button className="chore-inline-btn" type="button" onClick={() => setPhotoPath('')} style={{ alignSelf: 'flex-end' }}>
+                  Remove photo
+                </button>
+              </div>
+            )}
+            <label className="btn secondary us-upload-btn" style={{ alignSelf: 'flex-start', cursor: 'pointer' }}>
+              {uploadingPhoto ? 'Uploading…' : photoPath ? 'Replace photo' : '📷 Upload photo'}
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploadingPhoto}
+                onChange={(e) => void handlePhotoUpload(e)}
+                style={{ display: 'none' }}
+              />
+            </label>
+          </div>
+        </details>
 
         <label className="checkline">
           <input type="checkbox" checked={isShared} onChange={(e) => setIsShared(e.target.checked)} />

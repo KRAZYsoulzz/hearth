@@ -171,35 +171,31 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onEdit, onPlan 
   const uniqueNights = useMemo(() => [...new Set(nights)], [nights])
   return (
     <div className="stack">
-      <div className="section-row" style={{ alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <div className="chips" style={{ alignItems: 'center' }}>
-          <FavoriteButton recipe={recipe} />
-          <button
-            type="button"
-            className="chip"
-            onClick={() => onEdit(recipe)}
-          >
-            ✏️ Edit recipe
-          </button>
-          <button
-            type="button"
-            className={`chip ${recipe.isShared ? 'is-on' : ''}`}
-            aria-pressed={recipe.isShared}
-            onClick={() => api.saveRecipe(recipeFields(recipe, { isShared: !recipe.isShared }))}
-          >
-            {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
-          </button>
-        </div>
+      <div className="recipe-reader-bar">
+        <FavoriteButton recipe={recipe} />
+        <button
+          type="button"
+          className="chip recipe-bar-chip"
+          onClick={() => onEdit(recipe)}
+        >
+          ✏️ Edit
+        </button>
+        <button
+          type="button"
+          className={`chip recipe-bar-chip${recipe.isShared ? ' is-on' : ''}`}
+          aria-pressed={recipe.isShared}
+          onClick={() => api.saveRecipe(recipeFields(recipe, { isShared: !recipe.isShared }))}
+        >
+          {recipe.isShared ? '🌐 Shared' : '🌐 Share'}
+        </button>
       </div>
       <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />
       {uniqueNights.length > 0 && <p className="meta">On the plan: {uniqueNights.map((date) => formatMonthDay(date)).join(', ')}</p>}
-      <form className="stack" onSubmit={(event) => { event.preventDefault(); onPlan() }}>
-        <label>Plan this for a night
-          <input type="date" value={night} onChange={(event) => onNight(event.target.value)} />
-        </label>
-        <button className="btn" type="submit">Plan this for a night</button>
-        {planned && <p className="hint">Added to {formatMonthDay(planned)}.</p>}
+      <form className="recipe-plan-row" onSubmit={(event) => { event.preventDefault(); onPlan() }}>
+        <input type="date" aria-label="Plan for date" value={night} onChange={(event) => onNight(event.target.value)} />
+        <button className="btn btn-accent" type="submit">Plan</button>
       </form>
+      {planned && <p className="pip-grocery-toast">✓ Added to {formatMonthDay(planned)}</p>}
       {recipe.ingredients.length > 0 && (
         pickingGroceries ? (
           <IngredientGroceryPicker
