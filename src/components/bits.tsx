@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { frequencyLabel } from '../dates.ts'
 import { dayPickerLabel } from '../lib/choreDays.ts'
-import { useExperience } from '../state/ExperienceContext.tsx'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
 import { Face, PersonMark } from './Face.tsx'
 
@@ -171,12 +170,9 @@ export function CooksLine({ people, cookIds }: { people: Person[]; cookIds: stri
 const STATUS_LABEL: Record<Status, string> = { todo: 'To do', in_progress: 'Doing', done: '✓ Done' }
 
 export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemove }: { chore: Chore; instance: ChoreInstance; people: Person[]; onAssign: (ids: string[]) => void; onStatus: (status: Status) => void; onRemove?: () => void }) {
-  const { experience } = useExperience()
   const isDone = instance.status === 'done'
   const isDoing = instance.status === 'in_progress'
   const [picking, setPicking] = useState(false)
-  const [swipeX, setSwipeX] = useState(0)
-  const swipeOrigin = useRef<{ x: number; y: number } | null>(null)
   const assignedPeople = instance.assigneeIds
     .map((id) => people.find((p) => p.id === id))
     .filter((p): p is Person => Boolean(p))
@@ -184,118 +180,13 @@ export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemov
     ? dayPickerLabel(chore.daysOfWeek)
     : frequencyLabel(chore.timesPerWeek)
 
-  const assignSheet = (
-    <Sheet open={picking} title={chore.name} onClose={() => setPicking(false)}>
-      <div className="stack" style={{ gap: '14px' }}>
-        <span className="kicker">Who&apos;s on it?</span>
-        <PersonMultiChips
-          people={people}
-          value={instance.assigneeIds}
-          onChange={onAssign}
-          emptyLabel="Anyone"
-        />
-        <div className="row-actions">
-          <button className="btn" type="button" onClick={() => setPicking(false)}>
-            Done
-          </button>
-        </div>
-      </div>
-    </Sheet>
-  )
-
-  // Hearth OS: crisp high-density Swiss mechanical row
-  if (experience === 'os') {
-    return (
-      <article className={`card chore-card os-chore-row${isDone ? ' is-done' : ''}${isDoing ? ' is-doing' : ''}`}>
-        <div className="os-chore-top">
-          <div className="os-chore-copy">
-            <div className="os-chore-title-line">
-              <h3 className="chore-title">{chore.name}</h3>
-              <span className="os-chore-dur">{chore.durationMinutes}M</span>
-            </div>
-            <div className="os-chore-meta-line">
-              <span>{scheduleText}</span>
-              <button
-                type="button"
-                className="os-who-chip"
-                onClick={() => setPicking(true)}
-                aria-label={`Assign who is on ${chore.name}`}
-              >
-                {assignedPeople.length > 0 ? assignedPeople.map((p) => p.name).join(', ') : 'Anyone'} ›
-              </button>
-              <button
-                type="button"
-                className={`os-doing-chip${isDoing ? ' is-on' : ''}`}
-                onClick={() => onStatus(isDoing ? 'todo' : 'in_progress')}
-              >
-                {isDoing ? '● Doing' : 'Start'}
-              </button>
-              {onRemove && (
-                <button type="button" className="os-remove-link" onClick={onRemove}>
-                  Remove
-                </button>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            className={`os-switch${isDone ? ' is-on' : ''}`}
-            aria-pressed={isDone}
-            aria-label={`Mark ${chore.name} ${isDone ? 'to do' : 'done'}`}
-            onClick={() => onStatus(isDone ? 'todo' : 'done')}
-          >
-            <i />
-          </button>
-        </div>
-        {assignSheet}
-      </article>
-    )
-  }
-
-  const kitchenSwipeHandlers = experience === 'kitchen' && !isDone
-    ? {
-        onTouchStart: (e: React.TouchEvent) => {
-          if (e.touches.length !== 1) return
-          swipeOrigin.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
-        },
-        onTouchMove: (e: React.TouchEvent) => {
-          if (!swipeOrigin.current || e.touches.length !== 1) return
-          const dx = e.touches[0].clientX - swipeOrigin.current.x
-          const dy = e.touches[0].clientY - swipeOrigin.current.y
-          if (dx > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-            setSwipeX(Math.min(104, dx))
-          }
-        },
-        onTouchEnd: () => {
-          if (swipeX >= 72) {
-            navigator.vibrate?.(16)
-            onStatus('done')
-          }
-          swipeOrigin.current = null
-          setSwipeX(0)
-        },
-      }
-    : {}
-
-  const cardInner = (
-    <article
-      className={`card chore-card${isDone ? ' is-done' : ''}${isDoing ? ' is-doing' : ''}`}
-      style={swipeX > 0 ? { transform: `translateX(${swipeX}px)`, transition: 'none' } : undefined}
-      {...kitchenSwipeHandlers}
-    >
-      {experience === 'kitchen' && isDone && (
-        <span className="kitchen-done-stamp" aria-hidden="true">DONE</span>
-      )}
-      {experience === 'storybook' && isDone && (
-        <span className="sb-wax-seal" aria-hidden="true">★</span>
-      )}
+  return (
+    <article className={`card chore-card${isDone ? ' is-done' : ''}${isDoing ? ' is-doing' : ''}`}>
       <header className="chore-head">
         <div className="chore-head-copy">
           <div className="card-title-row">
             <h3 className="chore-title">{chore.name}</h3>
-            {isDone && experience !== 'kitchen' && (
-              <span className="done-badge">{experience === 'storybook' ? '★ Complete' : '✓ Done'}</span>
-            )}
+            {isDone && <span className="done-badge">✓ Done</span>}
           </div>
           <p className="chore-schedule">{scheduleText}</p>
         </div>
@@ -352,22 +243,24 @@ export function ChoreCard({ chore, instance, people, onAssign, onStatus, onRemov
         </div>
       )}
 
-      {assignSheet}
+      <Sheet open={picking} title={chore.name} onClose={() => setPicking(false)}>
+        <div className="stack" style={{ gap: '14px' }}>
+          <span className="kicker">Who&apos;s on it?</span>
+          <PersonMultiChips
+            people={people}
+            value={instance.assigneeIds}
+            onChange={onAssign}
+            emptyLabel="Anyone"
+          />
+          <div className="row-actions">
+            <button className="btn" type="button" onClick={() => setPicking(false)}>
+              Done
+            </button>
+          </div>
+        </div>
+      </Sheet>
     </article>
   )
-
-  if (experience === 'kitchen' && !isDone) {
-    return (
-      <div className="kitchen-swipe-shell">
-        <div className="kitchen-swipe-bg" aria-hidden="true">
-          <span>{swipeX >= 72 ? '✓ Release to stamp DONE' : '→ Swipe to stamp DONE'}</span>
-        </div>
-        {cardInner}
-      </div>
-    )
-  }
-
-  return cardInner
 }
 
 export function DinnerCard({

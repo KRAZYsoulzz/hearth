@@ -3,68 +3,51 @@ import { useExperience } from '../state/ExperienceContext.tsx'
 import { Sheet } from './bits.tsx'
 
 function ExperienceThumb({ id }: { id: ExperienceId }) {
-  if (id === 'kitchen') {
+  if (id === 'house') {
     return (
-      <div className="exp-thumb exp-thumb-kitchen" aria-hidden="true">
-        <div className="exp-th-masthead" />
-        <div className="exp-th-row">
-          <div className="exp-th-ticket">
-            <span className="exp-th-stamp">DONE</span>
-          </div>
-          <div className="exp-th-col">
-            <span className="exp-th-note" />
-            <span className="exp-th-note short" />
-          </div>
-        </div>
-        <div className="exp-th-dock">
-          <span className="exp-th-fab">+</span>
-        </div>
+      <div className="exp-thumb exp-thumb-manor" aria-hidden="true">
+        <img src="/assets/flagship/manor-day.webp" alt="" className="exp-th-manor-day" />
+        <img src="/assets/flagship/manor-night.webp" alt="" className="exp-th-manor-night" />
+        <span className="exp-th-manor-scrim" />
       </div>
     )
   }
-  if (id === 'glass') {
+  if (id === 'fridge') {
     return (
-      <div className="exp-thumb exp-thumb-glass" aria-hidden="true">
-        <div className="exp-th-bento">
-          <div className="exp-th-ring-box"><span className="exp-th-ring" /></div>
-          <div className="exp-th-glow-box" />
+      <div className="exp-thumb exp-thumb-fridge" aria-hidden="true">
+        <div className="exp-th-magnets">
+          <i style={{ background: '#e05a47' }} />
+          <i style={{ background: '#3c91e6' }} />
+          <i style={{ background: '#f4b942' }} />
+          <i style={{ background: '#41a86d' }} />
         </div>
-        <div className="exp-th-bar-wide" />
-        <div className="exp-th-island" />
+        <div className="exp-th-fridge-grid">
+          <span className="exp-th-chalk" />
+          <span className="exp-th-postit">DONE</span>
+        </div>
+        <div className="exp-th-tabs-brass" />
       </div>
     )
   }
-  if (id === 'os') {
+  if (id === 'pocket') {
     return (
-      <div className="exp-thumb exp-thumb-os" aria-hidden="true">
-        <div className="exp-th-ticker" />
-        <div className="exp-th-rail">
-          <div className="exp-th-rail-line" />
-          <div className="exp-th-rail-rows">
-            <span className="exp-th-rail-item" />
-            <span className="exp-th-rail-item accent" />
-            <span className="exp-th-rail-item" />
-          </div>
+      <div className="exp-thumb exp-thumb-pocket" aria-hidden="true">
+        <div className="exp-th-oled">
+          <span />
+          <i />
         </div>
-        <div className="exp-th-bars">
-          <i style={{ height: '55%' }} />
-          <i style={{ height: '90%' }} className="is-hot" />
-          <i style={{ height: '40%' }} />
-          <i style={{ height: '75%' }} />
+        <div className="exp-th-keys">
+          <b className="is-hot" />
+          <b />
+          <b />
+          <b />
         </div>
-      </div>
-    )
-  }
-  if (id === 'storybook') {
-    return (
-      <div className="exp-thumb exp-thumb-storybook" aria-hidden="true">
-        <div className="exp-th-arch">
-          <span className="exp-th-flame" />
+        <div className="exp-th-leds">
+          <i style={{ height: '45%' }} />
+          <i style={{ height: '85%' }} className="is-hot" />
+          <i style={{ height: '65%' }} className="is-green" />
+          <i style={{ height: '30%' }} />
         </div>
-        <div className="exp-th-scroll-card">
-          <span className="exp-th-seal">★</span>
-        </div>
-        <div className="exp-th-ribbon" />
       </div>
     )
   }
@@ -93,7 +76,7 @@ export function ExperienceGrid({ onSelect }: { onSelect?: (id: ExperienceId) => 
             type="button"
             role="radio"
             aria-checked={active}
-            className={`exp-card${active ? ' is-active' : ''}`}
+            className={`exp-card${active ? ' is-active' : ''}${item.id === 'house' ? ' is-flagship' : ''}`}
             onClick={() => {
               setExperience(item.id)
               onSelect?.(item.id)
@@ -103,7 +86,9 @@ export function ExperienceGrid({ onSelect }: { onSelect?: (id: ExperienceId) => 
             <div className="exp-card-body">
               <div className="exp-card-top">
                 <strong>{item.name}</strong>
-                <span className="exp-card-badge">{active ? '✓ Active' : item.badge}</span>
+                <span className={`exp-card-badge${item.id === 'house' && !active ? ' is-gold' : ''}`}>
+                  {active ? '✓ Active' : item.badge}
+                </span>
               </div>
               <span className="exp-card-tag">{item.tagline}</span>
             </div>
@@ -122,10 +107,10 @@ export function ExperienceSheet({
   onClose: () => void
 }) {
   return (
-    <Sheet open={open} title="App Style & Layout" onClose={onClose}>
+    <Sheet open={open} title="Choose Your Hearth" onClose={onClose}>
       <div className="stack" style={{ gap: '12px' }}>
         <p className="meta" style={{ fontSize: '0.84rem' }}>
-          Saved on this phone · Light &amp; Dark mode work in every style.
+          4 completely different builds — same family data, Light &amp; Dark in every one.
         </p>
         <ExperienceGrid onSelect={() => onClose()} />
       </div>

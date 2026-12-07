@@ -1,4 +1,4 @@
-export type ExperienceId = 'classic' | 'kitchen' | 'glass' | 'os' | 'storybook'
+export type ExperienceId = 'classic' | 'house' | 'fridge' | 'pocket'
 export type TimeMood = 'morning' | 'day' | 'evening' | 'night'
 
 export interface ExperienceMeta {
@@ -6,7 +6,6 @@ export interface ExperienceMeta {
   name: string
   tagline: string
   badge: string
-  chapterLabel?: string
 }
 
 export const EXPERIENCES: readonly ExperienceMeta[] = [
@@ -17,35 +16,29 @@ export const EXPERIENCES: readonly ExperienceMeta[] = [
     badge: 'Default',
   },
   {
-    id: 'kitchen',
-    name: 'Kitchen Table',
-    tagline: 'Tactile paper, stamps & quick + dock',
-    badge: 'Craft',
+    id: 'house',
+    name: 'Hearth Manor',
+    tagline: 'Living cottage, wax seals & custom rooms',
+    badge: '★ Flagship',
   },
   {
-    id: 'glass',
-    name: 'Glass Hearth',
-    tagline: 'Frosted bento, ambient glow & swipe nav',
-    badge: 'Spatial',
+    id: 'fridge',
+    name: 'The Fridge',
+    tagline: 'Polaroids, Post-its, chalkboard & receipt',
+    badge: 'Tactile',
   },
   {
-    id: 'os',
-    name: 'Hearth OS',
-    tagline: 'Swiss timeline, switches & bar charts',
-    badge: 'Studio',
-  },
-  {
-    id: 'storybook',
-    name: 'Storybook',
-    tagline: 'Arched parchment, quests & hearth fire',
-    badge: 'Cozy',
+    id: 'pocket',
+    name: 'Pocket Deck',
+    tagline: 'OLED screen, 3D keycaps & LED switches',
+    badge: 'Gadget',
   },
 ] as const
 
 const EXPERIENCE_KEY = 'hearth.experience'
 
 export function isExperienceId(value: unknown): value is ExperienceId {
-  return value === 'classic' || value === 'kitchen' || value === 'glass' || value === 'os' || value === 'storybook'
+  return value === 'classic' || value === 'house' || value === 'fridge' || value === 'pocket'
 }
 
 export function getExperiencePref(): ExperienceId {
@@ -53,6 +46,10 @@ export function getExperiencePref(): ExperienceId {
     if (typeof localStorage === 'undefined') return 'classic'
     const raw = localStorage.getItem(EXPERIENCE_KEY)
     if (isExperienceId(raw)) return raw
+    // Gracefully map any legacy v2.0.0 ids
+    if (raw === 'storybook') return 'house'
+    if (raw === 'kitchen') return 'fridge'
+    if (raw === 'os' || raw === 'glass') return 'pocket'
   } catch {
     // ignore storage errors
   }

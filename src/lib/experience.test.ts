@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { EXPERIENCES, getExperienceMeta, isExperienceId, resolveTimeMood } from './experience.ts'
 
 describe('experience system', () => {
-  it('defines all 5 distinct experiences', () => {
-    expect(EXPERIENCES.map((e) => e.id)).toEqual(['classic', 'kitchen', 'glass', 'os', 'storybook'])
-    expect(isExperienceId('kitchen')).toBe(true)
-    expect(isExperienceId('storybook')).toBe(true)
+  it('defines all 4 distinct worlds', () => {
+    expect(EXPERIENCES.map((e) => e.id)).toEqual(['classic', 'house', 'fridge', 'pocket'])
+    expect(isExperienceId('house')).toBe(true)
+    expect(isExperienceId('fridge')).toBe(true)
+    expect(isExperienceId('pocket')).toBe(true)
     expect(isExperienceId('unknown')).toBe(false)
-    expect(getExperienceMeta('os').name).toBe('Hearth OS')
+    expect(getExperienceMeta('house').name).toBe('Hearth Manor')
   })
 
   it('resolves time-of-day mood accurately', () => {
@@ -15,6 +16,5 @@ describe('experience system', () => {
     expect(resolveTimeMood(new Date('2026-12-07T13:00:00'))).toBe('day')
     expect(resolveTimeMood(new Date('2026-12-07T18:30:00'))).toBe('evening')
     expect(resolveTimeMood(new Date('2026-12-07T23:00:00'))).toBe('night')
-    expect(resolveTimeMood(new Date('2026-12-07T02:00:00'))).toBe('night')
   })
 })

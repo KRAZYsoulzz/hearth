@@ -1,8 +1,8 @@
 {
-  "version": "2.0.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.0.0",
-  "releaseNotes": "Hearth v2.0.0 — 5 Selectable Full-App Experiences! Switch instantly between Classic, Kitchen Table (editorial bento, rubber-stamp DONE seals, swipe-to-complete chores & quick + FAB), Glass Hearth (frosted squircles, living time-of-day aurora, liquid chore ring, floating island nav & 7-day dinner carousel), Hearth OS (Swiss precision, unified chronological day timeline, mechanical switches & vertical 7-day bar chart), and Storybook (arched parchment chapters, botanical flourishes, golden wax-seal quests & hearth fire meter). Full Light & Dark Mode in every style!",
+  "version": "2.1.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.1.0",
+  "releaseNotes": "Hearth v2.1.0 — Hearth Manor Flagship (9 custom Nano Banana Pro hand-painted Studio Ghibli assets, Day-to-Night morphing cottage, painted Room Portals & Heroes, glossy Royal Wax Seals, Wicker Market Basket) + The Fridge + Pocket Deck + Classic!",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "a087fba9f8bc9788721a7901c50912025b8cafd4a54cec431893e78e19d4fef6"
+  "checksum": "9d9ab3f2458180947c3fd29bf5f3c5eb4aad433d562c7efb81dbc1e13028ab19"
 }

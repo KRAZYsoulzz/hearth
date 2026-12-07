@@ -1,0 +1,1201 @@
+/* ==========================================================================
+   FLAGSHIP WORLD: HEARTH MANOR (.world-manor)
+   Nano Banana Pro Hand-Painted Cottage, Day/Night Morph, Painted Room Portals,
+   Embossed Royal Wax Seals, Wicker Market Basket & Living Atmospheric FX
+   ========================================================================== */
+
+/* Style Picker Flagship Card & Live Painted Thumbnail */
+.exp-card.is-flagship {
+  border-color: #d9a441;
+  background: linear-gradient(180deg, #fffdf5 0%, #fff7e2 100%);
+}
+.exp-card-badge.is-gold {
+  background: linear-gradient(180deg, #f7c948 0%, #d99b1e 100%) !important;
+  color: #241603 !important;
+  font-weight: 800;
+}
+.exp-thumb-manor {
+  position: relative;
+  overflow: hidden;
+  padding: 0 !important;
+}
+.exp-thumb-manor img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 45%;
+  transition: opacity 0.4s ease;
+}
+.exp-th-manor-night { opacity: 0; }
+:root[data-theme="dark"] .exp-th-manor-night { opacity: 1; }
+:root[data-theme="dark"] .exp-card.is-flagship {
+  border-color: #b58428;
+  background: linear-gradient(180deg, #211d13 0%, #19160e 100%);
+}
+
+:root[data-experience="house"] {
+  --accent: #2c7a52;
+  --ink: #24332a;
+  --soft: #5c7063;
+  --paper: #f6f1e4;
+  --card: #fffdf7;
+  --card-border: #dfd3ba;
+  --line: #e8dec8;
+  background: linear-gradient(180deg, #e7f3f0 0%, #f6efe0 46%, #efe4cc 100%);
+}
+
+.world-manor {
+  min-height: 100dvh;
+  max-width: 560px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  font-family: Nunito, system-ui, sans-serif;
+}
+.world-manor.is-parlor-lock {
+  height: 100dvh;
+  overflow: hidden;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Floating Brass & Parchment Top Bar */
+.manor-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 8px;
+  background: linear-gradient(180deg, rgba(231, 243, 240, 0.94) 0%, rgba(231, 243, 240, 0.68) 82%, transparent 100%);
+  backdrop-filter: blur(10px);
+}
+.manor-sync-pill,
+.manor-crest-title,
+.manor-round-btn {
+  border: 2px solid #d7c7a8;
+  background: rgba(255, 253, 247, 0.95);
+  color: #24332a;
+  box-shadow: 0 3px 0 #cbb791;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease;
+}
+.manor-sync-pill:active,
+.manor-crest-title:active,
+.manor-round-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #cbb791;
+}
+.manor-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+.manor-sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f9e66;
+  box-shadow: 0 0 0 3px rgba(47, 158, 102, 0.22);
+}
+.manor-sync-dot.is-local { background: #e3a229; box-shadow: 0 0 0 3px rgba(227, 162, 41, 0.24); }
+.manor-crest-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 0.94rem;
+}
+.manor-crest-star { color: #d99b1e; font-size: 0.92rem; }
+.manor-top-actions { display: flex; gap: 6px; }
+.manor-round-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+/* Main Animated Stage */
+.manor-stage {
+  padding: 4px 14px 20px;
+  flex: 1;
+  animation: manorRoomEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.manor-stage.is-parlor-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+.manor-hub { display: flex; flex-direction: column; gap: 12px; }
+
+/* 1. Full-Bleed Nano Banana Pro Painted Cottage Diorama (Day <-> Night Crossfade!) */
+.manor-diorama {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 3px solid #fffdf7;
+  box-shadow: 0 8px 0 #cbb791, 0 18px 34px rgba(36, 51, 42, 0.22);
+}
+.manor-diorama-canvas {
+  position: relative;
+  aspect-ratio: 16 / 9.2;
+  width: 100%;
+  overflow: hidden;
+  background: #17273b;
+}
+.manor-art-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 46%;
+  animation: manorKenBurns 22s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+.manor-art-layer.is-night-art {
+  opacity: 0;
+  transition: opacity 0.85s ease;
+}
+.manor-art-layer.is-night-art.is-visible { opacity: 1; }
+
+/* Atmospheric Living Overlays (Delicate Smoke Wisps, Golden Fireflies, Sunbeam) */
+.manor-atmo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.manor-wisp {
+  position: absolute;
+  left: 57%;
+  top: 11%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 70%);
+  filter: blur(3px);
+  animation: manorSmoke 4.2s ease-out infinite;
+}
+.manor-wisp.w2 { animation-delay: 1.4s; left: 58.5%; }
+.manor-wisp.w3 { animation-delay: 2.8s; left: 56%; }
+.manor-sun-ray {
+  position: absolute;
+  left: -12%;
+  top: 28%;
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 241, 184, 0.34) 0%, transparent 72%);
+  animation: manorPulse 5s ease-in-out infinite;
+}
+.manor-orb {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffe87c;
+  box-shadow: 0 0 10px 3px rgba(255, 224, 102, 0.85);
+  animation: manorFirefly 4.2s ease-in-out infinite;
+}
+.manor-orb.o1 { left: 26%; bottom: 26%; }
+.manor-orb.o2 { left: 46%; bottom: 18%; animation-delay: 0.9s; animation-duration: 3.6s; }
+.manor-orb.o3 { left: 78%; bottom: 24%; animation-delay: 1.7s; animation-duration: 4.8s; }
+.manor-orb.o4 { left: 18%; bottom: 15%; animation-delay: 2.3s; animation-duration: 3.9s; }
+.manor-orb.o5 { left: 66%; top: 26%; animation-delay: 0.5s; animation-duration: 5.1s; }
+
+/* Interactive Glowing Pins anchored onto the Painted Mailbox & Cottage Door */
+.manor-pin-mailbox,
+.manor-pin-door {
+  position: absolute;
+  z-index: 4;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.manor-pin-mailbox { left: 34%; bottom: 17%; }
+.manor-pin-door { left: 59.5%; bottom: 32%; }
+.manor-pin-ring {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 243, 184, 0.85);
+  animation: manorPinRipple 2.6s ease-out infinite;
+}
+.manor-pin-dot {
+  position: relative;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(34, 48, 39, 0.84);
+  border: 1.5px solid #ffe484;
+  color: #fffdf7;
+  font-size: 0.64rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+.manor-pin-mailbox.has-mail .manor-pin-dot {
+  background: #d9483b;
+  border-color: #fffdf7;
+}
+
+.manor-sky-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(125deg, rgba(14, 24, 38, 0.52) 0%, rgba(14, 24, 38, 0.16) 40%, transparent 65%);
+  pointer-events: none;
+}
+.manor-sky-overlay {
+  position: absolute;
+  top: 12px;
+  left: 15px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  pointer-events: none;
+  text-shadow: 0 2px 12px rgba(10, 18, 28, 0.62);
+}
+.manor-sky-date {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: rgba(255, 252, 238, 0.94);
+}
+.manor-sky-overlay h1 {
+  margin: 0;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 1.46rem;
+  line-height: 1.08;
+  color: #ffffff;
+}
+.manor-sky-wx {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(255, 250, 234, 0.94);
+}
+
+/* 2. Painted Fireplace Medallion Hearth Flame Status Strip */
+.manor-flame-strip {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 12px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fffdf7 0%, #fbf2df 100%);
+  border: 2px solid #dfd0b2;
+  box-shadow: 0 4px 0 #d1be9a;
+}
+.manor-flame-medallion {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #b5843c;
+  box-shadow: 0 0 calc(14px * var(--warmth, 0.6)) rgba(245, 166, 49, calc(0.55 * var(--warmth, 0.6)));
+}
+.manor-flame-medallion.is-blazing {
+  border-color: #f6c445;
+  box-shadow: 0 0 18px rgba(246, 196, 69, 0.78);
+}
+.manor-hearth-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.16);
+}
+.manor-hearth-flicker {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 62%, rgba(255, 206, 84, 0.36) 0%, transparent 65%);
+  animation: manorPulse 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.manor-flame-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.manor-flame-copy strong { font-size: 0.92rem; color: #24332a; }
+.manor-flame-copy span { font-size: 0.75rem; color: #67776c; }
+.manor-mail-chip {
+  position: relative;
+  border: 2px solid #4a8ec2;
+  background: linear-gradient(180deg, #eff7fd 0%, #d9ecf9 100%);
+  color: #1f537d;
+  border-radius: 14px;
+  padding: 8px 13px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  box-shadow: 0 3px 0 #9cc4e2;
+  transition: transform 0.12s ease;
+}
+.manor-mail-chip:active { transform: translateY(2px); }
+.manor-mail-chip.has-mail {
+  border-color: #d9483b;
+  background: linear-gradient(180deg, #fff2f0 0%, #fde0dc 100%);
+  color: #9e261c;
+  box-shadow: 0 3px 0 #e6a39c;
+}
+.manor-mail-chip b {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  background: #d9483b;
+  color: #fff;
+  font-size: 0.66rem;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fffdf7;
+}
+
+/* 3. Family Presence Crest Filter Bar */
+.manor-crest-bar {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 1px 4px;
+}
+.manor-crest-bar::-webkit-scrollbar { display: none; }
+.manor-family-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 2px solid #dfd2b8;
+  background: #fffdf7;
+  color: #24332a;
+  font-weight: 800;
+  font-size: 0.77rem;
+  box-shadow: 0 3px 0 #cfc0a2;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s ease;
+}
+.manor-family-pill:active { transform: translateY(2px); }
+.manor-family-pill.is-on {
+  background: linear-gradient(180deg, #358c5e 0%, #246b45 100%);
+  border-color: #1c5436;
+  color: #fffdf7;
+  box-shadow: 0 3px 0 #16422b;
+}
+.manor-family-all {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(217, 164, 65, 0.24);
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  color: #d99b1e;
+}
+.manor-family-pill.is-on .manor-family-all { background: rgba(255, 255, 255, 0.2); color: #ffe484; }
+
+/* 4. 2x2 Full-Bleed Painted Room Portal Cards */
+.manor-portal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.manor-portal {
+  position: relative;
+  overflow: hidden;
+  min-height: 126px;
+  border-radius: 22px;
+  padding: 10px 11px 11px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 2.5px solid #fffdf7;
+  box-shadow: 0 6px 0 #cbb791, 0 12px 24px rgba(36, 51, 42, 0.16);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+.manor-portal:active {
+  transform: translateY(3px) scale(0.975);
+  box-shadow: 0 2px 0 #cbb791;
+}
+.manor-portal-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.manor-portal:hover .manor-portal-art,
+.manor-portal:active .manor-portal-art { transform: scale(1.07); }
+.manor-portal-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 18, 22, 0.38) 0%, rgba(16, 18, 22, 0.12) 40%, rgba(18, 15, 12, 0.86) 100%);
+  pointer-events: none;
+}
+.manor-portal-top,
+.manor-portal-foot { position: relative; z-index: 2; }
+.manor-portal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.manor-portal-tag {
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #fffdf7;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(20, 18, 16, 0.56);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 248, 230, 0.25);
+}
+.manor-portal-badge {
+  font-size: 0.67rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.92);
+  color: #24332a;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+}
+.manor-portal-badge.is-alert { background: #e04d40; color: #fff; }
+.manor-portal-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+.manor-portal-main {
+  font-size: 0.92rem;
+  line-height: 1.18;
+  color: #ffffff;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.manor-portal-sub {
+  font-size: 0.69rem;
+  color: rgba(255, 246, 228, 0.88);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 5. Porch Action Buttons */
+.manor-porch-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.manor-action-btn {
+  border-radius: 16px;
+  padding: 11px 12px;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  border: 2px solid transparent;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.manor-action-btn:active { transform: translateY(2px); }
+.manor-action-btn.is-ember {
+  background: linear-gradient(180deg, #df5d44 0%, #bd4028 100%);
+  border-color: #962f1c;
+  color: #fffdf7;
+  box-shadow: 0 4px 0 #8a2a18;
+}
+.manor-action-btn.is-gold {
+  background: linear-gradient(180deg, #f8cf5c 0%, #e0a624 100%);
+  border-color: #ba8310;
+  color: #2b1a04;
+  box-shadow: 0 4px 0 #ab770c;
+}
+
+/* 6. Pinned Parchment Quest Cards & Painted Embossed Royal Wax Seal */
+.manor-porch-quests,
+.manor-quest-board { display: flex; flex-direction: column; gap: 9px; }
+.manor-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.manor-section-head span {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #67776c;
+}
+.manor-text-action {
+  border: 0;
+  background: transparent;
+  color: #2c7a52;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 2px 4px;
+}
+.manor-parchment-list { display: flex; flex-direction: column; gap: 10px; }
+.manor-parchment-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 12px 11px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffdf7 0%, #faf2e1 100%);
+  border: 2px solid #dfd0b2;
+  box-shadow: 0 4px 0 #d1be9a;
+  transition: transform 0.16s ease, opacity 0.2s ease, background 0.2s ease;
+}
+.manor-parchment-card.is-done {
+  background: linear-gradient(180deg, #f1faf4 0%, #e1f3e7 100%);
+  border-color: #a6d6b8;
+  box-shadow: 0 3px 0 #8ec2a1;
+}
+.manor-parchment-card.is-done .manor-quest-body strong {
+  text-decoration: line-through;
+  opacity: 0.62;
+}
+.manor-parchment-card.is-doing { border-color: #e6b450; }
+.manor-brass-tack {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe699, #b58024);
+  border: 1.5px solid #7d5312;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* Tactile Painted Royal Wax Seal + Golden 8-Ray Starburst */
+.manor-wax-seal {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.manor-wax-seal:active { transform: scale(0.86); }
+.manor-wax-empty {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px dashed #c89f54;
+  background: radial-gradient(circle, rgba(246, 196, 69, 0.16) 0%, rgba(246, 196, 69, 0.04) 100%);
+  display: grid;
+  place-items: center;
+  color: #c29338;
+  font-size: 1.05rem;
+}
+.manor-wax-art-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: block;
+  box-shadow: 0 4px 10px rgba(138, 28, 20, 0.42);
+  border: 1.5px solid #962218;
+  animation: manorSealPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.manor-wax-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.48);
+}
+
+.manor-starburst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.manor-starburst i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px;
+  border-radius: 50%;
+  background: #f6c445;
+  box-shadow: 0 0 6px #ffd866;
+  animation: manorStarBurst 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.manor-starburst i:nth-child(1) { --tx: 0px; --ty: -28px; }
+.manor-starburst i:nth-child(2) { --tx: 20px; --ty: -20px; }
+.manor-starburst i:nth-child(3) { --tx: 28px; --ty: 0px; }
+.manor-starburst i:nth-child(4) { --tx: 20px; --ty: 20px; }
+.manor-starburst i:nth-child(5) { --tx: 0px; --ty: 28px; }
+.manor-starburst i:nth-child(6) { --tx: -20px; --ty: 20px; }
+.manor-starburst i:nth-child(7) { --tx: -28px; --ty: 0px; }
+.manor-starburst i:nth-child(8) { --tx: -20px; --ty: -20px; }
+
+.manor-quest-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.manor-quest-body strong { font-size: 0.94rem; color: #24332a; }
+.manor-quest-dur { font-size: 0.74rem; color: #67776c; font-weight: 700; }
+.manor-quest-meta { display: flex; align-items: center; gap: 8px; font-size: 0.74rem; color: #67776c; font-weight: 700; }
+.manor-doing-pill {
+  border: 1.5px solid #d9c9a8;
+  background: #fffdf7;
+  color: #5c6e62;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.manor-doing-pill.is-on { background: #fff0c7; border-color: #d99b1e; color: #7a4e05; }
+.manor-crest-btn {
+  border: 2px solid #dfd2b8;
+  background: #fffdf7;
+  border-radius: 999px;
+  padding: 3px;
+  display: inline-flex;
+  align-items: center;
+}
+.manor-crest-stack { display: flex; }
+.manor-crest-stack > * + * { margin-left: -8px; }
+.manor-crest-any { padding: 3px 8px; font-size: 0.72rem; font-weight: 800; color: #5c7063; }
+
+/* Full-Bleed Cinematic Painted Room Hero Banners */
+.manor-room-view { display: flex; flex-direction: column; gap: 12px; }
+.manor-parlor-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.manor-parlor-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+.manor-room-hero {
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 3px solid #fffdf7;
+  box-shadow: 0 6px 0 #cbb791, 0 14px 28px rgba(36, 51, 42, 0.2);
+  min-height: 118px;
+  display: flex;
+  align-items: flex-end;
+}
+.manor-parlor-view .manor-room-hero { min-height: 82px; flex-shrink: 0; }
+.manor-room-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  animation: manorKenBurns 20s ease-in-out infinite alternate;
+}
+.manor-room-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(16, 14, 12, 0.14) 0%, rgba(16, 14, 12, 0.76) 100%);
+  pointer-events: none;
+}
+.manor-room-hero-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+.manor-back-pill {
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 250, 235, 0.9);
+  background: rgba(255, 253, 247, 0.94);
+  color: #24332a;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-weight: 800;
+  font-size: 0.76rem;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.manor-room-hero-copy { flex: 1; min-width: 0; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65); }
+.manor-room-hero-copy h2 {
+  margin: 0;
+  font-family: Fredoka, Nunito, sans-serif;
+  font-size: 1.2rem;
+  color: #ffffff;
+  line-height: 1.1;
+}
+.manor-room-hero-copy span {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: rgba(255, 250, 238, 0.94);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.manor-hero-pill {
+  border: 2px solid #ba8310;
+  background: linear-gradient(180deg, #fae078 0%, #e3a724 100%);
+  color: #2b1a04;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
+}
+
+/* 7-Day Golden Star Ribbon */
+.manor-day-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 18px;
+  background: #fffdf7;
+  border: 2px solid #dfd0b2;
+  box-shadow: 0 4px 0 #d1be9a;
+}
+.manor-week-nav {
+  width: 28px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: #5c7063;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.manor-day-cells {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.manor-day-cell {
+  border: 1.5px solid transparent;
+  background: transparent;
+  border-radius: 12px;
+  padding: 5px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: #394a40;
+}
+.manor-day-cell .m-day-w { font-size: 0.62rem; font-weight: 800; opacity: 0.7; }
+.manor-day-cell strong { font-size: 0.85rem; }
+.manor-day-cell .m-day-star { font-size: 0.68rem; height: 11px; color: #d99b1e; }
+.manor-day-cell.is-today { background: #eef7f0; border-color: #b7dfc4; }
+.manor-day-cell.is-sel {
+  background: linear-gradient(180deg, #358c5e 0%, #246b45 100%);
+  color: #fff;
+  box-shadow: 0 3px 0 #16422b;
+}
+.manor-day-cell.is-sel .m-day-star { color: #ffe484; }
+
+/* Kitchen 3-Tab Carved Oak Switcher & Painted Wicker Basket Flow */
+.manor-oak-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: #ece1c9;
+  border: 2px solid #d5c3a1;
+}
+.manor-oak-tabs button {
+  border: 0;
+  background: transparent;
+  border-radius: 11px;
+  padding: 8px 6px;
+  font-weight: 800;
+  font-size: 0.78rem;
+  color: #5c4b36;
+  transition: all 0.14s ease;
+}
+.manor-oak-tabs button[aria-selected="true"] {
+  background: #fffdf7;
+  color: #24332a;
+  box-shadow: 0 3px 0 #cbb791;
+}
+.manor-feast-spotlight {
+  border-radius: 20px;
+  padding: 14px;
+  background: linear-gradient(135deg, #fff8e4 0%, #fdeac0 100%);
+  border: 2px solid #e6b450;
+  box-shadow: 0 4px 0 #d49c33;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.manor-feast-top { display: flex; justify-content: space-between; align-items: center; }
+.manor-kicker { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.08em; color: #8c5a14; }
+.manor-time-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #5c3a0d;
+}
+.manor-feast-spotlight h3 { margin: 0; font-family: Fredoka, Nunito, sans-serif; font-size: 1.14rem; color: #2b1a04; }
+.manor-feast-actions { display: flex; gap: 8px; }
+.manor-cook-cta {
+  flex: 1;
+  border: 2px solid #962f1c;
+  background: linear-gradient(180deg, #df5d44 0%, #bd4028 100%);
+  color: #fff;
+  border-radius: 13px;
+  padding: 9px 12px;
+  font-weight: 800;
+  font-size: 0.82rem;
+  box-shadow: 0 3px 0 #8a2a18;
+}
+.manor-soft-cta {
+  border: 2px solid #d49c33;
+  background: #fffdf7;
+  color: #6b440c;
+  border-radius: 13px;
+  padding: 9px 12px;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+
+.manor-basket-flow { display: flex; flex-direction: column; gap: 11px; }
+.manor-basket-meter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 13px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fffdf7 0%, #f9efe0 100%);
+  border: 2px solid #dfd0b2;
+  box-shadow: 0 4px 0 #d1be9a;
+}
+.manor-basket-art {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid #dfd0b2;
+  background: #faf1dc;
+}
+.manor-basket-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.12);
+}
+.manor-basket-copy { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.manor-basket-top { display: flex; justify-content: space-between; font-size: 0.84rem; color: #24332a; }
+.manor-basket-top span { font-size: 0.74rem; color: #67776c; font-weight: 700; }
+.manor-basket-track { height: 9px; border-radius: 999px; background: #e8dcc4; overflow: hidden; }
+.manor-basket-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #48a870 0%, #2c7a52 100%);
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.manor-basket-add { display: flex; gap: 8px; }
+.manor-basket-add input {
+  flex: 1;
+  border: 2px solid #dfd0b2;
+  background: #fffdf7;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  color: #24332a;
+}
+.manor-basket-add button {
+  border: 2px solid #1c5436;
+  background: linear-gradient(180deg, #358c5e 0%, #246b45 100%);
+  color: #fff;
+  border-radius: 14px;
+  padding: 0 16px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 #16422b;
+}
+.manor-pull-dinners {
+  border: 2px dashed #53b078;
+  background: #eefaf2;
+  color: #1f633d;
+  border-radius: 14px;
+  padding: 9px 12px;
+  font-weight: 800;
+  font-size: 0.8rem;
+}
+.manor-toast-pill {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #246b45;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+.manor-aisle-groups { display: flex; flex-direction: column; gap: 10px; }
+.manor-aisle-card {
+  border-radius: 18px;
+  padding: 11px 13px;
+  background: #fffdf7;
+  border: 2px solid #dfd0b2;
+  box-shadow: 0 3px 0 #d1be9a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.manor-aisle-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8c6a3e;
+  margin-bottom: 3px;
+}
+.manor-basket-row { display: flex; align-items: center; gap: 6px; }
+.manor-basket-check {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 6px 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: #24332a;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.manor-basket-check i {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 2px solid #c7b490;
+  background: #fffaf0;
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-size: 0.78rem;
+  color: #fff;
+  flex-shrink: 0;
+}
+.manor-basket-check.is-done i { background: #358c5e; border-color: #246b45; }
+.manor-basket-check.is-done span { text-decoration: line-through; opacity: 0.55; }
+.manor-basket-del {
+  border: 0;
+  background: transparent;
+  color: #9e8d72;
+  font-size: 1.15rem;
+  padding: 4px 8px;
+}
+.manor-empty-scroll {
+  padding: 18px 14px;
+  border-radius: 18px;
+  background: #fffdf7;
+  border: 2px dashed #d5c3a1;
+  text-align: center;
+  color: #67776c;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.manor-manage-drawer { margin-top: 4px; }
+
+/* Carved Wood & Brass Floating Bottom Dock */
+.manor-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: min(368px, calc(100vw - 24px));
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 1fr 1fr 66px 1fr 1fr;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 26px;
+  background: rgba(255, 252, 244, 0.96);
+  border: 2.5px solid #d7c39d;
+  box-shadow: 0 6px 0 #bea477, 0 14px 28px rgba(36, 51, 42, 0.22);
+  backdrop-filter: blur(10px);
+}
+.manor-dock button {
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  color: #6c6257;
+  border-radius: 16px;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.manor-dock button:focus:not(:focus-visible) { outline: none; }
+.manor-dock button:active { transform: scale(0.92); }
+.manor-dock button em { font-style: normal; font-size: 0.66rem; font-weight: 800; }
+.manor-dock button.is-on { background: #e8f6ed; color: #246b45; }
+.manor-dock-hearth {
+  width: 58px;
+  height: 58px;
+  margin: -18px auto 0;
+  border-radius: 50% !important;
+  background: linear-gradient(180deg, #3d9966 0%, #246b45 100%) !important;
+  border: 3px solid #fffdf7 !important;
+  box-shadow: 0 5px 0 #16472d, 0 8px 18px rgba(24, 72, 48, 0.34);
+}
+.manor-dock-hearth.is-on {
+  box-shadow: 0 5px 0 #16472d, 0 0 0 4px rgba(246, 196, 69, 0.44), 0 8px 18px rgba(24, 72, 48, 0.38);
+}
+.manor-dock-badge-wrap { position: relative; display: inline-flex; }
+.manor-dock-badge-wrap b {
+  position: absolute;
+  top: -5px;
+  right: -9px;
+  min-width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background: #d9483b;
+  color: #fff;
+  font-size: 0.62rem;
+  display: grid;
+  place-items: center;
+}
+
+/* ==========================================================================
+   HEARTH MANOR — DARK MODE (Starlit Indigo & Candlelight Hearth)
+   ========================================================================== */
+:root[data-theme="dark"][data-experience="house"] {
+  --ink: #f0f5ee;
+  --soft: #9bb3a6;
+  --paper: #0e181a;
+  --card: #162426;
+  --card-border: #314b4a;
+  --line: #253b3c;
+  --accent: #68d391;
+  background: linear-gradient(180deg, #0a1222 0%, #101e22 50%, #131c1a 100%);
+}
+:root[data-theme="dark"][data-experience="house"] .manor-topbar {
+  background: linear-gradient(180deg, rgba(10, 18, 34, 0.94) 0%, rgba(10, 18, 34, 0.72) 85%, transparent 100%);
+}
+:root[data-theme="dark"][data-experience="house"] .manor-sync-pill,
+:root[data-theme="dark"][data-experience="house"] .manor-crest-title,
+:root[data-theme="dark"][data-experience="house"] .manor-round-btn,
+:root[data-theme="dark"][data-experience="house"] .manor-family-pill,
+:root[data-theme="dark"][data-experience="house"] .manor-day-ribbon,
+:root[data-theme="dark"][data-experience="house"] .manor-aisle-card,
+:root[data-theme="dark"][data-experience="house"] .manor-empty-scroll,
+:root[data-theme="dark"][data-experience="house"] .manor-dock {
+  background: #162426;
+  border-color: #345250;
+  color: #f0f5ee;
+  box-shadow: 0 4px 0 #0a1214;
+}
+:root[data-theme="dark"][data-experience="house"] .manor-diorama,
+:root[data-theme="dark"][data-experience="house"] .manor-room-hero,
+:root[data-theme="dark"][data-experience="house"] .manor-portal {
+  border-color: #3a5956;
+  box-shadow: 0 7px 0 #091012, 0 18px 34px rgba(0, 0, 0, 0.48);
+}
+:root[data-theme="dark"][data-experience="house"] .manor-flame-strip,
+:root[data-theme="dark"][data-experience="house"] .manor-parchment-card,
+:root[data-theme="dark"][data-experience="house"] .manor-basket-meter {
+  background: linear-gradient(180deg, #1b2b2c 0%, #152223 100%);
+  border-color: #3a5753;
+  box-shadow: 0 4px 0 #0b1314;
+}
+:root[data-theme="dark"][data-experience="house"] .manor-parchment-card.is-done {
+  background: linear-gradient(180deg, #152d23 0%, #11241c 100%);
+  border-color: #3d825d;
+}
+:root[data-theme="dark"][data-experience="house"] .manor-flame-copy strong,
+:root[data-theme="dark"][data-experience="house"] .manor-quest-body strong,
+:root[data-theme="dark"][data-experience="house"] .manor-basket-top,
+:root[data-theme="dark"][data-experience="house"] .manor-basket-check,
+:root[data-theme="dark"][data-experience="house"] .manor-day-cell { color: #f0f5ee; }
+:root[data-theme="dark"][data-experience="house"] .manor-flame-copy span,
+:root[data-theme="dark"][data-experience="house"] .manor-quest-dur,
+:root[data-theme="dark"][data-experience="house"] .manor-quest-meta,
+:root[data-theme="dark"][data-experience="house"] .manor-section-head span { color: #9ab5a7; }
+:root[data-theme="dark"][data-experience="house"] .manor-mail-chip {
+  background: #172b3b;
+  border-color: #4281b5;
+  color: #c2e2fa;
+  box-shadow: 0 3px 0 #0b1620;
+}
+:root[data-theme="dark"][data-experience="house"] .manor-oak-tabs { background: #101b1d; border-color: #2b4242; }
+:root[data-theme="dark"][data-experience="house"] .manor-oak-tabs button { color: #96b0a4; }
+:root[data-theme="dark"][data-experience="house"] .manor-oak-tabs button[aria-selected="true"] { background: #1f3334; color: #f0f5ee; box-shadow: 0 3px 0 #0b1314; }
+:root[data-theme="dark"][data-experience="house"] .manor-basket-add input { background: #121e20; border-color: #345250; color: #f0f5ee; }
+:root[data-theme="dark"][data-experience="house"] .manor-dock button { color: #9ab5a7; }
+:root[data-theme="dark"][data-experience="house"] .manor-dock button.is-on { background: #1e3b2e; color: #8be0ad; }
+
+/* ==========================================================================
+   LIVING MICRO-ANIMATIONS (60fps GPU Transforms)
+   ========================================================================== */
+@keyframes manorRoomEnter {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes manorKenBurns {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.045) translate3d(-1.2%, -0.8%, 0); }
+}
+@keyframes manorSmoke {
+  0% { transform: translate(0, 0) scale(0.8); opacity: 0.58; }
+  100% { transform: translate(18px, -28px) scale(1.8); opacity: 0; }
+}
+@keyframes manorFirefly {
+  0%, 100% { transform: translate(0, 0) scale(0.75); opacity: 0.22; }
+  50% { transform: translate(10px, -12px) scale(1.3); opacity: 1; }
+}
+@keyframes manorPinRipple {
+  0% { transform: scale(0.85); opacity: 0.9; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+@keyframes manorSealPop {
+  0% { transform: scale(1.38) rotate(-14deg); }
+  65% { transform: scale(0.9) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes manorStarBurst {
+  0% { transform: translate(0, 0) scale(1.1); opacity: 1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.1); opacity: 0; }
+}
+@keyframes manorPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.82; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .manor-art-layer,
+  .manor-room-hero-img,
+  .manor-wisp,
+  .manor-orb,
+  .manor-pin-ring,
+  .manor-sun-ray,
+  .manor-hearth-flicker { animation: none; }
+}
