@@ -6,7 +6,7 @@ import { eventsOnDate, formatSpan, isDatedWeekly, unscheduledEvents } from '../s
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarEvent, EventSource, ShareScope } from '../types.ts'
-import { Empty, FamilySharePicker, PersonChips, Sheet } from './bits.tsx'
+import { ChevronIcon, Empty, FamilySharePicker, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { MonthGrid } from './MonthGrid.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
@@ -57,55 +57,18 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const waiting = unscheduledEvents(filteredEventsAll)
   return (
     <div className="stack">
-      {people.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <ul className="legend" style={{ padding: '0 0 2px', margin: 0 }}>
-            {people.map((person) => {
-              const selectedPerson = filterPersonId === person.id
-              return (
-                <li key={person.id}>
-                  <button
-                    type="button"
-                    onClick={() => setFilterPersonId(selectedPerson ? null : person.id)}
-                    aria-pressed={selectedPerson}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '4px 10px 4px 5px',
-                      borderRadius: '999px',
-                      border: selectedPerson ? `2px solid ${person.color}` : '1px solid transparent',
-                      background: selectedPerson ? '#fff6df' : 'transparent',
-                      fontWeight: selectedPerson ? 800 : 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <PersonMark person={person} size={34} bob={selectedPerson} />
-                    <span>{person.name}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          {activePerson && (
-            <div className="section-row" style={{ padding: '2px 4px' }}>
-              <span className="meta">
-                Showing <strong>{activePerson.name}&apos;s</strong> plans &amp; dinners
-              </span>
-              <button className="text-btn" type="button" onClick={() => setFilterPersonId(null)}>
-                Show everyone
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', margin: '2px 0 6px' }}>
-        <div className="seg seg-2" role="group" aria-label="Calendar view format" style={{ margin: 0 }}>
+      <PersonFilterBar
+        people={people}
+        value={filterPersonId}
+        onChange={setFilterPersonId}
+        subtitle="plans & dinners"
+      />
+      <div className="week-view-toggle">
+        <div className="seg seg-2" role="group" aria-label="Calendar view format">
           <button
             type="button"
             aria-pressed={viewMode === 'week'}
             onClick={() => setViewMode('week')}
-            style={{ padding: '4px 14px', fontSize: '0.85rem' }}
           >
             Week
           </button>
@@ -113,7 +76,6 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
             type="button"
             aria-pressed={viewMode === 'month'}
             onClick={() => setViewMode('month')}
-            style={{ padding: '4px 14px', fontSize: '0.85rem' }}
           >
             Month
           </button>
@@ -171,16 +133,24 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
           const displayName = person?.name ?? event.personName ?? (isForeign ? 'Family' : 'Everyone')
           return (
             <li key={event.id} className="event-block">
-              <button className="event-open" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
+              <button
+                className="event-open"
+                type="button"
+                style={{ borderLeftColor: fallbackPerson?.color ?? '#d9bfa8' }}
+                onClick={() => setDraft(fromEvent(event, selected))}
+              >
                 <PersonMark person={fallbackPerson} size={34} />
-                <div>
+                <div className="event-copy">
                   <strong>{event.title}</strong>
-                  <span>
+                  <span className="event-meta">
                     {formatSpan(event)} · {displayName}
                     {event.shareScope === 'global' && ' · 🌐'}
                     {(event.shareScope === 'household' || event.shareScope === 'multi') && ' · 👥'}
                   </span>
                 </div>
+                <span className="event-chevron" aria-hidden="true">
+                  <ChevronIcon size={16} />
+                </span>
               </button>
             </li>
           )

@@ -20,27 +20,67 @@ export function TabBar({
 }) {
   return (
     <nav className="tabs" aria-label="Sections">
-      {TABS.map((item) => (
-        <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} onClick={() => onChange(item.id)}>
-          <span className="tab-icon">
-            <Icon name={item.id} />
-            {item.id === 'us' && badge > 0 && <em>{badge > 9 ? '9+' : badge}</em>}
-          </span>
-          {item.label}
-        </button>
-      ))}
+      {TABS.map((item) => {
+        const isActive = tab === item.id
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={isActive ? 'page' : undefined}
+            onClick={() => onChange(item.id)}
+          >
+            <span className="tab-icon">
+              <Icon name={item.id} active={isActive} />
+              {item.id === 'us' && badge > 0 && <em>{badge > 9 ? '9+' : badge}</em>}
+            </span>
+            <span className="tab-label">{item.label}</span>
+          </button>
+        )
+      })}
     </nav>
   )
 }
 
-function Icon({ name }: { name: Tab }) {
-  const common = { viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+function Icon({ name, active }: { name: Tab; active: boolean }) {
+  const common = {
+    viewBox: '0 0 24 24',
+    'aria-hidden': true,
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: active ? 2.15 : 1.75,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+  }
   const paths: Record<Tab, ReactNode> = {
-    today: <path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-8.5z" />,
-    chores: <path d="M5 19c2-6 4-9 7-9s5 3 7 9M8 8l1.2-3M12 7V3M16 8l-1.2-3" />,
-    meals: <path d="M6 10c0 4 2.2 6 6 6s6-2 6-6H6zM8 4v4M12 4v4M16 4v4M12 16v4" />,
-    week: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></>,
-    us: <><circle cx="9" cy="9" r="2.2" /><circle cx="16" cy="10" r="1.8" /><path d="M4.5 18c.6-2.4 2.4-3.6 4.5-3.6S13 15.6 13.6 18M14 14.6c1.4-.3 2.8.2 3.6 1.4.6.9.9 1.6 1 2" /></>,
+    today: <path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5H14.5v-5.5h-5v5.5H5.5A1.5 1.5 0 0 1 4 19v-7.8z" />,
+    chores: (
+      <>
+        <rect x="4" y="4.5" width="16" height="15" rx="3" />
+        <path d="m8.2 10.2 1.6 1.6 3.2-3.3M8.2 15.2h7.6" />
+      </>
+    ),
+    meals: (
+      <>
+        <path d="M6.5 4v6.2a2.5 2.5 0 0 0 5 0V4M9 4v16" />
+        <path d="M16 4v16M16 4c2.4.8 3 3.4 3 6.2V12h-3" />
+      </>
+    ),
+    week: (
+      <>
+        <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+        <path d="M8 3.5v4M16 3.5v4M4 10h16" />
+        <circle cx="9" cy="14.5" r="0.8" fill="currentColor" stroke="none" />
+        <circle cx="12" cy="14.5" r="0.8" fill="currentColor" stroke="none" />
+        <circle cx="15" cy="14.5" r="0.8" fill="currentColor" stroke="none" />
+      </>
+    ),
+    us: (
+      <>
+        <circle cx="9.2" cy="8.5" r="2.6" />
+        <circle cx="16.2" cy="9.8" r="2.1" />
+        <path d="M4.2 19c.6-2.9 2.6-4.4 5-4.4s4.4 1.5 5 4.4M14.6 15.1c1.7-.3 3.4.4 4.3 1.9.5.7.7 1.3.9 2" />
+      </>
+    ),
   }
   return <svg {...common}>{paths[name]}</svg>
 }

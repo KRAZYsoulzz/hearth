@@ -11,26 +11,34 @@ export function WeatherView({ weather }: { weather: WeatherResult | null }) {
   if (!weather || (!weather.available && weather.alerts.length === 0)) return null
   return (
     <section aria-label="Today's weather">
-      <div className="card stack" style={{ gap: '8px' }}>
+      <div className="card weather-card">
         {weather.available && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <span aria-hidden="true" style={{ fontSize: '2rem', lineHeight: 1 }}>{weather.emoji ?? '🌡️'}</span>
-            <div style={{ minWidth: 0 }}>
-              <strong>{weather.condition}</strong>
-              {weather.location && <span className="meta"> · {weather.location}</span>}
-              <div className="meta">
-                {`High ${weather.high}° / Low ${weather.low}°${weather.rainChance !== null ? ` · Rain ${weather.rainChance}%` : ''}`}
+          <div className="weather-row">
+            <span className="weather-icon-badge" aria-hidden="true">{weather.emoji ?? '🌡️'}</span>
+            <div className="weather-copy">
+              {weather.location && <span className="kicker weather-loc">{weather.location}</span>}
+              <strong className="weather-cond">{weather.condition}</strong>
+              <div className="weather-metrics">
+                <span className="weather-temp-pill">
+                  {`High ${weather.high}° · Low ${weather.low}°`}
+                </span>
+                {weather.rainChance !== null && (
+                  <span className="weather-rain-pill">
+                    {`💧 Rain ${weather.rainChance}%`}
+                  </span>
+                )}
               </div>
             </div>
           </div>
         )}
         {weather.alerts.length > 0 && (
-          <ul style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', listStyle: 'none', margin: 0, padding: 0 }}>
+          <ul className="weather-alerts">
             {weather.alerts.map((alert) => (
               <li
                 key={alert.event}
                 title={alert.headline || alert.event}
-                style={{ ...alertTone(alert.severity), borderRadius: '999px', padding: '3px 10px', fontSize: '0.85rem', fontWeight: 700 }}
+                className="weather-alert-pill"
+                style={alertTone(alert.severity)}
               >
                 ⚠️ {alert.event}
               </li>

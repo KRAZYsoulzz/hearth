@@ -6,7 +6,7 @@ import { useHousehold } from '../state/HouseholdContext.tsx'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref, setPersonSyncPref } from '../lib/storage.ts'
 import { addDays, householdDateISO, parseISODate, resolveTimeZone } from '../dates.ts'
-import { FamilySharePicker, Sheet } from './bits.tsx'
+import { ChevronIcon, FamilySharePicker, GearIcon, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 
 const QUICK_PROMPTS = [
@@ -465,12 +465,12 @@ export function UsView({
               className="card us-settings-row"
               onClick={onOpenOptions}
             >
-              <span className="us-settings-icon" aria-hidden="true">⚙️</span>
+              <span className="us-settings-icon" aria-hidden="true"><GearIcon size={19} /></span>
               <span className="us-settings-copy">
                 <strong>Settings &amp; this phone</strong>
                 <span>Notifications, calendar sync &amp; hearth setup</span>
               </span>
-              <span className="us-settings-chevron" aria-hidden="true">›</span>
+              <span className="us-settings-chevron" aria-hidden="true"><ChevronIcon size={18} /></span>
             </button>
           )}
 

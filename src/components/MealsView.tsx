@@ -131,11 +131,12 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                 const items = byAisle.get(aisle)
                 if (!items || items.length === 0) return null
                 return (
-                  <section key={aisle} className="stack" style={{ gap: '6px' }}>
-                    <h3 style={{ fontSize: '0.95rem', color: 'var(--soft)', margin: '2px 0 0' }}>
-                      {AISLE_LABELS[aisle]}
-                    </h3>
-                    <ul className="checks">
+                  <section key={aisle} className="card grocery-card">
+                    <div className="grocery-card-head">
+                      <h3 className="grocery-aisle-title">{AISLE_LABELS[aisle]}</h3>
+                      <span className="grocery-count">{items.length}</span>
+                    </div>
+                    <ul className="checks grocery-list">
                       {items.map((item) => (
                         <GroceryRow
                           key={item.id}
@@ -151,16 +152,14 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               })}
 
               {doneGroceries.length > 0 && (
-                <section className="stack" style={{ gap: '6px' }}>
-                  <div className="section-row">
-                    <h3 style={{ fontSize: '0.95rem', color: 'var(--soft)', margin: 0 }}>
-                      ✓ In the cart ({doneGroceries.length})
-                    </h3>
-                    <button className="text-btn" type="button" onClick={() => api.clearDoneGroceries()}>
+                <section className="card grocery-card is-cart">
+                  <div className="grocery-card-head">
+                    <h3 className="grocery-aisle-title">✓ In the cart ({doneGroceries.length})</h3>
+                    <button className="chore-inline-btn" type="button" onClick={() => api.clearDoneGroceries()}>
                       Clear done
                     </button>
                   </div>
-                  <ul className="checks">
+                  <ul className="checks grocery-list">
                     {doneGroceries.map((item) => (
                       <GroceryRow
                         key={item.id}
@@ -176,17 +175,19 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
             </div>
           ) : (
             <>
-              <ul className="checks">
-                {groceries.map((item) => (
-                  <GroceryRow
-                    key={item.id}
-                    item={item}
-                    onToggle={() => api.toggleGrocery(item.id)}
-                    onUpdate={(name) => api.updateGrocery?.(item.id, name)}
-                    onRemove={() => api.removeGrocery(item.id)}
-                  />
-                ))}
-              </ul>
+              <section className="card grocery-card">
+                <ul className="checks grocery-list">
+                  {groceries.map((item) => (
+                    <GroceryRow
+                      key={item.id}
+                      item={item}
+                      onToggle={() => api.toggleGrocery(item.id)}
+                      onUpdate={(name) => api.updateGrocery?.(item.id, name)}
+                      onRemove={() => api.removeGrocery(item.id)}
+                    />
+                  ))}
+                </ul>
+              </section>
               {doneGroceries.length > 0 && (
                 <button className="btn secondary" type="button" onClick={() => api.clearDoneGroceries()}>
                   Clear done
@@ -240,15 +241,15 @@ function GroceryRow({
   }
 
   return (
-    <li>
-      <label>
+    <li className="grocery-row">
+      <label className="grocery-label">
         <input type="checkbox" checked={item.done} onChange={onToggle} />
         <span className={item.done ? 'struck' : ''}>{item.name}</span>
       </label>
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+      <div className="grocery-row-actions">
         {onUpdate && (
           <button
-            className="text-btn"
+            className="dinner-action-btn"
             type="button"
             onClick={() => { setDraft(item.name); setEditing(true) }}
             aria-label={`Edit ${item.name}`}
@@ -256,7 +257,7 @@ function GroceryRow({
             Edit
           </button>
         )}
-        <button className="text-btn" type="button" onClick={onRemove} aria-label={`Remove ${item.name}`}>
+        <button className="dinner-action-btn is-muted" type="button" onClick={onRemove} aria-label={`Remove ${item.name}`}>
           Remove
         </button>
       </div>

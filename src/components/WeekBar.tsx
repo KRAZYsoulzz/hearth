@@ -1,18 +1,30 @@
 import { WEEKDAY_INITIALS, WEEKDAY_NAMES, formatWeekLabel, weekdayIndex } from '../dates.ts'
+import { ChevronIcon } from './bits.tsx'
 
 export type DayMark = { count: number; done: boolean }
 
 export function WeekBar({ start, selected, today, marks, onSelect, onShift, onToday }: { start: string; selected: string; today: string; marks: Record<string, DayMark | undefined>; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
   const days = Array.from({ length: 7 }, (_, index) => add(start, index))
+  const showingToday = days.includes(today) && selected === today
   return (
-    <div className="week">
+    <div className="card week-card">
       <div className="weekbar">
-        <button className="icon-btn" type="button" aria-label="Previous week" onClick={() => onShift(-1)}>‹</button>
-        <div>
+        <div className="weekbar-title">
           <strong>{formatWeekLabel(start)}</strong>
-          <button className="text-btn" type="button" onClick={onToday}>Today</button>
+          {!showingToday && (
+            <button className="week-today-pill" type="button" onClick={onToday}>
+              Today
+            </button>
+          )}
         </div>
-        <button className="icon-btn" type="button" aria-label="Next week" onClick={() => onShift(1)}>›</button>
+        <div className="weekbar-nav">
+          <button className="nav-circle-btn" type="button" aria-label="Previous week" onClick={() => onShift(-1)}>
+            <ChevronIcon dir="left" size={16} />
+          </button>
+          <button className="nav-circle-btn" type="button" aria-label="Next week" onClick={() => onShift(1)}>
+            <ChevronIcon dir="right" size={16} />
+          </button>
+        </div>
       </div>
       <div className="days" role="tablist" aria-label="Days">
         {days.map((iso) => {
@@ -22,7 +34,9 @@ export function WeekBar({ start, selected, today, marks, onSelect, onShift, onTo
             <button key={iso} type="button" className={`day ${iso === today ? 'is-today' : ''}`} aria-pressed={iso === selected} onClick={() => onSelect(iso)}>
               <span>{WEEKDAY_INITIALS[day]}</span>
               <strong>{Number(iso.slice(-2))}</strong>
-              {mark && mark.count > 0 && <i className={mark.done ? 'done' : ''} />}
+              <span className="day-dot-slot" aria-hidden="true">
+                {mark && mark.count > 0 && <i className={mark.done ? 'done' : ''} />}
+              </span>
               <span className="sr-only">{WEEKDAY_NAMES[day]}</span>
             </button>
           )

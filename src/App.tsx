@@ -19,6 +19,7 @@ import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { resolveTabHash, type MealsSubView, type NavTab, type Tab } from './types.ts'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
+import { GearIcon } from './components/bits.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
 
@@ -336,23 +337,32 @@ function Shell() {
           householdName={data.household.name}
         />
         <header className="top">
-          <div>
-            <p className="brand">Hearth</p>
+          <div className="top-title-group">
+            <p className="brand-line">
+              <span className="brand">Hearth</span>
+              {data.household.name && (
+                <>
+                  <span className="brand-sep" aria-hidden="true">·</span>
+                  <span className="brand-house">{data.household.name}</span>
+                </>
+              )}
+            </p>
             <h1>{tab === 'today' ? greeting() : TITLES[tab]}</h1>
-            <p className="sub">{data.household.name}</p>
           </div>
           <div className="top-actions">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span className="pill">{api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
+            <div className="top-controls">
+              <span className={`pill sync-pill${api.mode === 'local' ? ' is-local' : ''}`}>
+                <i className="sync-dot" aria-hidden="true" />
+                {api.mode === 'local' ? 'On this phone' : 'Synced'}
+              </span>
               <button
-                className="icon-btn"
+                className="header-icon-btn"
                 type="button"
                 onClick={() => setOptionsOpen(true)}
                 aria-label="Options and settings"
                 title="Options and settings"
-                style={{ width: '32px', height: '32px', fontSize: '1rem', display: 'grid', placeItems: 'center' }}
               >
-                ⚙️
+                <GearIcon size={18} />
               </button>
             </div>
             <InstallButton />

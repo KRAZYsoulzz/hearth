@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatMonthYear, monthGridDays, parseISODate } from '../dates.ts'
 import { eventsOnDate } from '../schedule.ts'
 import type { CalendarEvent, Meal, Person } from '../types.ts'
+import { ChevronIcon } from './bits.tsx'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -28,6 +29,8 @@ export function MonthGrid({
   const year = viewDate.getFullYear()
   const month = viewDate.getMonth()
   const days = monthGridDays(year, month)
+  const todayDate = parseISODate(today)
+  const viewingTodayMonth = year === todayDate.getFullYear() && month === todayDate.getMonth() && selected === today
 
   function shiftMonth(dir: -1 | 1) {
     setViewDate(new Date(year, month + dir, 1))
@@ -40,50 +43,39 @@ export function MonthGrid({
   }
 
   return (
-    <div className="card stack" style={{ padding: '12px 14px', gap: '10px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <h3 style={{ margin: 0, fontSize: '1.15rem' }}>{formatMonthYear(viewDate)}</h3>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+    <div className="card month-card">
+      <div className="weekbar">
+        <div className="weekbar-title">
+          <h3 className="month-heading">{formatMonthYear(viewDate)}</h3>
+          {!viewingTodayMonth && (
+            <button className="week-today-pill" type="button" onClick={jumpToCurrent}>
+              Today
+            </button>
+          )}
+        </div>
+        <div className="weekbar-nav">
           <button
-            className="icon-btn"
+            className="nav-circle-btn"
             type="button"
             onClick={() => shiftMonth(-1)}
             aria-label="Previous month"
-            style={{ width: '32px', height: '32px', fontSize: '1.2rem', display: 'grid', placeItems: 'center' }}
           >
-            ‹
+            <ChevronIcon dir="left" size={16} />
           </button>
           <button
-            className="text-btn"
-            type="button"
-            onClick={jumpToCurrent}
-            style={{ fontSize: '0.85rem', padding: '2px 8px' }}
-          >
-            Today
-          </button>
-          <button
-            className="icon-btn"
+            className="nav-circle-btn"
             type="button"
             onClick={() => shiftMonth(1)}
             aria-label="Next month"
-            style={{ width: '32px', height: '32px', fontSize: '1.2rem', display: 'grid', placeItems: 'center' }}
           >
-            ›
+            <ChevronIcon dir="right" size={16} />
           </button>
         </div>
       </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(7, 1fr)',
-          gap: '2px',
-          textAlign: 'center',
-          userSelect: 'none',
-        }}
-      >
+      <div className="month-grid">
         {WEEKDAYS.map((name) => (
-          <div key={name} style={{ fontSize: '0.72rem', fontWeight: 700, opacity: 0.6, padding: '4px 0' }}>
+          <div key={name} className="month-weekday">
             {name}
           </div>
         ))}
@@ -99,76 +91,26 @@ export function MonthGrid({
               key={item.iso}
               type="button"
               onClick={() => onSelect(item.iso)}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'flex-start',
-                padding: '4px 2px 2px',
-                minHeight: '48px',
-                borderRadius: '8px',
-                border: isSelected
-                  ? '2px solid var(--accent, #e07a4c)'
-                  : isToday
-                  ? '2px solid #6a8fce'
-                  : '1px solid transparent',
-                background: isSelected
-                  ? 'rgba(224, 122, 76, 0.12)'
-                  : isToday
-                  ? 'rgba(106, 143, 206, 0.08)'
-                  : 'transparent',
-                opacity: item.currentMonth ? 1 : 0.38,
-                cursor: 'pointer',
-                position: 'relative',
-              }}
+              aria-pressed={isSelected}
+              className={`month-cell${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}${item.currentMonth ? '' : ' is-outside'}`}
             >
-              <span
-                style={{
-                  fontSize: '0.82rem',
-                  fontWeight: isSelected || isToday ? 800 : 500,
-                  color: isToday ? '#6a8fce' : 'inherit',
-                  lineHeight: 1.2,
-                }}
-              >
-                {item.dayNum}
-              </span>
+              <span className="month-day-num">{item.dayNum}</span>
 
-              <div
-                style={{
-                  display: 'flex',
-                  gap: '2px',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginTop: '3px',
-                  flexWrap: 'wrap',
-                  maxWidth: '28px',
-                }}
-              >
+              <div className="month-dots">
                 {hasDinner && (
                   <span
                     title="Dinner planned"
-                    style={{
-                      width: '6px',
-                      height: '6px',
-                      borderRadius: '50%',
-                      background: 'var(--accent, #e07a4c)',
-                      flex: 'none',
-                    }}
+                    className="month-dot is-dinner"
                   />
                 )}
                 {dayEvents.slice(0, 3).map((event) => {
                   const person = people.find((p) => p.id === event.personId)
-                  const dotColor = person?.color || '#555'
+                  const dotColor = person?.color || '#8c7668'
                   return (
                     <span
                       key={event.id}
-                      style={{
-                        width: '5px',
-                        height: '5px',
-                        borderRadius: '50%',
-                        background: dotColor,
-                        flex: 'none',
-                      }}
+                      className="month-dot"
+                      style={{ background: dotColor }}
                     />
                   )
                 })}

@@ -5,7 +5,7 @@ import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safe
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
-import { ChoreCard, DinnerCard, Empty, PersonChips, Sheet } from './bits.tsx'
+import { ChevronIcon, ChoreCard, DinnerCard, Empty, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
 import { PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
 import { WeatherCard } from './WeatherCard.tsx'
@@ -158,48 +158,12 @@ export function TodayView({
 
   return (
     <div className="stack">
-      {people.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <ul className="legend" style={{ padding: '0 0 2px', margin: 0 }}>
-            {people.map((person) => {
-              const selected = filterPersonId === person.id
-              return (
-                <li key={person.id}>
-                  <button
-                    type="button"
-                    onClick={() => setFilterPersonId(selected ? null : person.id)}
-                    aria-pressed={selected}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '4px 10px 4px 5px',
-                      borderRadius: '999px',
-                      border: selected ? `2px solid ${person.color}` : '1px solid transparent',
-                      background: selected ? '#fff6df' : 'transparent',
-                      fontWeight: selected ? 800 : 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <PersonMark person={person} size={34} bob={selected} />
-                    <span>{person.name}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          {activePerson && (
-            <div className="section-row" style={{ padding: '2px 4px' }}>
-              <span className="meta">
-                Showing <strong>{activePerson.name}&apos;s</strong> schedule &amp; tasks
-              </span>
-              <button className="text-btn" type="button" onClick={() => setFilterPersonId(null)}>
-                Show everyone
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <PersonFilterBar
+        people={people}
+        value={filterPersonId}
+        onChange={setFilterPersonId}
+        subtitle="schedule & tasks"
+      />
       <p className="date-line">{formatLong(today)}</p>
       <WeatherCard
         householdId={data.household.id}
@@ -285,15 +249,25 @@ export function TodayView({
           const person = data.people.find((item) => item.id === reminder.personId)
           const overdue = new Date(reminder.dueAt).getTime() < Date.now()
           return (
-            <article key={reminder.id} className={`card reminder ${overdue ? 'is-overdue' : ''}`} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '10px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
-                <div>
-                  <p className="kicker">{overdue ? 'Overdue' : repeatLabel(reminder.repeat)}</p>
-                  <h3>{reminder.body}</h3>
-                  <p className="meta face-line">{formatDue(reminder.dueAt)}{person ? <><PersonMark person={person} size={22} />{person.name}</> : null}</p>
+            <article key={reminder.id} className={`card reminder-card${overdue ? ' is-overdue' : ''}`}>
+              <div className="reminder-top">
+                <div className="reminder-copy">
+                  <span className={`kicker${overdue ? ' is-overdue' : ''}`}>
+                    {overdue ? 'Overdue' : repeatLabel(reminder.repeat)}
+                  </span>
+                  <h3 className="reminder-title">{reminder.body}</h3>
+                  <p className="meta face-line">
+                    {formatDue(reminder.dueAt)}
+                    {person ? (
+                      <>
+                        <PersonMark person={person} size={20} />
+                        {person.name}
+                      </>
+                    ) : null}
+                  </p>
                 </div>
                 <button
-                  className="btn"
+                  className="btn reminder-done-btn"
                   type="button"
                   onClick={() => {
                     api.completeReminder(reminder.id)
@@ -303,12 +277,12 @@ export function TodayView({
                   Done
                 </button>
               </div>
-              <div className="row-actions" style={{ justifyContent: 'flex-start', gap: '8px', borderTop: '1px solid var(--line)', paddingTop: '8px' }}>
-                <span className="kicker" style={{ marginRight: '4px' }}>Snooze:</span>
-                <button className="chip" type="button" onClick={() => handleSnoozeReminder(reminder, '1h')} style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+              <div className="reminder-snooze-row">
+                <span className="kicker">Snooze</span>
+                <button className="chip carried-btn" type="button" onClick={() => handleSnoozeReminder(reminder, '1h')}>
                   +1 hr
                 </button>
-                <button className="chip" type="button" onClick={() => handleSnoozeReminder(reminder, 'tomorrow')} style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+                <button className="chip carried-btn" type="button" onClick={() => handleSnoozeReminder(reminder, 'tomorrow')}>
                   Tomorrow 8am
                 </button>
               </div>
@@ -503,16 +477,24 @@ export function TodayView({
             const displayName = person?.name ?? event.personName ?? (isForeign ? 'Family' : 'Everyone')
             return (
               <li key={event.id} className="event-block">
-                <button className="event-open" type="button" onClick={() => setDraftEvent(fromEvent(event, today))}>
+                <button
+                  className="event-open"
+                  type="button"
+                  style={{ borderLeftColor: fallbackPerson?.color ?? '#d9bfa8' }}
+                  onClick={() => setDraftEvent(fromEvent(event, today))}
+                >
                   <PersonMark person={fallbackPerson} size={34} />
-                  <div>
+                  <div className="event-copy">
                     <strong>{event.title}</strong>
-                    <span>
+                    <span className="event-meta">
                       {formatSpan(event)} · {displayName}
                       {event.shareScope === 'global' && ' · 🌐'}
                       {(event.shareScope === 'household' || event.shareScope === 'multi') && ' · 👥'}
                     </span>
                   </div>
+                  <span className="event-chevron" aria-hidden="true">
+                    <ChevronIcon size={16} />
+                  </span>
                 </button>
               </li>
             )

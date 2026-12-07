@@ -1,8 +1,8 @@
 {
-  "version": "1.4.9",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.4.9",
-  "releaseNotes": "Facelift for Chore and Dinner cards across Today, Chores, and Meals tabs with cleaner spacing, status accents, shared Dinner card styling, fixed 2-column segmented toggles, and horizontal Honey-Do/Grocery add bars.",
+  "version": "1.5.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.5.0",
+  "releaseNotes": "Full Hearth studio UI/UX polish: frosted bottom tab bar with crisp SVG icons, tightened header with live sync dot, animated bottom sheets with drag handle, warm framed Week & Month calendars, Everyone person filter bar, color-striped event cards, upgraded Weather & Reminder cards, aisle-grouped Grocery cards, and cleaner Recipes & Empty states.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "624f9b6992145824dbc016cb2ce628a433a27d82056f0261773c77ba8f9f423f"
+  "checksum": "83c155916d89da8430911ba62c4c88edb53c4bc9f77db87b0ff93a609dfefe7b"
 }

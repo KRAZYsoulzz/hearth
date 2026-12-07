@@ -5,6 +5,43 @@ import { dayPickerLabel } from '../lib/choreDays.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
 import { Face, PersonMark } from './Face.tsx'
 
+export function GearIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  )
+}
+
+export function ChevronIcon({ dir = 'right', size = 16 }: { dir?: 'left' | 'right'; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {dir === 'left' ? <polyline points="15 18 9 12 15 6" /> : <polyline points="9 18 15 12 9 6" />}
+    </svg>
+  )
+}
+
 export function Sheet({ open, title, hideTitle = false, onClose, children }: { open: boolean; title: string; hideTitle?: boolean; onClose: () => void; children: ReactNode }) {
   const onCloseRef = useRef(onClose)
   useEffect(() => {
@@ -39,9 +76,16 @@ export function Sheet({ open, title, hideTitle = false, onClose, children }: { o
   return createPortal(
     <div className="sheet-back" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+        <div className="sheet-handle-wrap" aria-hidden="true">
+          <span className="sheet-handle" />
+        </div>
         <header className={`sheet-head ${hideTitle ? 'sheet-head-minimal' : ''}`}>
           {!hideTitle && <h2>{title}</h2>}
-          <button className="icon-btn" type="button" onClick={onClose} aria-label="Close">×</button>
+          <button className="sheet-close-btn" type="button" onClick={onClose} aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </header>
         <div className="sheet-body">{children}</div>
       </div>
@@ -255,6 +299,62 @@ export function DinnerCard({
 
       {children}
     </article>
+  )
+}
+
+export function PersonFilterBar({
+  people,
+  value,
+  onChange,
+  subtitle,
+}: {
+  people: Person[]
+  value: string | null
+  onChange: (id: string | null) => void
+  subtitle?: string
+}) {
+  if (people.length === 0) return null
+  const active = value ? people.find((p) => p.id === value) ?? null : null
+  return (
+    <div className="person-filter-wrap">
+      <div className="person-filter-bar" role="group" aria-label="Filter by family member">
+        <button
+          type="button"
+          className="person-filter-pill"
+          aria-pressed={!active}
+          onClick={() => onChange(null)}
+        >
+          <Face avatar="hearth" color="#e07a4c" size={22} />
+          <span>Everyone</span>
+        </button>
+        {people.map((person) => {
+          const isSelected = active?.id === person.id
+          return (
+            <button
+              key={person.id}
+              type="button"
+              className="person-filter-pill"
+              aria-pressed={isSelected}
+              style={isSelected ? { borderColor: person.color, background: `${person.color}18` } : undefined}
+              onClick={() => onChange(isSelected ? null : person.id)}
+            >
+              <PersonMark person={person} size={24} bob={isSelected} />
+              <span>{person.name}</span>
+            </button>
+          )
+        })}
+      </div>
+      {active && subtitle && (
+        <div className="person-filter-status">
+          <span className="meta">
+            Showing <strong>{active.name}&apos;s</strong> {subtitle}
+          </span>
+          <button className="chore-inline-btn" type="button" onClick={() => onChange(null)}>
+            Clear
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 

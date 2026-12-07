@@ -35,24 +35,22 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
   const reading = open?.id ? data.recipes.find((recipe) => recipe.id === open.id) ?? null : null
   return (
     <div className="stack">
-      <div className="section-row">
+      <div className="section-row recipe-head-row">
         <h2>Recipe book</h2>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div className="recipe-head-actions">
           <button
-            className="btn"
+            className="btn btn-sm btn-accent"
             type="button"
             onClick={() => setEditingRecipe(null)}
-            style={{ backgroundColor: 'var(--accent)', color: 'white' }}
           >
-            + Add Recipe
+            + Add
           </button>
           <button
-            className="btn"
+            className="btn secondary btn-sm"
             type="button"
             onClick={() => setShowShared(true)}
-            style={{ backgroundColor: 'transparent', color: 'var(--accent)', border: '1px solid var(--accent)' }}
           >
-            Shared Recipes
+            Shared
           </button>
         </div>
       </div>
@@ -175,24 +173,12 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onEdit, onPlan 
   return (
     <div className="stack">
       <div className="section-row" style={{ alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="chips" style={{ alignItems: 'center' }}>
           <FavoriteButton recipe={recipe} />
           <button
             type="button"
             className="chip"
             onClick={() => onEdit(recipe)}
-            style={{
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '999px',
-              border: '1px solid var(--border, #ccc)',
-              background: 'transparent',
-              fontWeight: 500,
-              fontSize: '0.88rem',
-            }}
           >
             ✏️ Edit recipe
           </button>
@@ -201,19 +187,6 @@ function RecipeReader({ recipe, night, planned, nights, onNight, onEdit, onPlan 
             className={`chip ${recipe.isShared ? 'is-on' : ''}`}
             aria-pressed={recipe.isShared}
             onClick={() => api.saveRecipe(recipeFields(recipe, { isShared: !recipe.isShared }))}
-            style={{
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '6px 14px',
-              borderRadius: '999px',
-              border: recipe.isShared ? '1px solid var(--accent, #e07a4c)' : '1px solid var(--border, #ccc)',
-              background: recipe.isShared ? 'var(--accent-tint, rgba(224,122,76,0.12))' : 'transparent',
-              color: recipe.isShared ? 'var(--accent, #e07a4c)' : 'inherit',
-              fontWeight: 500,
-              fontSize: '0.88rem',
-            }}
           >
             {recipe.isShared ? '🌐 Shared with family' : '🌐 Share with family'}
           </button>
