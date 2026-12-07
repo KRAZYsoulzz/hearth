@@ -135,4 +135,33 @@ describe('UsView messages section', () => {
     expect(html).toContain(`id="msg-${targetMsgId}"`)
     expect(html).toContain('bubble-focus')
   })
+
+  it('renders family roster strip, House Pip badge, date dividers, inline speaker picker, and quick prompts', () => {
+    const mockApi = createMockApi({ mode: 'supabase', notice: null })
+    const html = renderToString(
+      <HouseholdContext.Provider value={mockApi}>
+        <UsView active onOpenOptions={() => {}} />
+      </HouseholdContext.Provider>
+    )
+
+    // Compact family roster strip with Add button (no duplicate household title)
+    expect(html).toContain('id="family"')
+    expect(html).toContain('us-family-bar')
+    expect(html).toContain('aria-label="Add person"')
+
+    // House Pip status pill and date divider in chat
+    expect(html).toContain('inbox-bot-pill')
+    expect(html).toContain('House Pip')
+    expect(html).toContain('thread-day-divider')
+
+    // Inline speaker switcher & quick prompt chips in composer
+    expect(html).toContain('aria-label="Posting messages as"')
+    expect(html).toContain('composer-speaker-pill')
+    expect(html).toContain('aria-label="Quick message starters"')
+    expect(html).toContain('Dinner')
+
+    // Slim settings footer and no duplicate sync pill when online
+    expect(html).toContain('Settings &amp; this phone')
+    expect(html).not.toContain('Synced with the family')
+  })
 })
