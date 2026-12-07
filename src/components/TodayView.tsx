@@ -4,13 +4,15 @@ import { dueChoresOn } from '../lib/dueChores.ts'
 import { dueReminders, eventsOnDate, formatSpan, recipeTiming, repeatLabel, safeHttpUrl, visibleNotes } from '../schedule.ts'
 import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { computeUpNext, currentMinutesInZone } from '../lib/upNext.ts'
+import { useExperience } from '../state/ExperienceContext.tsx'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
+import type { Chore, ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
 import { ChevronIcon, ChoreCard, DinnerCard, Empty, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
 import { WeatherCard } from './WeatherCard.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
+import { GlassTodayBento, KitchenTodayHero, OsTodayTimeline, StorybookTodayHero } from './TodayLayouts.tsx'
 import { blank, EventForm, fromEvent, type Draft } from './WeekView.tsx'
 
 export function choresForToday(
@@ -67,6 +69,7 @@ export function TodayView({
   onComposeHandled?: () => void
 }) {
   const api = useHousehold()
+  const { experience } = useExperience()
   const data = api.data
   const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   const [draftEvent, setDraftEvent] = useState<Draft | null>(null)
@@ -143,6 +146,30 @@ export function TodayView({
     recipes: data.recipes,
     nowMinutes: currentMinutesInZone(nowTick, data.household.timezone),
   })
+  const choreMap = new Map<string, Chore>(data.chores.map((c) => [c.id, c]))
+  const heroProps = {
+    today,
+    householdName: data.household.name || 'Hearth',
+    chores,
+    choreMap,
+    doneCount: done,
+    meals,
+    recipes: data.recipes,
+    events,
+    reminders,
+    people,
+    onToggleChoreDone: (instance: ChoreInstance, choreName: string) => {
+      const nextStatus = instance.status === 'done' ? 'todo' : 'done'
+      navigator.vibrate?.(10)
+      api.setInstance(instance.id, { status: nextStatus })
+      if (nextStatus === 'done') onCelebrate(choreName)
+    },
+    onOpenRecipe: (meal: Meal) => setRecipeMeal(meal),
+    onOpenMealsTab: () => onOpen('meals'),
+    onOpenEvent: (event: typeof events[number]) => setDraftEvent(fromEvent(event, today)),
+    onCompleteReminder: (id: string) => api.completeReminder(id),
+    onJump: (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+  }
 
   function handleMoveChoreToToday(yesterdayInstanceId: string, choreId: string, assigneeIds: string[]) {
     if (api.moveInstanceToDate) {
@@ -203,38 +230,44 @@ export function TodayView({
           <ChevronIcon size={15} />
         </button>
       )}
-      <div className="today-glance" role="navigation" aria-label="Today at a glance">
-        <button
-          type="button"
-          className={`glance-tile${chores.length > 0 && done === chores.length ? ' is-complete' : ''}`}
-          onClick={() => document.getElementById('today-chores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        >
-          <span className="glance-kicker">Chores</span>
-          <strong className="glance-value">
-            {chores.length === 0 ? 'All clear' : done === chores.length ? '✓ All done' : `${done} of ${chores.length}`}
-          </strong>
-        </button>
-        <button
-          type="button"
-          className={`glance-tile${meals.length > 0 ? ' is-warm' : ''}`}
-          onClick={() => document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        >
-          <span className="glance-kicker">Dinner</span>
-          <strong className="glance-value">
-            {meals[0]?.title ?? 'Not set'}
-          </strong>
-        </button>
-        <button
-          type="button"
-          className="glance-tile"
-          onClick={() => document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        >
-          <span className="glance-kicker">Plans</span>
-          <strong className="glance-value">
-            {events.length === 0 ? 'Open day' : `${events.length} ${events.length === 1 ? 'plan' : 'plans'}`}
-          </strong>
-        </button>
-      </div>
+      {experience === 'kitchen' && <KitchenTodayHero {...heroProps} />}
+      {experience === 'glass' && <GlassTodayBento {...heroProps} />}
+      {experience === 'os' && <OsTodayTimeline {...heroProps} />}
+      {experience === 'storybook' && <StorybookTodayHero {...heroProps} />}
+      {experience === 'classic' && (
+        <div className="today-glance" role="navigation" aria-label="Today at a glance">
+          <button
+            type="button"
+            className={`glance-tile${chores.length > 0 && done === chores.length ? ' is-complete' : ''}`}
+            onClick={() => document.getElementById('today-chores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            <span className="glance-kicker">Chores</span>
+            <strong className="glance-value">
+              {chores.length === 0 ? 'All clear' : done === chores.length ? '✓ All done' : `${done} of ${chores.length}`}
+            </strong>
+          </button>
+          <button
+            type="button"
+            className={`glance-tile${meals.length > 0 ? ' is-warm' : ''}`}
+            onClick={() => document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            <span className="glance-kicker">Dinner</span>
+            <strong className="glance-value">
+              {meals[0]?.title ?? 'Not set'}
+            </strong>
+          </button>
+          <button
+            type="button"
+            className="glance-tile"
+            onClick={() => document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            <span className="glance-kicker">Plans</span>
+            <strong className="glance-value">
+              {events.length === 0 ? 'Open day' : `${events.length} ${events.length === 1 ? 'plan' : 'plans'}`}
+            </strong>
+          </button>
+        </div>
+      )}
       <WeatherCard
         householdId={data.household.id}
         locationKey={`${data.household.locationName ?? ''}|${data.household.latitude ?? ''}|${data.household.longitude ?? ''}|${data.household.timezone ?? ''}`}

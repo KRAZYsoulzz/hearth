@@ -9,16 +9,22 @@ import '@fontsource/fraunces/latin-700.css'
 import '@fontsource/fredoka/latin-500.css'
 import '@fontsource/fredoka/latin-700.css'
 import './index.css'
+import './styles/experiences.css'
 import App from './App.tsx'
+import { ExperienceProvider } from './state/ExperienceContext.tsx'
 import { notifyReady } from './lib/updater.ts'
 import { startAutoUpdate } from './lib/autoUpdate.ts'
 import { initTheme } from './lib/theme.ts'
+import { applyExperience, getExperiencePref } from './lib/experience.ts'
 
 initTheme()
+applyExperience(getExperiencePref())
 void notifyReady().finally(() => startAutoUpdate())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ExperienceProvider>
+      <App />
+    </ExperienceProvider>
   </StrictMode>,
 )

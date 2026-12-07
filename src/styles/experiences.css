@@ -1,0 +1,1381 @@
+/* ==========================================================================
+   Hearth v2.0.0 — 5 Selectable Full-App Experiences
+   Classic (default in index.css) + Kitchen Table + Glass Hearth + Hearth OS + Storybook
+   Full Light & Cozy Dark Mode support in every experience.
+   ========================================================================== */
+
+/* ===== 0. Visual Style Picker Grid & Mini Thumbnails ===== */
+.style-switch-btn.is-custom {
+  color: var(--accent);
+}
+.exp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.exp-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.exp-card:last-child:nth-child(odd) .exp-thumb {
+  width: 132px;
+  flex: none;
+}
+@media (max-width: 440px) {
+  .top-controls { gap: 5px; }
+  .sync-pill { padding: 4px 8px; font-size: 0.7rem; }
+  .header-icon-btn { width: 33px; height: 33px; }
+}
+.exp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 18px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.exp-card:active { transform: scale(0.97); }
+.exp-card.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2.5px rgba(224, 122, 76, 0.2), 0 8px 18px rgba(90, 52, 28, 0.1);
+}
+.exp-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px 2px;
+}
+.exp-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.exp-card-top strong {
+  font-size: 0.86rem;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.exp-card-badge {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(224, 122, 76, 0.12);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.exp-card.is-active .exp-card-badge {
+  background: var(--accent);
+  color: #fffaf4;
+}
+.exp-card-tag {
+  font-size: 0.72rem;
+  color: var(--soft);
+  line-height: 1.25;
+}
+
+/* Handcrafted miniature wireframes inside Style Picker */
+.exp-thumb {
+  height: 76px;
+  border-radius: 12px;
+  padding: 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+.exp-thumb-classic {
+  background: linear-gradient(180deg, #fff7ec 0%, #f4e2d2 100%);
+}
+.exp-th-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.exp-th-tiles span { height: 16px; border-radius: 5px; background: #fff; border: 1px solid #ecd8c6; }
+.exp-th-tiles span.warm { background: #ffe9d5; border-color: #e6b48c; }
+.exp-th-card { height: 22px; border-radius: 7px; background: #fff; border: 1px solid #ecd8c6; }
+.exp-th-tabbar { height: 10px; border-radius: 4px; background: rgba(255, 255, 255, 0.9); border-top: 1px solid #ecd8c6; }
+
+.exp-thumb-kitchen {
+  background: #f5ecdc;
+  background-image: radial-gradient(rgba(120, 80, 44, 0.14) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+.exp-th-masthead { height: 6px; border-top: 1.5px solid #463224; border-bottom: 1px solid #463224; }
+.exp-th-row { display: grid; grid-template-columns: 1.3fr 1fr; gap: 5px; flex: 1; margin: 5px 0; }
+.exp-th-ticket {
+  background: #fffdf7;
+  border: 1px dashed #c9ae8c;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+}
+.exp-th-stamp {
+  font-size: 0.48rem;
+  font-weight: 900;
+  color: #b8422a;
+  border: 1px solid #b8422a;
+  padding: 1px 3px;
+  border-radius: 2px;
+  transform: rotate(-10deg);
+}
+.exp-th-col { display: flex; flex-direction: column; gap: 4px; }
+.exp-th-note { flex: 1; background: #fffdf7; border: 1px solid #dac5a8; border-radius: 4px; }
+.exp-th-dock { display: flex; justify-content: flex-end; }
+.exp-th-fab {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #d86538;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.exp-thumb-glass {
+  background: linear-gradient(135deg, #ffd8b8 0%, #f7cde0 52%, #c5dcf8 100%);
+}
+.exp-th-bento { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.exp-th-ring-box, .exp-th-glow-box {
+  height: 26px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  display: grid;
+  place-items: center;
+}
+.exp-th-ring {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2.5px solid #e07a4c;
+  border-right-color: rgba(224, 122, 76, 0.25);
+}
+.exp-th-glow-box { background: rgba(255, 240, 224, 0.64); }
+.exp-th-bar-wide {
+  height: 11px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+}
+.exp-th-island {
+  height: 11px;
+  width: 78%;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 2px 6px rgba(90, 52, 28, 0.14);
+}
+
+.exp-thumb-os {
+  background: #f4f3ef;
+  border-color: #d6d3cb;
+}
+.exp-th-ticker { height: 6px; background: #1c1d20; border-radius: 2px; }
+.exp-th-rail { display: flex; gap: 6px; flex: 1; margin: 5px 0; }
+.exp-th-rail-line { width: 2px; background: #c8c4bb; margin-left: 4px; }
+.exp-th-rail-rows { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.exp-th-rail-item { height: 7px; background: #fff; border: 1px solid #d6d3cb; border-radius: 2px; }
+.exp-th-rail-item.accent { border-left: 3px solid #e05a2b; }
+.exp-th-bars { display: flex; align-items: flex-end; gap: 4px; height: 14px; }
+.exp-th-bars i { flex: 1; background: #c8c4bb; border-radius: 1px; display: block; }
+.exp-th-bars i.is-hot { background: #e05a2b; }
+
+.exp-thumb-storybook {
+  background: linear-gradient(180deg, #faf0da 0%, #f1dfb9 100%);
+  border-color: #d8be8e;
+}
+.exp-th-arch {
+  height: 24px;
+  border-radius: 16px 16px 6px 6px;
+  background: #fffaf0;
+  border: 1.5px solid #d2b27c;
+  display: grid;
+  place-items: center;
+}
+.exp-th-flame {
+  width: 9px;
+  height: 11px;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  background: linear-gradient(180deg, #ffcf70 0%, #e07a4c 100%);
+}
+.exp-th-scroll-card {
+  height: 20px;
+  border-radius: 6px;
+  background: #fffbf2;
+  border: 1px solid #d8be8e;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 5px;
+}
+.exp-th-seal {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d89b3c;
+  color: #fff;
+  font-size: 0.45rem;
+  display: grid;
+  place-items: center;
+}
+.exp-th-ribbon { height: 8px; border-radius: 4px; background: #e8cfa0; }
+
+:root[data-theme="dark"] .exp-card { background: #241c17; border-color: var(--line); }
+:root[data-theme="dark"] .exp-card.is-active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(236, 138, 92, 0.28); }
+:root[data-theme="dark"] .exp-card.is-active .exp-card-badge { color: #1a120d; }
+
+
+/* ==========================================================================
+   1. KITCHEN TABLE — Tactile Editorial Craft, Stamps, Tickets & Quick + FAB
+   ========================================================================== */
+:root[data-experience="kitchen"] {
+  --paper: #f6eedf;
+  --card: #fffdf7;
+  --card-border: #dbc7ac;
+  --line: #e2cfb6;
+  --accent: #cc5930;
+  --shadow: 0 2px 0 rgba(78, 48, 24, 0.11), 0 8px 18px rgba(78, 48, 24, 0.06);
+  background:
+    radial-gradient(rgba(116, 78, 44, 0.09) 1px, transparent 1px),
+    linear-gradient(180deg, #f8f1e4 0%, #efe3cf 100%);
+  background-size: 16px 16px, 100% 100%;
+}
+:root[data-experience="kitchen"] .card,
+:root[data-experience="kitchen"] .note,
+:root[data-experience="kitchen"] .banner,
+:root[data-experience="kitchen"] .week,
+:root[data-experience="kitchen"] .inbox-messages-card {
+  border-radius: 14px;
+  border: 1.5px solid var(--card-border);
+  box-shadow: 0 3px 0 rgba(88, 56, 28, 0.1), 0 8px 16px rgba(88, 56, 28, 0.05);
+}
+:root[data-experience="kitchen"] .dinner-card,
+:root[data-experience="kitchen"] .grocery-card,
+:root[data-experience="kitchen"] .pip-card {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: #cca982;
+}
+:root[data-experience="kitchen"] .tabs {
+  background: rgba(252, 247, 238, 0.96);
+  border-top: 2px solid #d5bfa0;
+}
+:root[data-experience="kitchen"] .tabs button[aria-current="page"] .tab-icon {
+  background: #f5e0c8;
+  border: 1px solid #d8ab82;
+  border-radius: 10px;
+}
+
+.kitchen-masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--soft);
+  padding: 5px 2px;
+  margin-bottom: 10px;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--card-border);
+}
+.kitchen-frontpage { display: flex; flex-direction: column; gap: 12px; }
+.kitchen-bento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.kitchen-lead-ticket {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed #cf9c6e;
+  background: linear-gradient(180deg, #fffdf8 0%, #fff3e3 100%);
+  box-shadow: 0 3px 0 rgba(140, 74, 34, 0.14);
+  text-align: left;
+  position: relative;
+  transition: transform 0.12s ease;
+}
+.kitchen-lead-ticket:active { transform: scale(0.98); }
+.kitchen-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #965231;
+  text-transform: uppercase;
+}
+.kitchen-lead-title {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.18rem;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.kitchen-lead-meta { font-size: 0.78rem; font-weight: 700; color: var(--soft); }
+.kitchen-lead-cooks { display: flex; gap: 4px; margin-top: 2px; }
+.kitchen-side-stack { display: flex; flex-direction: column; gap: 10px; }
+.kitchen-slip {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--card-border);
+  background: var(--card);
+  box-shadow: 0 3px 0 rgba(88, 56, 28, 0.1);
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.12s ease;
+}
+.kitchen-slip:active { transform: scale(0.97); }
+.kitchen-big-num {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.28rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.kitchen-mini-stamp {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.58rem;
+  font-weight: 900;
+  color: #2f7a44;
+  border: 1.5px solid #2f7a44;
+  padding: 1px 5px;
+  border-radius: 3px;
+  transform: rotate(-11deg);
+}
+
+/* Kitchen Quick-Stamp Horizontal Chore Deck */
+.kitchen-chore-deck-wrap { display: flex; flex-direction: column; gap: 6px; }
+.kitchen-chore-deck {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  padding: 2px 2px 4px;
+}
+.kitchen-deck-card {
+  flex: none;
+  width: 164px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--card-border);
+  background: var(--card);
+  box-shadow: 0 3px 0 rgba(88, 56, 28, 0.1);
+  text-align: left;
+  transition: transform 0.14s ease;
+}
+.kitchen-deck-card:active { transform: scale(0.96); }
+.kitchen-deck-card strong { font-size: 0.9rem; color: var(--ink); line-height: 1.25; }
+.kitchen-deck-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--soft);
+}
+.kitchen-deck-cta { color: var(--accent); }
+
+/* Kitchen Swipe-to-Stamp Chore Card + Rubber Stamp Seal */
+.kitchen-swipe-shell {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.kitchen-swipe-bg {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #2f7d46 0%, #4b9c62 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.kitchen-swipe-shell .chore-card { position: relative; z-index: 1; }
+:root[data-experience="kitchen"] .chore-card { position: relative; }
+.kitchen-done-stamp {
+  position: absolute;
+  top: 12px;
+  right: 76px;
+  z-index: 2;
+  pointer-events: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #2f7a44;
+  border: 2px solid #2f7a44;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(236, 248, 239, 0.86);
+  transform: rotate(-11deg);
+  animation: stampSlam 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+@keyframes stampSlam {
+  0% { opacity: 0; transform: scale(2.1) rotate(-18deg); }
+  70% { opacity: 1; transform: scale(0.92) rotate(-10deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-11deg); }
+}
+
+/* Kitchen Fridge-Magnet Family Avatars on Us tab */
+:root[data-experience="kitchen"] .us-roster-item:nth-child(odd) .us-avatar-ring { transform: rotate(-3deg); }
+:root[data-experience="kitchen"] .us-roster-item:nth-child(even) .us-avatar-ring { transform: rotate(3deg); }
+:root[data-experience="kitchen"] .us-avatar-ring {
+  border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(88, 56, 28, 0.14);
+}
+
+/* Kitchen Quick-Action + FAB */
+.kitchen-fab-wrap {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--tabbar-clear) + 14px);
+  z-index: 35;
+}
+.kitchen-fab-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(42, 28, 18, 0.26);
+  backdrop-filter: blur(2px);
+  z-index: -1;
+}
+.kitchen-fab-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  border: 2px solid #fff8ef;
+  background: var(--accent);
+  color: #fffaf4;
+  font-size: 1.7rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 0 #943d1d, 0 10px 22px rgba(154, 64, 30, 0.34);
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.kitchen-fab-btn:active { transform: scale(0.92); }
+.kitchen-fab-plus { display: block; line-height: 1; transition: transform 0.2s ease; }
+.kitchen-fab-wrap.is-open .kitchen-fab-plus { transform: rotate(45deg); }
+.kitchen-fab-menu {
+  position: absolute;
+  right: 0;
+  bottom: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 190px;
+}
+.kitchen-fab-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--card-border);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 rgba(88, 56, 28, 0.14), 0 8px 18px rgba(42, 28, 18, 0.14);
+  animation: fabPop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+@keyframes fabPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.kitchen-fab-emoji { font-size: 1.05rem; }
+
+/* Kitchen Table Dark Mode */
+:root[data-theme="dark"][data-experience="kitchen"] {
+  --paper: #191410;
+  --card: #241d17;
+  --card-border: rgba(236, 198, 156, 0.2);
+  --line: rgba(236, 198, 156, 0.15);
+  --accent: #ec7f50;
+  background:
+    radial-gradient(rgba(255, 224, 186, 0.06) 1px, transparent 1px),
+    linear-gradient(180deg, #1b1511 0%, #130f0c 100%);
+  background-size: 16px 16px, 100% 100%;
+}
+:root[data-theme="dark"][data-experience="kitchen"] .kitchen-masthead { border-top-color: rgba(246, 236, 227, 0.55); }
+:root[data-theme="dark"][data-experience="kitchen"] .kitchen-lead-ticket {
+  background: linear-gradient(180deg, #2a211a 0%, #241a13 100%);
+  border-color: rgba(236, 138, 92, 0.42);
+}
+:root[data-theme="dark"][data-experience="kitchen"] .kitchen-kicker { color: #f0a179; }
+:root[data-theme="dark"][data-experience="kitchen"] .kitchen-done-stamp {
+  color: #8ee09e;
+  border-color: #8ee09e;
+  background: rgba(34, 62, 42, 0.88);
+}
+:root[data-theme="dark"][data-experience="kitchen"] .tabs {
+  background: rgba(26, 20, 16, 0.96);
+  border-top-color: rgba(236, 198, 156, 0.22);
+}
+:root[data-theme="dark"][data-experience="kitchen"] .tabs button[aria-current="page"] .tab-icon {
+  background: rgba(236, 127, 80, 0.2);
+  border-color: rgba(236, 127, 80, 0.45);
+}
+:root[data-theme="dark"][data-experience="kitchen"] .kitchen-fab-btn {
+  border-color: #2c221b;
+  box-shadow: 0 4px 0 #8a3f22, 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+
+/* ==========================================================================
+   2. GLASS HEARTH — Spatial Liquid-Glass Bento, Living Aurora & Island Nav
+   ========================================================================== */
+:root[data-experience="glass"] {
+  --card: rgba(255, 255, 255, 0.66);
+  --card-border: rgba(255, 255, 255, 0.78);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --line: rgba(164, 132, 114, 0.22);
+  --shadow: 0 8px 28px rgba(76, 46, 28, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background: linear-gradient(160deg, #fff5ea 0%, #f9e6dc 48%, #e9eef8 100%);
+}
+:root[data-experience="glass"][data-time-mood="morning"] {
+  background: linear-gradient(160deg, #fff4df 0%, #fde4cf 52%, #f4e6f2 100%);
+}
+:root[data-experience="glass"][data-time-mood="evening"],
+:root[data-experience="glass"][data-time-mood="night"] {
+  background: linear-gradient(160deg, #fceee3 0%, #f3dff0 52%, #e3eaf7 100%);
+}
+
+.glass-aurora {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.glass-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(56px);
+  opacity: 0.56;
+  animation: orbDrift 18s ease-in-out infinite alternate;
+}
+.glass-orb.orb-1 {
+  width: 280px;
+  height: 280px;
+  top: -70px;
+  left: -60px;
+  background: radial-gradient(circle, rgba(255, 190, 128, 0.78) 0%, transparent 70%);
+}
+.glass-orb.orb-2 {
+  width: 260px;
+  height: 260px;
+  top: 24%;
+  right: -80px;
+  background: radial-gradient(circle, rgba(242, 162, 196, 0.62) 0%, transparent 70%);
+  animation-delay: -6s;
+}
+.glass-orb.orb-3 {
+  width: 300px;
+  height: 300px;
+  bottom: 6%;
+  left: 10%;
+  background: radial-gradient(circle, rgba(154, 198, 246, 0.52) 0%, transparent 70%);
+  animation-delay: -11s;
+}
+@keyframes orbDrift {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(18px, -16px) scale(1.08); }
+}
+
+:root[data-experience="glass"] .scroll { position: relative; z-index: 1; padding-bottom: calc(var(--tabbar-clear) + 34px); }
+:root[data-experience="glass"] .app.is-chat-layout .scroll { padding-bottom: calc(var(--tabbar-clear) + 22px); }
+:root[data-experience="glass"] .card,
+:root[data-experience="glass"] .note,
+:root[data-experience="glass"] .banner,
+:root[data-experience="glass"] .week,
+:root[data-experience="glass"] .inbox-messages-card,
+:root[data-experience="glass"] .week-pulse-pill {
+  border-radius: 26px;
+  background: var(--card);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow);
+}
+:root[data-experience="glass"] .chore-card.is-done {
+  background: rgba(226, 248, 232, 0.72);
+  border-color: rgba(114, 192, 128, 0.55);
+}
+
+/* Floating Morphing Glass Island Nav */
+:root[data-experience="glass"] .tabs {
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  border-radius: 999px;
+  padding: 5px 8px;
+  background: rgba(255, 255, 255, 0.74);
+  -webkit-backdrop-filter: blur(26px) saturate(175%);
+  backdrop-filter: blur(26px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 12px 32px rgba(72, 42, 24, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+:root[data-experience="glass"] .tabs button {
+  min-height: 48px;
+  border-radius: 999px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease;
+}
+:root[data-experience="glass"] .tabs button[aria-current="page"] {
+  background: rgba(224, 122, 76, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(224, 122, 76, 0.32);
+}
+:root[data-experience="glass"] .tabs button[aria-current="page"] .tab-icon {
+  background: transparent;
+  transform: translateY(-1px) scale(1.06);
+}
+
+/* Glass Today 2-Column Spatial Bento */
+.glass-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.glass-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.68);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow: 0 10px 26px rgba(78, 46, 26, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  text-align: left;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.glass-tile:active { transform: scale(0.97); }
+.glass-tile-dinner {
+  background: linear-gradient(145deg, rgba(255, 246, 236, 0.82) 0%, rgba(255, 228, 204, 0.68) 100%);
+  border-color: rgba(255, 224, 198, 0.92);
+}
+.glass-tile-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  padding: 12px 16px;
+}
+.glass-ring-wrap { position: relative; width: 56px; height: 56px; display: grid; place-items: center; }
+.glass-ring-bg { stroke: rgba(140, 104, 82, 0.16); }
+.glass-ring-fill {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.glass-ring-fill.is-done { stroke: var(--leaf); }
+.glass-ring-pct {
+  position: absolute;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.glass-dinner-emoji {
+  width: 44px;
+  height: 44px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  display: grid;
+  place-items: center;
+  font-size: 1.45rem;
+}
+.glass-tile-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; width: 100%; }
+.glass-kicker {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--soft);
+}
+.glass-tile-copy strong,
+.glass-tile-wide strong {
+  font-size: 0.96rem;
+  color: var(--ink);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Glass Horizontal Snap-Scroll 7-Day Dinner Carousel */
+.glass-dinner-carousel-wrap { display: flex; flex-direction: column; gap: 8px; }
+.glass-dinner-carousel {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 4px 2px 8px;
+}
+.glass-dinner-slide {
+  flex: none;
+  width: 146px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 13px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.66);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  backdrop-filter: blur(20px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  box-shadow: 0 8px 20px rgba(78, 46, 26, 0.08);
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.glass-dinner-slide:active { transform: scale(0.96); }
+.glass-dinner-slide.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(224, 122, 76, 0.22), 0 10px 24px rgba(224, 122, 76, 0.16);
+}
+.glass-slide-day {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--soft);
+}
+.glass-slide-day em {
+  font-style: normal;
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+}
+.glass-slide-emoji {
+  width: 38px;
+  height: 38px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.75);
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+}
+.glass-slide-title {
+  font-size: 0.88rem;
+  color: var(--ink);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.glass-slide-meta { font-size: 0.72rem; font-weight: 700; color: var(--soft); margin-top: auto; }
+
+/* Glass Hearth Dark Mode */
+:root[data-theme="dark"][data-experience="glass"] {
+  --card: rgba(30, 25, 32, 0.66);
+  --card-border: rgba(255, 232, 214, 0.15);
+  --card-highlight: inset 0 1px 0 rgba(255, 236, 220, 0.12);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 236, 220, 0.1);
+  background: linear-gradient(160deg, #13111a 0%, #1c1419 52%, #121620 100%);
+}
+:root[data-theme="dark"][data-experience="glass"] .glass-orb { opacity: 0.34; }
+:root[data-theme="dark"][data-experience="glass"] .chore-card.is-done {
+  background: rgba(30, 56, 40, 0.74);
+  border-color: rgba(109, 184, 122, 0.44);
+}
+:root[data-theme="dark"][data-experience="glass"] .glass-tile,
+:root[data-theme="dark"][data-experience="glass"] .glass-dinner-slide {
+  background: rgba(34, 28, 36, 0.68);
+  border-color: rgba(255, 232, 214, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 236, 220, 0.1);
+}
+:root[data-theme="dark"][data-experience="glass"] .glass-tile-dinner {
+  background: linear-gradient(145deg, rgba(56, 38, 30, 0.76) 0%, rgba(36, 26, 24, 0.72) 100%);
+  border-color: rgba(236, 138, 92, 0.34);
+}
+:root[data-theme="dark"][data-experience="glass"] .glass-dinner-emoji,
+:root[data-theme="dark"][data-experience="glass"] .glass-slide-emoji { background: rgba(255, 255, 255, 0.08); }
+:root[data-theme="dark"][data-experience="glass"] .glass-ring-bg { stroke: rgba(255, 222, 194, 0.16); }
+:root[data-theme="dark"][data-experience="glass"] .tabs {
+  background: rgba(24, 20, 26, 0.78);
+  border-color: rgba(255, 232, 214, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+
+
+/* ==========================================================================
+   3. HEARTH OS — Swiss Studio / Things 3 Precision Timeline & Switches
+   ========================================================================== */
+:root[data-experience="os"] {
+  --paper: #f4f3ef;
+  --card: #ffffff;
+  --card-border: #dad7cf;
+  --card-highlight: none;
+  --line: #e4e1d9;
+  --ink: #17181c;
+  --soft: #63666f;
+  --accent: #e05a2b;
+  --leaf: #2a8a52;
+  --shadow: 0 1px 2px rgba(20, 22, 28, 0.05);
+  background: #f4f3ef;
+}
+:root[data-experience="os"] h1,
+:root[data-experience="os"] h2,
+:root[data-experience="os"] .brand {
+  font-family: Nunito, system-ui, -apple-system, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+:root[data-experience="os"] .card,
+:root[data-experience="os"] .note,
+:root[data-experience="os"] .banner,
+:root[data-experience="os"] .week,
+:root[data-experience="os"] .inbox-messages-card,
+:root[data-experience="os"] .weather-card,
+:root[data-experience="os"] .dinner-card,
+:root[data-experience="os"] .pip-card {
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  box-shadow: none;
+}
+:root[data-experience="os"] .btn,
+:root[data-experience="os"] .chip,
+:root[data-experience="os"] .seg,
+:root[data-experience="os"] .seg button {
+  border-radius: 8px;
+}
+:root[data-experience="os"] .tabs {
+  background: #faf9f6;
+  border-top: 1px solid #d5d2ca;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+:root[data-experience="os"] .tabs button { position: relative; border-radius: 0; }
+:root[data-experience="os"] .tabs button[aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 18%;
+  right: 18%;
+  height: 2.5px;
+  background: var(--accent);
+}
+:root[data-experience="os"] .tabs button[aria-current="page"] .tab-icon { background: transparent; }
+
+/* Live Telemetry Strip */
+.os-telemetry-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: #17181c;
+  color: #e8e6e0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.os-telemetry-strip i { font-style: normal; opacity: 0.38; }
+.os-telemetry-strip .is-accent { color: #ff8c5c; }
+
+/* Unified Chronological Timeline */
+.os-timeline-card,
+.os-barchart-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.os-timeline-head,
+.os-barchart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.os-mono-kicker,
+.os-mono-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  color: var(--soft);
+}
+.os-mono-count { color: var(--ink); }
+.os-timeline-empty {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.74rem;
+  color: var(--soft);
+  padding: 8px 0;
+}
+.os-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.os-tl-row {
+  display: grid;
+  grid-template-columns: 62px 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.os-tl-row:last-child { border-bottom: 0; }
+.os-tl-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.os-tl-rail {
+  display: grid;
+  place-items: center;
+  position: relative;
+  height: 100%;
+}
+.os-tl-node {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--soft);
+  background: var(--card);
+}
+.os-tl-row.is-dinner .os-tl-node { border-color: var(--accent); background: var(--accent); }
+.os-tl-row.is-event .os-tl-node { border-color: #2f6f9f; }
+.os-tl-row.is-done .os-tl-node { border-color: var(--leaf); background: var(--leaf); }
+.os-tl-main { display: flex; flex-direction: column; min-width: 0; }
+.os-tl-main strong {
+  font-size: 0.9rem;
+  color: var(--ink);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.os-tl-row.is-done .os-tl-main strong { text-decoration: line-through; color: var(--soft); }
+.os-tl-main span { font-size: 0.72rem; color: var(--soft); }
+.os-tl-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--card-border);
+  background: transparent;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+/* Tactile Mechanical Switch */
+.os-switch {
+  width: 44px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1.5px solid var(--card-border);
+  background: #e7e4dc;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  flex: none;
+}
+.os-switch i {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transform: translateX(0);
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.os-switch.is-on {
+  background: var(--leaf);
+  border-color: var(--leaf);
+}
+.os-switch.is-on i { transform: translateX(19px); }
+
+/* Hearth OS High-Density Chore Row */
+.os-chore-row { padding: 11px 12px !important; }
+.os-chore-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.os-chore-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.os-chore-title-line { display: flex; align-items: baseline; gap: 8px; }
+.os-chore-dur {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--soft);
+}
+.os-chore-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.74rem;
+  color: var(--soft);
+}
+.os-who-chip,
+.os-doing-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--card-border);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.os-doing-chip.is-on {
+  border-color: #d89b3c;
+  color: #9e6416;
+  background: #fff6e4;
+}
+.os-remove-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 0.72rem;
+  color: var(--soft);
+  text-decoration: underline;
+}
+
+/* Hearth OS Vertical 7-Day Bar Chart */
+.os-barchart-cols {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+  height: 76px;
+}
+.os-bar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  padding: 2px 0 0;
+}
+.os-bar-track {
+  width: 100%;
+  flex: 1;
+  border-radius: 4px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: 2px;
+}
+.os-bar-fill {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+  transition: height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.os-bar-fill.is-done { background: var(--leaf); }
+.os-bar-lbl {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--soft);
+}
+.os-bar-col.is-selected .os-bar-track { border-color: var(--ink); }
+.os-bar-col.is-today .os-bar-lbl { color: var(--accent); }
+
+/* Hearth OS Dark Mode */
+:root[data-theme="dark"][data-experience="os"] {
+  --paper: #111215;
+  --card: #191b20;
+  --card-border: #2c3038;
+  --line: #252930;
+  --ink: #f1f2f5;
+  --soft: #969ba6;
+  --accent: #ff6b38;
+  --leaf: #4dc47c;
+  background: #111215;
+}
+:root[data-theme="dark"][data-experience="os"] .os-telemetry-strip {
+  background: #1f2229;
+  border: 1px solid #2e333d;
+}
+:root[data-theme="dark"][data-experience="os"] .os-switch { background: #262a32; border-color: #3a3f4a; }
+:root[data-theme="dark"][data-experience="os"] .os-switch i { background: #f1f2f5; }
+:root[data-theme="dark"][data-experience="os"] .os-switch.is-on { background: var(--leaf); border-color: var(--leaf); }
+:root[data-theme="dark"][data-experience="os"] .os-doing-chip.is-on {
+  background: rgba(235, 174, 72, 0.16);
+  color: #f6c978;
+}
+:root[data-theme="dark"][data-experience="os"] .tabs {
+  background: #15171c;
+  border-top-color: #2c3038;
+}
+:root[data-theme="dark"][data-experience="os"] .os-bar-col.is-selected .os-bar-track { border-color: #f1f2f5; }
+
+
+/* ==========================================================================
+   4. STORYBOOK HEARTH — Arched Parchment, Quests, Wax Seals & Hearth Fire
+   ========================================================================== */
+:root[data-experience="storybook"] {
+  --paper: #faf1df;
+  --card: #fffaf0;
+  --card-border: #dfc79e;
+  --line: #e7d4b3;
+  --accent: #c86432;
+  --sun: #e6a93c;
+  --leaf: #4f8c5a;
+  --shadow: 0 4px 18px rgba(102, 68, 30, 0.08);
+  background:
+    radial-gradient(620px 340px at 50% -8%, rgba(255, 214, 134, 0.45) 0%, transparent 65%),
+    linear-gradient(180deg, #fcf4e4 0%, #f1e1c4 100%);
+}
+:root[data-experience="storybook"] .card,
+:root[data-experience="storybook"] .note,
+:root[data-experience="storybook"] .week,
+:root[data-experience="storybook"] .inbox-messages-card,
+:root[data-experience="storybook"] .pip-card {
+  border-radius: 22px;
+  border: 1.5px solid var(--card-border);
+  outline: 1px solid rgba(206, 172, 118, 0.28);
+  outline-offset: -5px;
+}
+:root[data-experience="storybook"] .dinner-card,
+:root[data-experience="storybook"] .pip-card {
+  border-radius: 30px 30px 22px 22px;
+}
+:root[data-experience="storybook"] .tabs {
+  background: linear-gradient(180deg, rgba(255, 250, 240, 0.94) 0%, rgba(246, 232, 206, 0.98) 100%);
+  border-top: 1.5px solid #dec394;
+}
+:root[data-experience="storybook"] .tabs button[aria-current="page"] .tab-icon {
+  background: radial-gradient(circle, rgba(242, 184, 92, 0.35) 0%, rgba(200, 100, 50, 0.14) 100%);
+  box-shadow: 0 0 12px rgba(230, 169, 60, 0.34);
+}
+:root[data-experience="storybook"] .us-avatar-ring {
+  border-width: 3px;
+  box-shadow: 0 0 0 2px rgba(214, 172, 104, 0.38), 0 4px 10px rgba(102, 68, 30, 0.12);
+}
+:root[data-experience="storybook"] .us-avatar-ring.is-add {
+  border-width: 2px;
+  box-shadow: none;
+}
+
+.storybook-chapter-kicker {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #9e6530;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.storybook-flourish {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c59858;
+  margin: -4px 0 10px;
+}
+.storybook-rule { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #d8b987, transparent); }
+
+/* Storybook Arched Lantern Opening Card */
+.sb-hero-stack { display: flex; flex-direction: column; gap: 10px; }
+.sb-arch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 18px 16px 16px;
+  border-radius: 42px 42px 22px 22px;
+  background: linear-gradient(180deg, #fffdf7 0%, #fbf0da 100%);
+  border: 1.5px solid #dcc092;
+  outline: 1px solid rgba(206, 172, 118, 0.32);
+  outline-offset: -5px;
+  box-shadow: 0 10px 26px rgba(112, 74, 30, 0.1);
+}
+.sb-lantern-emblem {
+  color: #d68a38;
+  animation: flameFlicker 3.2s ease-in-out infinite;
+}
+@keyframes flameFlicker {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.06) translateY(-1.5px); }
+}
+.sb-mood-line {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sb-hero-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+.sb-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #dec499;
+  background: #fffdf8;
+  color: var(--ink);
+  font-size: 0.78rem;
+  transition: transform 0.14s ease;
+}
+.sb-pill:active { transform: scale(0.96); }
+.sb-pill.is-warm {
+  background: #fff2df;
+  border-color: #dfa66c;
+}
+.sb-fire-bar {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #efe0c4;
+  overflow: hidden;
+}
+.sb-fire-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e07a4c 0%, #f0b84e 100%);
+  transition: width 0.35s ease;
+}
+
+/* Storybook Hearth Fire Meter on Chores */
+.sb-hearth-meter {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #fffbf2 0%, #f9ecd4 100%);
+  border: 1.5px solid #dec394;
+}
+.sb-hearth-flame-wrap {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  animation: flameFlicker 2.8s ease-in-out infinite;
+}
+.sb-hearth-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.sb-hearth-copy strong { font-family: Fraunces, Georgia, serif; font-size: 0.92rem; color: var(--ink); }
+
+/* Storybook Wax Seal on Completed Quest */
+.sb-wax-seal {
+  position: absolute;
+  top: -8px;
+  right: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f5cc6c 0%, #cf8f2a 100%);
+  color: #fffaf0;
+  font-size: 0.85rem;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 10px rgba(164, 108, 24, 0.34);
+  animation: stampSlam 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+:root[data-experience="storybook"] .chore-card { position: relative; }
+
+/* Storybook Dark Mode (Candlelit Study) */
+:root[data-theme="dark"][data-experience="storybook"] {
+  --paper: #19130d;
+  --card: #241b13;
+  --card-border: rgba(230, 184, 112, 0.28);
+  --line: rgba(230, 184, 112, 0.16);
+  --accent: #ec9256;
+  background:
+    radial-gradient(620px 340px at 50% -8%, rgba(226, 152, 68, 0.2) 0%, transparent 65%),
+    linear-gradient(180deg, #1b140e 0%, #120d09 100%);
+}
+:root[data-theme="dark"][data-experience="storybook"] .storybook-chapter-kicker { color: #e8b86b; }
+:root[data-theme="dark"][data-experience="storybook"] .sb-arch-card,
+:root[data-theme="dark"][data-experience="storybook"] .sb-hearth-meter {
+  background: linear-gradient(180deg, #2a2016 0%, #221911 100%);
+  border-color: rgba(230, 184, 112, 0.34);
+}
+:root[data-theme="dark"][data-experience="storybook"] .sb-pill {
+  background: #1d150f;
+  border-color: rgba(230, 184, 112, 0.28);
+}
+:root[data-theme="dark"][data-experience="storybook"] .sb-pill.is-warm {
+  background: rgba(236, 146, 86, 0.16);
+  border-color: rgba(236, 146, 86, 0.42);
+}
+:root[data-theme="dark"][data-experience="storybook"] .sb-fire-bar { background: #34271b; }
+:root[data-theme="dark"][data-experience="storybook"] .tabs {
+  background: linear-gradient(180deg, rgba(28, 21, 15, 0.94) 0%, rgba(20, 15, 10, 0.98) 100%);
+  border-top-color: rgba(230, 184, 112, 0.28);
+}
+
+/* Desktop refinements for all experiences */
+@media (min-width: 960px) {
+  :root[data-experience="glass"] .tabs {
+    position: static;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    border-radius: 26px;
+    margin: 14px 0 14px 14px;
+    height: fit-content;
+  }
+  .kitchen-fab-wrap {
+    right: 28px;
+    bottom: 28px;
+  }
+}

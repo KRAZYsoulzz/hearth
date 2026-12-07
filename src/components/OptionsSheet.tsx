@@ -21,6 +21,7 @@ import {
   type VersionStatus,
 } from '../lib/updater.ts'
 import { ChevronIcon, PersonChips, Sheet } from './bits.tsx'
+import { ExperienceGrid } from './ExperiencePicker.tsx'
 import { repairHouseholdBot } from '../lib/botRepair.ts'
 import { buildBotSetupGuide } from '../lib/botPrompt.ts'
 import { COMMON_TIMEZONES, resolveTimeZone } from '../dates.ts'
@@ -454,6 +455,8 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
               </button>
             ))}
           </div>
+          <p className="kicker" style={{ marginTop: '6px' }}>App style &amp; layout</p>
+          <ExperienceGrid />
         </section>
 
         {/* 1. Push Notifications Section */}

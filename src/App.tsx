@@ -12,11 +12,16 @@ import { TabBar } from './components/TabBar.tsx'
 import { TodayView } from './components/TodayView.tsx'
 import { UsView } from './components/UsView.tsx'
 import { WeekView } from './components/WeekView.tsx'
-import { addDays, greeting, householdDateISO, sundayOnOrBefore } from './dates.ts'
+import { addDays, formatClock, formatMonthDay, greeting, householdDateISO, sundayOnOrBefore } from './dates.ts'
+import { dueChoresOn } from './lib/dueChores.ts'
+import { filterHiddenEvents } from './lib/hiddenEvents.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
-import { dueReminders } from './schedule.ts'
+import { dueReminders, eventsOnDate } from './schedule.ts'
+import { useExperience } from './state/ExperienceContext.tsx'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { resolveTabHash, type MealsSubView, type NavTab, type Tab } from './types.ts'
+import { ExperienceSheet, PaletteIcon } from './components/ExperiencePicker.tsx'
+import { QuickActionFab } from './components/QuickActionFab.tsx'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { GearIcon } from './components/bits.tsx'
@@ -31,6 +36,16 @@ const TITLES: Record<Tab, string> = {
   us: 'Us',
 }
 
+const CHAPTERS: Record<Tab, { num: string; title: string }> = {
+  today: { num: 'Chapter I', title: 'Today' },
+  chores: { num: 'Chapter II', title: 'Daily Quests' },
+  meals: { num: 'Chapter III', title: 'Kitchen & Feast' },
+  week: { num: 'Chapter IV', title: 'The Almanac' },
+  us: { num: 'Chapter V', title: 'Hearth Parlor' },
+}
+
+const TAB_ORDER: Tab[] = ['today', 'chores', 'meals', 'week', 'us']
+
 export default function App() {
   return (
     <HouseholdProvider>
@@ -41,6 +56,7 @@ export default function App() {
 
 function Shell() {
   const api = useHousehold()
+  const { experience } = useExperience()
   const householdTz = api.data?.household.timezone
   const [today, setToday] = useState(() => householdDateISO(new Date(), householdTz))
   const todayRef = useRef(today)
@@ -58,6 +74,8 @@ function Shell() {
   const [focusMessageId, setFocusMessageId] = useState<string | null>(initialRoute.messageId ?? null)
   const [carry, setCarry] = useState(() => window.location.hash === '#carry')
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [styleOpen, setStyleOpen] = useState(false)
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null)
   const [weekStart, setWeekStart] = useState(() => sundayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
   const [announce, setAnnounce] = useState('')
@@ -346,27 +364,80 @@ function Shell() {
   const badge = data.messages.filter((message) => message.status === 'new').length + reminderCount
   const weekProps = { weekStart, selected, today, onSelect: setSelected, onShift: shiftWeek, onToday: jumpToday }
 
+  const todayChoresList = dueChoresOn(data, today).instances
+  const todayChoresDone = todayChoresList.filter((i) => i.status === 'done').length
+  const todayEventsCount = filterHiddenEvents(eventsOnDate(data.events, today)).length
+  const tonightMeal = data.meals.find((m) => m.date === today) ?? null
+
+  const onGlassTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (experience !== 'glass' || carry || e.touches.length !== 1) return
+    const target = e.target as HTMLElement | null
+    if (target?.closest('.week, .glass-dinner-carousel, .us-roster, .person-filter-bar, .chips, .filters, .kitchen-chore-deck, input, textarea, button')) {
+      swipeStartRef.current = null
+      return
+    }
+    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+  }
+
+  const onGlassTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (experience !== 'glass' || !swipeStartRef.current || e.changedTouches.length !== 1) return
+    const dx = e.changedTouches[0].clientX - swipeStartRef.current.x
+    const dy = e.changedTouches[0].clientY - swipeStartRef.current.y
+    swipeStartRef.current = null
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.6) return
+    const idx = TAB_ORDER.indexOf(tab)
+    if (idx < 0) return
+    const nextIdx = dx < 0 ? idx + 1 : idx - 1
+    if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) {
+      navigator.vibrate?.(6)
+      selectTab(TAB_ORDER[nextIdx])
+    }
+  }
+
   return (
-    <div className={`app${tab === 'us' && !carry ? ' is-chat-layout' : ''}`}>
+    <div className={`app exp-${experience}${tab === 'us' && !carry ? ' is-chat-layout' : ''}`}>
+      {experience === 'glass' && (
+        <div className="glass-aurora" aria-hidden="true">
+          <span className="glass-orb orb-1" />
+          <span className="glass-orb orb-2" />
+          <span className="glass-orb orb-3" />
+        </div>
+      )}
       <TabBar tab={tab} badge={badge} onChange={selectTab} />
-      <div className="scroll">
+      <div className="scroll" onTouchStart={onGlassTouchStart} onTouchEnd={onGlassTouchEnd}>
         <HilltopBanner
           householdId={data.household.id}
           bannerPhotoPath={data.household.bannerPhotoPath}
           householdName={data.household.name}
         />
+        {experience === 'kitchen' && (
+          <div className="kitchen-masthead" aria-hidden="true">
+            <span>EDITION · {formatMonthDay(today).toUpperCase()}</span>
+            <span>{data.household.name || 'HOME EDITION'}</span>
+          </div>
+        )}
         <header className="top">
           <div className="top-title-group">
-            <p className="brand-line">
-              <span className="brand">Hearth</span>
-              {data.household.name && (
-                <>
-                  <span className="brand-sep" aria-hidden="true">·</span>
-                  <span className="brand-house">{data.household.name}</span>
-                </>
-              )}
-            </p>
-            <h1>{tab === 'today' ? greeting() : TITLES[tab]}</h1>
+            {experience === 'storybook' ? (
+              <p className="storybook-chapter-kicker">
+                <span>✦</span> {CHAPTERS[tab].num} <span>✦</span>
+              </p>
+            ) : (
+              <p className="brand-line">
+                <span className="brand">Hearth</span>
+                {data.household.name && (
+                  <>
+                    <span className="brand-sep" aria-hidden="true">·</span>
+                    <span className="brand-house">{data.household.name}</span>
+                  </>
+                )}
+              </p>
+            )}
+            <h1>
+              {experience === 'storybook'
+                ? (tab === 'today' ? greeting() : CHAPTERS[tab].title)
+                : (tab === 'today' ? greeting() : TITLES[tab])}
+            </h1>
           </div>
           <div className="top-actions">
             <div className="top-controls">
@@ -388,6 +459,15 @@ function Shell() {
                 <span>{refreshing ? 'Syncing…' : api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
               </button>
               <button
+                className={`header-icon-btn style-switch-btn${experience !== 'classic' ? ' is-custom' : ''}`}
+                type="button"
+                onClick={() => setStyleOpen(true)}
+                aria-label="Switch app style and layout"
+                title="Switch app style"
+              >
+                <PaletteIcon size={17} />
+              </button>
+              <button
                 className="header-icon-btn"
                 type="button"
                 onClick={() => setOptionsOpen(true)}
@@ -400,6 +480,30 @@ function Shell() {
             <InstallButton />
           </div>
         </header>
+        {experience === 'os' && (
+          <div className="os-telemetry-strip" aria-label="Live household status">
+            <span>{formatMonthDay(today).toUpperCase()}</span>
+            <i>/</i>
+            <span>CHORES {todayChoresDone}/{todayChoresList.length}</span>
+            <i>/</i>
+            <span>PLANS {todayEventsCount}</span>
+            {tonightMeal && (
+              <>
+                <i>/</i>
+                <span className="is-accent">{tonightMeal.dinnerTime ? formatClock(tonightMeal.dinnerTime) : 'DINNER SET'}</span>
+              </>
+            )}
+          </div>
+        )}
+        {experience === 'storybook' && tab !== 'us' && (
+          <div className="storybook-flourish" aria-hidden="true">
+            <span className="storybook-rule" />
+            <svg width="26" height="12" viewBox="0 0 26 12" fill="none">
+              <path d="M2 6c4-4 7-4 11 0 4-4 7-4 11 0-4 4-7 4-11 0-4 4-7 4-11 0Z" stroke="currentColor" strokeWidth="1.3" fill="currentColor" fillOpacity="0.16" />
+            </svg>
+            <span className="storybook-rule" />
+          </div>
+        )}
         {api.notice && (
           <div className="banner">
             <span>{api.notice}</span>
@@ -527,6 +631,16 @@ function Shell() {
           </div>
         )}
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
+        {experience === 'kitchen' && (
+          <QuickActionFab
+            hidden={tab === 'us' || carry}
+            onSelect={(target) => {
+              if (target.composeReminder) setComposeReminder(true)
+              selectTab(target.tab, target.subView)
+            }}
+          />
+        )}
+        <ExperienceSheet open={styleOpen} onClose={() => setStyleOpen(false)} />
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />
         <ConfettiRain trigger={celebrateCount} />
       </div>

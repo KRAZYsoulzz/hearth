@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { addDays, formatDayHeading, frequencyLabel } from '../dates.ts'
+import { addDays, formatDayHeading, frequencyLabel, WEEKDAY_SHORT, weekdayIndex } from '../dates.ts'
 import { dayPickerLabel, isEveryDay, toggleDay } from '../lib/choreDays.ts'
 import { choreSlots, dueChoresOn, missingWeekChores } from '../lib/dueChores.ts'
 import { safeHttpUrl } from '../schedule.ts'
+import { useExperience } from '../state/ExperienceContext.tsx'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Chore, ChoreInstance, Data, HoneyDoDetail, HoneyDoItem, Person } from '../types.ts'
 import { ChevronIcon, ChoreCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
@@ -69,6 +70,7 @@ function WeekdayPicker({
 
 export function ChoresView({ weekStart, selected, today, onSelect, onShift, onToday, onCelebrate }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void; onCelebrate: (name: string) => void }) {
   const api = useHousehold()
+  const { experience } = useExperience()
   const data = api.data
   const [open, setOpen] = useState(false)
   const [addingNew, setAddingNew] = useState(false)
@@ -77,12 +79,20 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   if (!data) return null
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
+  const dayStats: Array<{ iso: string; label: string; total: number; done: number }> = []
   let weekTotal = 0
   let weekDone = 0
   for (const day of days) {
     const items = data.instances.filter((item) => item.date === day)
+    const doneNum = items.filter((item) => item.status === 'done').length
     weekTotal += items.length
-    weekDone += items.filter((item) => item.status === 'done').length
+    weekDone += doneNum
+    dayStats.push({
+      iso: day,
+      label: WEEKDAY_SHORT[weekdayIndex(day)].slice(0, 1),
+      total: items.length,
+      done: doneNum,
+    })
     marks[day] = { count: items.length, done: items.length > 0 && items.every((item) => item.status === 'done') }
   }
   const weekPct = weekTotal > 0 ? Math.round((weekDone / weekTotal) * 100) : 0
@@ -95,7 +105,62 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   return (
     <div className="stack">
       <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
-      {weekTotal > 0 && (
+      {weekTotal > 0 && experience === 'os' && (
+        <section className="os-barchart-card" aria-label={`Weekly chores: ${weekDone} of ${weekTotal} done`}>
+          <div className="os-barchart-head">
+            <span className="os-mono-kicker">WEEKLY COMPLETION</span>
+            <span className="os-mono-count">{weekDone}/{weekTotal} · {weekPct}%</span>
+          </div>
+          <div className="os-barchart-cols">
+            {dayStats.map((d) => {
+              const fillPct = d.total > 0 ? Math.round((d.done / d.total) * 100) : 0
+              const isSelected = d.iso === selected
+              const isToday = d.iso === today
+              return (
+                <button
+                  key={d.iso}
+                  type="button"
+                  className={`os-bar-col${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
+                  onClick={() => onSelect(d.iso)}
+                  aria-label={`${d.label}: ${d.done} of ${d.total} done`}
+                >
+                  <span className="os-bar-track">
+                    <i
+                      className={`os-bar-fill${d.total > 0 && d.done === d.total ? ' is-done' : ''}`}
+                      style={{ height: d.total === 0 ? '8%' : `${Math.max(14, fillPct)}%` }}
+                    />
+                  </span>
+                  <span className="os-bar-lbl">{d.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
+      {weekTotal > 0 && experience === 'storybook' && (
+        <div className="sb-hearth-meter" aria-label={`Hearth fire: ${weekDone} of ${weekTotal} quests done`}>
+          <div className="sb-hearth-flame-wrap" aria-hidden="true">
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 36 36"
+              fill="none"
+              style={{ transform: `scale(${0.82 + (weekPct / 100) * 0.34})` }}
+            >
+              <path d="M18 6c3.2 4.8 7.5 7.6 7.5 13A7.5 7.5 0 0 1 18 26.5 7.5 7.5 0 0 1 10.5 19c0-5.4 4.3-8.2 7.5-13Z" fill="#e07a4c" />
+              <path d="M18 13.5c1.6 2.4 3.6 3.9 3.6 6.4a3.6 3.6 0 0 1-7.2 0c0-2.5 2-4 3.6-6.4Z" fill="#ffcf70" />
+            </svg>
+          </div>
+          <div className="sb-hearth-copy">
+            <strong>{weekDone === weekTotal ? 'The hearth burns bright!' : `${weekDone} of ${weekTotal} weekly quests`}</strong>
+            <div className="sb-fire-bar">
+              <div className="sb-fire-fill" style={{ width: `${Math.max(10, weekPct)}%` }} />
+            </div>
+          </div>
+          <span className="week-pulse-pct">{weekPct}%</span>
+        </div>
+      )}
+      {weekTotal > 0 && experience !== 'os' && experience !== 'storybook' && (
         <div className="week-pulse-pill" aria-label={`Weekly chores: ${weekDone} of ${weekTotal} done`}>
           <svg className="week-pulse-ring" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
             <circle className="week-pulse-track" cx="14" cy="14" r="11" fill="none" strokeWidth="3" />

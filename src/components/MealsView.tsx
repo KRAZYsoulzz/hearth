@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_SHORT, weekdayIndex } from '../dates.ts'
 import { AISLE_LABELS, AISLE_ORDER, classifyAisle, QUICK_STAPLES, type Aisle } from '../lib/groceries.ts'
 import { safeHttpUrl } from '../schedule.ts'
+import { useExperience } from '../state/ExperienceContext.tsx'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { GroceryItem, Meal } from '../types.ts'
 import { DinnerCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
@@ -11,6 +12,7 @@ import { WeekBar, type DayMark } from './WeekBar.tsx'
 
 export function MealsView({ weekStart, selected, today, onSelect, onShift, onToday }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
   const api = useHousehold()
+  const { experience } = useExperience()
   const data = api.data
   const [pane, setPane] = useState<'dinner' | 'groceries'>('dinner')
   const [sheetMeal, setSheetMeal] = useState<{ date: string; meal?: Meal } | null>(null)
@@ -114,39 +116,82 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
           })}
 
           {/* 7-day weekly dinner lineup */}
-          <section className="card week-meals-card" aria-label="This week's dinners">
-            <span className="kicker">This week&apos;s dinners</span>
-            <div className="week-meals-list">
-              {days.map((dayIso) => {
-                const dayMeals = data.meals.filter((m) => m.date === dayIso)
-                const isSelected = dayIso === selected
-                const isToday = dayIso === today
-                const label = WEEKDAY_SHORT[weekdayIndex(dayIso)]
-                return (
-                  <button
-                    key={dayIso}
-                    type="button"
-                    className={`week-meal-row${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
-                    onClick={() => {
-                      onSelect(dayIso)
-                      if (dayMeals.length === 0) setSheetMeal({ date: dayIso })
-                    }}
-                  >
-                    <span className="week-meal-day">
-                      <strong>{label}</strong>
-                      <span>{Number(dayIso.slice(-2))}</span>
-                    </span>
-                    <span className={`week-meal-title${dayMeals.length === 0 ? ' is-empty' : ''}`}>
-                      {dayMeals.length > 0 ? dayMeals.map((m) => m.title).join(' · ') : 'Open'}
-                    </span>
-                    <span className="week-meal-cue">
-                      {dayMeals.length > 0 ? (formatClock(dayMeals[0].dinnerTime) ?? '') : '+ Plan'}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </section>
+          {experience === 'glass' ? (
+            <section className="glass-dinner-carousel-wrap" aria-label="This week's dinners">
+              <span className="kicker">This week&apos;s lineup</span>
+              <div className="glass-dinner-carousel">
+                {days.map((dayIso) => {
+                  const dayMeals = data.meals.filter((m) => m.date === dayIso)
+                  const first = dayMeals[0] ?? null
+                  const linkedRecipe = first?.recipeId ? data.recipes.find((r) => r.id === first.recipeId) : null
+                  const isSelected = dayIso === selected
+                  const isToday = dayIso === today
+                  const label = WEEKDAY_SHORT[weekdayIndex(dayIso)]
+                  return (
+                    <button
+                      key={dayIso}
+                      type="button"
+                      className={`glass-dinner-slide${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}${first ? ' has-meal' : ''}`}
+                      onClick={() => {
+                        onSelect(dayIso)
+                        if (!first) setSheetMeal({ date: dayIso })
+                      }}
+                    >
+                      <span className="glass-slide-day">
+                        <strong>{label} {Number(dayIso.slice(-2))}</strong>
+                        {isToday && <em>Today</em>}
+                      </span>
+                      <span className="glass-slide-emoji" aria-hidden="true">
+                        {linkedRecipe?.emoji || (first ? '🍽️' : '＋')}
+                      </span>
+                      <strong className="glass-slide-title">
+                        {first ? first.title : 'Plan dinner'}
+                      </strong>
+                      <span className="glass-slide-meta">
+                        {first ? (formatClock(first.dinnerTime) ?? 'Planned') : 'Tap to add'}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          ) : (
+            <section className="card week-meals-card" aria-label="This week's dinners">
+              <span className="kicker">
+                {experience === 'storybook' ? '✦ This week’s feast ✦' : experience === 'os' ? '7-DAY MEAL MATRIX' : "This week's dinners"}
+              </span>
+              <div className="week-meals-list">
+                {days.map((dayIso) => {
+                  const dayMeals = data.meals.filter((m) => m.date === dayIso)
+                  const isSelected = dayIso === selected
+                  const isToday = dayIso === today
+                  const label = WEEKDAY_SHORT[weekdayIndex(dayIso)]
+                  return (
+                    <button
+                      key={dayIso}
+                      type="button"
+                      className={`week-meal-row${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
+                      onClick={() => {
+                        onSelect(dayIso)
+                        if (dayMeals.length === 0) setSheetMeal({ date: dayIso })
+                      }}
+                    >
+                      <span className="week-meal-day">
+                        <strong>{label}</strong>
+                        <span>{Number(dayIso.slice(-2))}</span>
+                      </span>
+                      <span className={`week-meal-title${dayMeals.length === 0 ? ' is-empty' : ''}`}>
+                        {dayMeals.length > 0 ? dayMeals.map((m) => m.title).join(' · ') : 'Open'}
+                      </span>
+                      <span className="week-meal-cue">
+                        {dayMeals.length > 0 ? (formatClock(dayMeals[0].dinnerTime) ?? '') : '+ Plan'}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )}
 
           <Sheet
             open={Boolean(sheetMeal)}
