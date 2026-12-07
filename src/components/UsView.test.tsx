@@ -92,17 +92,15 @@ describe('UsView messages section', () => {
     expect(html).toContain('inbox-messages-card')
     expect(html).toContain('Messages')
 
-    // Message list thread has taller min-height
-    expect(html).toContain('class="thread"')
-    expect(html).toContain('min-height:55vh')
-    expect(html).toContain('overflow-y:auto')
+    // Message list thread renders cleanly above the sticky composer dock
+    expect(html).toContain('class="thread us-thread"')
 
     // Messages from seed data are visible
     expect(html).toContain('Hey Pip, can you check on the chore schedule')
     expect(html).toContain('Looking good! Laundry and cat litter are nicely spaced out')
 
     // Prominent compose form exists
-    expect(html).toContain('class="composer"')
+    expect(html).toContain('class="composer us-composer-dock"')
     expect(html).toContain('aria-label="Message"')
     expect(html).toContain('Send</button>')
   })
@@ -120,7 +118,7 @@ describe('UsView messages section', () => {
 
     expect(html).toContain('thread-empty')
     expect(html).toContain('The board is quiet')
-    expect(html).toContain('class="composer"')
+    expect(html).toContain('class="composer us-composer-dock"')
   })
 
   it('renders articles with id="msg-<id>" and applies bubble-focus to focusMessageId', () => {
@@ -160,8 +158,9 @@ describe('UsView messages section', () => {
     expect(html).toContain('aria-label="Quick message starters"')
     expect(html).toContain('Dinner')
 
-    // Slim settings footer and no duplicate sync pill when online
-    expect(html).toContain('Settings &amp; this phone')
+    // Sticky bottom composer dock and no redundant settings or duplicate sync pill
+    expect(html).toContain('us-composer-dock')
+    expect(html).not.toContain('Settings &amp; this phone')
     expect(html).not.toContain('Synced with the family')
   })
 })

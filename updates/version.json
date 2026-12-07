@@ -1,8 +1,8 @@
 {
-  "version": "1.8.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.8.0",
-  "releaseNotes": "Hearth v1.8.0 everyday UX pass: tighter Today above-the-fold, 7-day Meals dinner lineup & slide-up Dinner sheet, compact expandable Repeating Chores sheet, Honey-Do detail badges, mobile-friendly Recipe Cards with circular check targets & streamlined Recipe Editor, swipeable WeekBar, and haptic feedback.",
+  "version": "1.8.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=1.8.1",
+  "releaseNotes": "Us tab sticky bottom chat composer, single-scroll message feed that opens on the newest message, compact family avatar strip, and removed redundant bottom Settings button.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-07",
-  "checksum": "0a95081b9974220c7ecee1b32d0580d62e953681d1ee69518ce648aba97a2a39"
+  "checksum": "16b2d5e4e7466fe4f757f31881fb71927b734515e0bce1ee7fc4cd29109050a4"
 }

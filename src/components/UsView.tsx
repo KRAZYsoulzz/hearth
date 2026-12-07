@@ -6,7 +6,7 @@ import { useHousehold } from '../state/HouseholdContext.tsx'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref, setPersonSyncPref } from '../lib/storage.ts'
 import { addDays, householdDateISO, parseISODate, resolveTimeZone } from '../dates.ts'
-import { ChevronIcon, FamilySharePicker, GearIcon, Sheet } from './bits.tsx'
+import { FamilySharePicker, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 
 const QUICK_PROMPTS = [
@@ -43,7 +43,6 @@ export function UsView({
   active,
   focusMessageId,
   onFocusHandled,
-  onOpenOptions,
 }: {
   active: boolean
   focusMessageId?: string | null
@@ -81,16 +80,28 @@ export function UsView({
     if (active) api.markPipSeen()
   }, [active, api])
 
-  // Scroll messages to bottom on new messages
+  // Scroll to newest message when opening Us or receiving/sending a message
   useEffect(() => {
-    if (focusMessageId) return
-    const el = threadRef.current
-    if (el) {
-      el.scrollTop = el.scrollHeight
-      const timer = setTimeout(() => {
-        if (el) el.scrollTop = el.scrollHeight
-      }, 50)
-      return () => clearTimeout(timer)
+    if (!active || focusMessageId || messages.length === 0) return
+    const scrollToBottom = () => {
+      const el = threadRef.current
+      if (!el) return
+      const scroller = el.closest('.scroll')
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 2) {
+        scroller.scrollTop = scroller.scrollHeight
+      } else if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+        const docH = document.documentElement.scrollHeight
+        if (docH > window.innerHeight + 2) {
+          window.scrollTo(0, docH)
+        }
+      }
+    }
+    scrollToBottom()
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(scrollToBottom) : 0
+    const timer = setTimeout(scrollToBottom, 80)
+    return () => {
+      if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
+      clearTimeout(timer)
     }
   }, [active, messages.length, focusMessageId])
 
@@ -236,10 +247,6 @@ export function UsView({
     <div className="stack us-view">
       {/* 1. Compact Family Roster Strip (tap any avatar to edit in a slide-up sheet) */}
       <section className="card us-family-bar" id="family" aria-label="Family members">
-        <div className="us-family-bar-head">
-          <span className="kicker">Our Family · {people.length}</span>
-        </div>
-
         <div className="us-roster" role="group" aria-label="Family members">
           {people.map((person) => {
             const isSpeaker = person.id === chosen
@@ -259,15 +266,15 @@ export function UsView({
                   style={{
                     borderColor: isSpeaker ? person.color : `${person.color}77`,
                     boxShadow: isSpeaker
-                      ? `0 0 0 3px ${person.color}2e, 0 6px 14px rgba(90, 52, 28, 0.1)`
-                      : '0 4px 10px rgba(90, 52, 28, 0.07)',
+                      ? `0 0 0 2.5px ${person.color}2e, 0 4px 10px rgba(90, 52, 28, 0.1)`
+                      : '0 3px 8px rgba(90, 52, 28, 0.06)',
                   }}
                 >
                   <Face
                     avatar={person.avatar}
                     photoPath={person.avatarPhotoPath}
                     color={person.color}
-                    size={46}
+                    size={40}
                   />
                 </span>
                 <span className="us-roster-name">{person.name}</span>
@@ -293,11 +300,11 @@ export function UsView({
         </div>
       </section>
 
-      {/* 2. Chat-first Messages Board */}
+      {/* 2. Chat Messages Feed */}
       <section className="inbox-messages-card" id="messages">
         <div className="inbox-messages-head">
           <div className="us-messages-title">
-            <h2 className="subhead" style={{ margin: 0, fontSize: '1.25rem' }}>Messages</h2>
+            <h2 className="subhead" style={{ margin: 0, fontSize: '1.2rem' }}>Messages</h2>
           </div>
           <span className={`inbox-bot-pill${isOffline ? ' is-offline' : ''}`}>
             <Face avatar="pip" color="#e8895a" size={20} />
@@ -307,15 +314,14 @@ export function UsView({
         </div>
 
         {messages.length === 0 ? (
-          <div className="thread-empty" style={{ minHeight: '220px', justifyContent: 'center' }}>
+          <div className="thread-empty us-thread-empty">
             <Face avatar="pip" color="#e8895a" size={44} bob />
             <strong>The board is quiet</strong>
           </div>
         ) : (
           <div
             ref={threadRef}
-            className="thread"
-            style={{ minHeight: '55vh', maxHeight: '70vh', overflowY: 'auto' }}
+            className="thread us-thread"
           >
             {groupedMessages.map((group) => (
               <div key={group.dayIso} className="thread-day-group">
@@ -377,17 +383,33 @@ export function UsView({
             ))}
           </div>
         )}
+      </section>
 
-        <form
-          className="composer"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!chosen || !text.trim()) return
-            api.sendMessage(chosen, text.trim(), 'house_pip')
-            setText('')
-          }}
-        >
-          {/* Inline "Posting as" speaker switcher */}
+      {isOffline && (
+        <div className="us-offline-bar">
+          <span className="meta">Offline · saved on this phone</span>
+          <button
+            className="btn secondary btn-sm"
+            type="button"
+            onClick={() => api.retrySync()}
+          >
+            Reconnect
+          </button>
+        </div>
+      )}
+
+      {/* 3. Sticky Bottom Chat Composer Dock */}
+      <form
+        className="composer us-composer-dock"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!chosen || !text.trim()) return
+          navigator.vibrate?.(8)
+          api.sendMessage(chosen, text.trim(), 'house_pip')
+          setText('')
+        }}
+      >
+        <div className="us-composer-inner">
           {people.length > 0 && (
             <div className="composer-speaker-bar" role="group" aria-label="Posting messages as">
               <span className="composer-speaker-label">As</span>
@@ -412,7 +434,6 @@ export function UsView({
             </div>
           )}
 
-          {/* One-tap quick starters (auto-hide while typing) */}
           {!text.trim() && chosen && (
             <div className="composer-prompts" role="group" aria-label="Quick message starters">
               {QUICK_PROMPTS.map((item) => (
@@ -449,42 +470,8 @@ export function UsView({
               Send
             </button>
           </div>
-        </form>
-      </section>
-
-      {/* 3. Slim Settings & Offline Footer */}
-      {(onOpenOptions || isOffline) && (
-        <section className="us-footer-stack">
-          {onOpenOptions && (
-            <button
-              type="button"
-              className="card us-settings-row"
-              onClick={onOpenOptions}
-            >
-              <span className="us-settings-icon" aria-hidden="true"><GearIcon size={19} /></span>
-              <span className="us-settings-copy">
-                <strong>Settings &amp; this phone</strong>
-                <span>Theme, alerts &amp; sync</span>
-              </span>
-              <span className="us-settings-chevron" aria-hidden="true"><ChevronIcon size={18} /></span>
-            </button>
-          )}
-
-          {isOffline && (
-            <div className="us-offline-bar">
-              <span className="meta">Offline mode · saved on this phone</span>
-              <button
-                className="btn secondary"
-                type="button"
-                onClick={() => api.retrySync()}
-                style={{ minHeight: '34px', padding: '0 14px', fontSize: '0.84rem' }}
-              >
-                Reconnect
-              </button>
-            </div>
-          )}
-        </section>
-      )}
+        </div>
+      </form>
 
       {/* Slide-up Sheet: Edit Family Member */}
       <Sheet
