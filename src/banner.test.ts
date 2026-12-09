@@ -63,14 +63,25 @@ describe('pickBanner selector', () => {
     expect(jan2?.title).toBe('New Years Eve Celebration')
   })
 
-  it('returns the latest entry for past-the-end dates', () => {
-    // Jan 3 2027 is past Week 10 end (Jan 2 2027)
-    const pastEnd1 = pickBanner(sampleManifest, '2027-01-03T12:00:00Z')
-    expect(pastEnd1?.file).toBe('week-10')
+  it('rolls smoothly into 2027 weekly banners and returns the latest entry past-the-end', () => {
+    // Jan 3 2027 starts Week 11
+    const jan3 = pickBanner(sampleManifest, '2027-01-03T12:00:00Z')
+    expect(jan3?.file).toBe('week-11')
 
-    // Far future date
+    // Valentine's Day 2027 -> Week 17
+    const valDay = pickBanner(sampleManifest, '2027-02-14T18:00:00Z')
+    expect(valDay?.file).toBe('week-17')
+
+    // Spring Break / St. Patrick's Day 2027 -> Week 21
+    const stPat = pickBanner(sampleManifest, '2027-03-17T18:00:00Z')
+    expect(stPat?.file).toBe('week-21')
+
+    // Past-the-end dates fall back to latest entry (Week 21)
+    const pastEnd1 = pickBanner(sampleManifest, '2027-03-21T12:00:00Z')
+    expect(pastEnd1?.file).toBe('week-21')
+
     const pastEnd2 = pickBanner(sampleManifest, '2027-06-15T12:00:00Z')
-    expect(pastEnd2?.file).toBe('week-10')
+    expect(pastEnd2?.file).toBe('week-21')
   })
 
   it('returns the first entry for before-the-first dates', () => {

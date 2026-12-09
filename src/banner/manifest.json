@@ -59,6 +59,72 @@
       "end": "2027-01-02",
       "file": "week-10",
       "title": "New Years Eve Celebration"
+    },
+    {
+      "start": "2027-01-03",
+      "end": "2027-01-09",
+      "file": "week-11",
+      "title": "Cowboys Game Day Watch Party"
+    },
+    {
+      "start": "2027-01-10",
+      "end": "2027-01-16",
+      "file": "week-12",
+      "title": "Cozy Winter Movie and Cocoa Night"
+    },
+    {
+      "start": "2027-01-17",
+      "end": "2027-01-23",
+      "file": "week-13",
+      "title": "MLK Long Weekend Park Adventure"
+    },
+    {
+      "start": "2027-01-24",
+      "end": "2027-01-30",
+      "file": "week-14",
+      "title": "Gymnastics and Family Pizza Night"
+    },
+    {
+      "start": "2027-01-31",
+      "end": "2027-02-06",
+      "file": "week-15",
+      "title": "Winter Disc Golf Outing"
+    },
+    {
+      "start": "2027-02-07",
+      "end": "2027-02-13",
+      "file": "week-16",
+      "title": "Long Weekend Pancakes and Blanket Fort"
+    },
+    {
+      "start": "2027-02-14",
+      "end": "2027-02-20",
+      "file": "week-17",
+      "title": "Valentines Day Family Celebration"
+    },
+    {
+      "start": "2027-02-21",
+      "end": "2027-02-27",
+      "file": "week-18",
+      "title": "Oakleys Gotcha Day and Pup Play"
+    },
+    {
+      "start": "2027-02-28",
+      "end": "2027-03-06",
+      "file": "week-19",
+      "title": "Early Texas Wildflowers Picnic"
+    },
+    {
+      "start": "2027-03-07",
+      "end": "2027-03-13",
+      "file": "week-20",
+      "title": "Spring Kite Flying and Garden Day"
+    },
+    {
+      "start": "2027-03-14",
+      "end": "2027-03-20",
+      "file": "week-21",
+      "title": "Spring Break and St Patricks Adventure"
     }
   ],
   "b26c69c0-5a09-4a6b-b0aa-df640201524a": [
@@ -121,6 +187,72 @@
       "end": "2027-01-02",
       "file": "lolly-week-10",
       "title": "New Years Eve Celebration"
+    },
+    {
+      "start": "2027-01-03",
+      "end": "2027-01-09",
+      "file": "lolly-week-11",
+      "title": "Winter Tea Time and Journaling by the Hearth"
+    },
+    {
+      "start": "2027-01-10",
+      "end": "2027-01-16",
+      "file": "lolly-week-12",
+      "title": "Katies Birthday Party"
+    },
+    {
+      "start": "2027-01-17",
+      "end": "2027-01-23",
+      "file": "lolly-week-13",
+      "title": "Cozy Board Games and Cocoa Night"
+    },
+    {
+      "start": "2027-01-24",
+      "end": "2027-01-30",
+      "file": "lolly-week-14",
+      "title": "Foodees Food Truck Festival"
+    },
+    {
+      "start": "2027-01-31",
+      "end": "2027-02-06",
+      "file": "lolly-week-15",
+      "title": "Sunny Porch Morning Coffee with the Pets"
+    },
+    {
+      "start": "2027-02-07",
+      "end": "2027-02-13",
+      "file": "lolly-week-16",
+      "title": "Elbys Birthday Party"
+    },
+    {
+      "start": "2027-02-14",
+      "end": "2027-02-20",
+      "file": "lolly-week-17",
+      "title": "Valentines Day Tea and Sweets"
+    },
+    {
+      "start": "2027-02-21",
+      "end": "2027-02-27",
+      "file": "lolly-week-18",
+      "title": "Sunny Park Walk with Bart Sassy and Elby"
+    },
+    {
+      "start": "2027-02-28",
+      "end": "2027-03-06",
+      "file": "lolly-week-19",
+      "title": "Spring Porch Flower Planting"
+    },
+    {
+      "start": "2027-03-07",
+      "end": "2027-03-13",
+      "file": "lolly-week-20",
+      "title": "Family Springtime Baking Day"
+    },
+    {
+      "start": "2027-03-14",
+      "end": "2027-03-20",
+      "file": "lolly-week-21",
+      "title": "Spring Break and St Patricks Celebration"
     }
   ]
 }
