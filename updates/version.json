@@ -1,8 +1,8 @@
 {
-  "version": "2.3.1",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.3.1",
-  "releaseNotes": "Hearth v2.3.1 — Candid Pixar-style weekly banners (all 11 Lolly's + 7 Hilltop scenes) and Alexa's Seahawks jersey vs Gage's Cowboys jersey for Week 11.",
+  "version": "2.4.0",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.4.0",
+  "releaseNotes": "Hearth v2.4.0 — New 'The System' Solo-RPG holographic HUD theme with subtle mana-flicker animations, Daily Quest XP bar, +25 XP surge popups, and crystalline UI synth chimes.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-10",
-  "checksum": "74ddd54d7fe1bfba6365c95d58ed3d0e91ece5ff01af727d2f9aa1118ad4c979"
+  "checksum": "11afd6a76be0425f183da5e70adab83fe1be6fb826c36c667569755c99a1b888"
 }

@@ -1,0 +1,1342 @@
+/* ==========================================================================
+   WORLD 4: THE SYSTEM — SOLO LEVELING / MODERN RPG HOLOGRAPHIC HUD
+   Translucent chamfered mana windows, subtle holo-flicker voltage pulses,
+   sweeping scanlines, floating mana motes, Daily Quest XP surge, and
+   full Light (Crystal Awakened) & Dark (Abyssal Shadow Monarch) support.
+   ========================================================================== */
+
+:root[data-experience="system"] {
+  --sys-bg: #ecf4ff;
+  --sys-bg-deep: #dcebff;
+  --sys-panel: rgba(255, 255, 255, 0.86);
+  --sys-panel-strong: rgba(255, 255, 255, 0.95);
+  --sys-panel-inset: rgba(226, 240, 255, 0.72);
+  --sys-cyan: #0077d6;
+  --sys-cyan-bright: #0ea5e9;
+  --sys-violet: #6d28d9;
+  --sys-emerald: #059669;
+  --sys-amber: #d97706;
+  --sys-danger: #dc2626;
+  --sys-ink: #0b162c;
+  --sys-muted: #465d82;
+  --sys-border: rgba(0, 119, 214, 0.34);
+  --sys-border-strong: rgba(0, 119, 214, 0.68);
+  --sys-glow: rgba(14, 165, 233, 0.22);
+  --sys-violet-glow: rgba(109, 40, 217, 0.18);
+  --sys-grid-line: rgba(0, 119, 214, 0.07);
+  --sys-scan: rgba(14, 165, 233, 0.12);
+  --sys-shadow: 0 12px 30px rgba(12, 42, 92, 0.12);
+
+  /* Align ALL shared Hearth sheet, card, input & inner-view tokens with The System */
+  --bg: #ecf4ff;
+  --paper: #f0f6ff;
+  --card: rgba(255, 255, 255, 0.92);
+  --card-border: rgba(0, 119, 214, 0.28);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --surface: #f8fbff;
+  --surface-warm: #e4f0ff;
+  --ink: #0b162c;
+  --soft: #465d82;
+  --ink-soft: #465d82;
+  --line: rgba(0, 119, 214, 0.22);
+  --accent: #0077d6;
+  --apricot: #0077d6;
+  --sun: #0ea5e9;
+  --leaf: #059669;
+  --sky: rgba(0, 119, 214, 0.14);
+  --accent-soft: rgba(0, 119, 214, 0.12);
+  --shadow: 0 8px 24px rgba(12, 42, 92, 0.1);
+}
+
+:root[data-experience="system"][data-theme="dark"] {
+  --sys-bg: #050915;
+  --sys-bg-deep: #02050d;
+  --sys-panel: rgba(9, 18, 40, 0.84);
+  --sys-panel-strong: rgba(12, 23, 50, 0.94);
+  --sys-panel-inset: rgba(5, 11, 27, 0.78);
+  --sys-cyan: #38d6ff;
+  --sys-cyan-bright: #7ee8ff;
+  --sys-violet: #a78bfa;
+  --sys-emerald: #34f5b5;
+  --sys-amber: #ffb84d;
+  --sys-danger: #ff5c7a;
+  --sys-ink: #eaf6ff;
+  --sys-muted: #86a6cc;
+  --sys-border: rgba(56, 214, 255, 0.36);
+  --sys-border-strong: rgba(56, 214, 255, 0.78);
+  --sys-glow: rgba(56, 214, 255, 0.34);
+  --sys-violet-glow: rgba(167, 139, 250, 0.32);
+  --sys-grid-line: rgba(56, 214, 255, 0.065);
+  --sys-scan: rgba(56, 214, 255, 0.16);
+  --sys-shadow: 0 14px 36px rgba(0, 0, 0, 0.58), 0 0 22px rgba(56, 214, 255, 0.14);
+
+  --bg: #050915;
+  --paper: #070e22;
+  --card: rgba(11, 22, 48, 0.92);
+  --card-border: rgba(56, 214, 255, 0.28);
+  --card-highlight: inset 0 1px 0 rgba(56, 214, 255, 0.14);
+  --surface: #0b152e;
+  --surface-warm: #101e3f;
+  --ink: #eaf6ff;
+  --soft: #86a6cc;
+  --ink-soft: #86a6cc;
+  --line: rgba(56, 214, 255, 0.24);
+  --accent: #38d6ff;
+  --apricot: #38d6ff;
+  --sun: #a78bfa;
+  --leaf: #34f5b5;
+  --sky: rgba(56, 214, 255, 0.14);
+  --accent-soft: rgba(56, 214, 255, 0.16);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-experience="system"] h1,
+:root[data-experience="system"] h2,
+:root[data-experience="system"] h3 {
+  font-family: Nunito, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0.01em;
+}
+
+:root[data-experience="system"][data-theme="dark"] .sheet,
+:root[data-experience="system"][data-theme="dark"] .card,
+:root[data-experience="system"][data-theme="dark"] .week-strip,
+:root[data-experience="system"][data-theme="dark"] .event-card,
+:root[data-experience="system"][data-theme="dark"] .us-people-card,
+:root[data-experience="system"][data-theme="dark"] .us-chat-card,
+:root[data-experience="system"][data-theme="dark"] .us-messages,
+:root[data-experience="system"][data-theme="dark"] .bubble,
+:root[data-experience="system"][data-theme="dark"] .seg {
+  background: rgba(9, 19, 43, 0.92) !important;
+  border-color: rgba(56, 214, 255, 0.3) !important;
+}
+
+:root[data-experience="system"][data-theme="dark"] .seg button.active,
+:root[data-experience="system"][data-theme="dark"] .person-pill.active,
+:root[data-experience="system"][data-theme="dark"] .pill {
+  background: rgba(56, 214, 255, 0.16) !important;
+  border-color: rgba(56, 214, 255, 0.55) !important;
+  color: #eaf6ff !important;
+}
+
+:root[data-experience="system"][data-theme="dark"] input,
+:root[data-experience="system"][data-theme="dark"] textarea,
+:root[data-experience="system"][data-theme="dark"] select {
+  background: rgba(5, 12, 29, 0.9) !important;
+  border-color: rgba(56, 214, 255, 0.35) !important;
+  color: #eaf6ff !important;
+}
+
+:root[data-experience="system"] .sys-sigil {
+  clip-path: none;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+
+:root[data-experience="system"] .sys-sigil > span {
+  transform: rotate(-45deg);
+  display: inline-block;
+}
+
+/* ---------- Keyframes: Organic Holo Flicker, Boot, Scanline, Mana ---------- */
+
+@keyframes sysFlicker {
+  0%, 100% { opacity: 1; }
+  41% { opacity: 1; }
+  42% { opacity: 0.74; }
+  43% { opacity: 1; }
+  44% { opacity: 0.86; }
+  45% { opacity: 1; }
+  86% { opacity: 1; }
+  87% { opacity: 0.8; }
+  88% { opacity: 1; }
+}
+
+@keyframes sysSoftPulse {
+  0%, 100% { box-shadow: 0 0 10px var(--sys-glow), inset 0 0 8px rgba(56, 214, 255, 0.08); }
+  50% { box-shadow: 0 0 18px var(--sys-glow), 0 0 28px var(--sys-violet-glow), inset 0 0 14px rgba(56, 214, 255, 0.16); }
+}
+
+@keyframes sysMaterialize {
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.985);
+    filter: brightness(1.35);
+  }
+  35% {
+    opacity: 0.92;
+    filter: brightness(1.15);
+  }
+  52% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes sysScanSweep {
+  0% { transform: translateY(-130%); opacity: 0; }
+  12% { opacity: 0.75; }
+  85% { opacity: 0.55; }
+  100% { transform: translateY(230%); opacity: 0; }
+}
+
+@keyframes sysXpSheen {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+@keyframes sysManaFloat {
+  0%, 100% { transform: translateY(0) translateX(0); opacity: 0.45; }
+  50% { transform: translateY(-14px) translateX(6px); opacity: 0.9; }
+}
+
+@keyframes sysXpPop {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.82); }
+  20% { opacity: 1; transform: translate(-50%, -8px) scale(1.06); }
+  80% { opacity: 1; transform: translate(-50%, -22px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(0.94); }
+}
+
+/* ---------- Root World Shell ---------- */
+
+.world-system {
+  position: relative;
+  min-height: 100dvh;
+  max-width: 540px;
+  margin: 0 auto;
+  color: var(--sys-ink);
+  background:
+    radial-gradient(ellipse 90% 42% at 50% -6%, var(--sys-glow), transparent 62%),
+    radial-gradient(ellipse 65% 36% at 92% 24%, var(--sys-violet-glow), transparent 60%),
+    linear-gradient(180deg, var(--sys-bg) 0%, var(--sys-bg-deep) 100%);
+  padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  font-family: var(--font-body, 'Nunito', system-ui, sans-serif);
+}
+
+/* Ambient subtle tactical holo-grid overlay */
+.world-system::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(var(--sys-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sys-grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.25) 70%, transparent 100%);
+}
+
+.world-system.is-guild-lock {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.sys-motes {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.sys-motes i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--sys-cyan);
+  box-shadow: 0 0 10px var(--sys-cyan), 0 0 18px var(--sys-violet);
+  animation: sysManaFloat 6.4s ease-in-out infinite;
+}
+
+.sys-motes i:nth-child(1) { top: 14%; left: 12%; animation-delay: 0s; }
+.sys-motes i:nth-child(2) { top: 28%; left: 84%; animation-delay: 1.4s; background: var(--sys-violet); }
+.sys-motes i:nth-child(3) { top: 56%; left: 18%; animation-delay: 2.8s; width: 3px; height: 3px; }
+.sys-motes i:nth-child(4) { top: 72%; left: 78%; animation-delay: 4.1s; background: var(--sys-violet); }
+.sys-motes i:nth-child(5) { top: 40%; left: 52%; animation-delay: 0.9s; width: 3px; height: 3px; }
+
+/* ---------- Floating Top Command Bar ---------- */
+
+.sys-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+  background: linear-gradient(180deg, var(--sys-panel-strong) 0%, var(--sys-panel) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--sys-border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.14);
+}
+
+.sys-topbar::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--sys-cyan), var(--sys-violet), transparent);
+  animation: sysFlicker 6.5s infinite;
+}
+
+.sys-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.sys-sigil {
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: var(--sys-cyan);
+  border: 1.5px solid var(--sys-border-strong);
+  background: linear-gradient(135deg, rgba(56, 214, 255, 0.18), rgba(167, 139, 250, 0.14));
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+  box-shadow: 0 0 14px var(--sys-glow);
+  animation: sysFlicker 5.2s infinite;
+}
+
+.sys-brand-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.sys-brand-kicker {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--sys-cyan);
+  animation: sysFlicker 8s infinite;
+}
+
+.sys-brand-title {
+  font-size: 0.94rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--sys-ink);
+}
+
+.sys-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sys-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  color: var(--sys-cyan);
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border-strong);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  box-shadow: 0 0 12px var(--sys-glow);
+}
+
+.sys-rank-pill.is-s {
+  color: var(--sys-emerald);
+  border-color: var(--sys-emerald);
+  box-shadow: 0 0 14px rgba(52, 245, 181, 0.35);
+}
+
+.sys-icon-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--sys-ink);
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sys-icon-btn:active {
+  transform: scale(0.92);
+}
+
+.sys-icon-btn.is-accent {
+  color: var(--sys-cyan);
+  border-color: var(--sys-border-strong);
+}
+
+.sys-icon-btn:hover {
+  border-color: var(--sys-cyan);
+  box-shadow: 0 0 12px var(--sys-glow);
+}
+
+/* ---------- Main Stage & Chamfered Holographic Windows ---------- */
+
+.sys-stage {
+  position: relative;
+  z-index: 1;
+  padding: 12px 12px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: sysMaterialize 0.26s ease-out;
+}
+
+.sys-stage.is-guild-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px 10px calc(84px + env(safe-area-inset-bottom, 0px));
+  gap: 8px;
+}
+
+.sys-window {
+  position: relative;
+  background: var(--sys-panel);
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+  padding: 13px;
+  box-shadow: var(--sys-shadow);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
+}
+
+/* Holographic L-bracket corners */
+.sys-window::before,
+.sys-window::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.sys-window::before {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid var(--sys-cyan);
+  border-left: 2px solid var(--sys-cyan);
+}
+
+.sys-window::after {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid var(--sys-violet);
+  border-right: 2px solid var(--sys-violet);
+}
+
+.sys-window.is-alert {
+  border-color: rgba(255, 184, 77, 0.5);
+}
+
+.sys-window.is-alert::before {
+  border-color: var(--sys-amber);
+}
+
+.sys-win-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--sys-border);
+}
+
+.sys-win-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--sys-cyan);
+}
+
+.sys-win-label::before {
+  content: '\25C6';
+  font-size: 0.62rem;
+  color: var(--sys-violet);
+  animation: sysFlicker 4.8s infinite;
+}
+
+.sys-win-meta {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--sys-muted);
+}
+
+.sys-win-action {
+  padding: 4px 10px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sys-cyan);
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border-strong);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.sys-win-action:active {
+  transform: scale(0.95);
+}
+
+/* ---------- Hero Status Window & Artwork Banner ---------- */
+
+.sys-hero {
+  position: relative;
+  padding: 15px 14px 14px;
+  border: 1px solid var(--sys-border-strong);
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse 80% 70% at 85% 15%, var(--sys-violet-glow), transparent 62%),
+    radial-gradient(ellipse 90% 80% at 15% 100%, var(--sys-glow), transparent 64%),
+    var(--sys-panel-strong);
+  box-shadow: var(--sys-shadow);
+  overflow: hidden;
+  animation: sysSoftPulse 5.5s ease-in-out infinite;
+}
+
+.sys-hero::before,
+.sys-hero::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.sys-hero::before {
+  top: 0;
+  left: 0;
+  border-top: 2.5px solid var(--sys-cyan);
+  border-left: 2.5px solid var(--sys-cyan);
+}
+
+.sys-hero::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 2.5px solid var(--sys-violet);
+  border-right: 2.5px solid var(--sys-violet);
+}
+
+.sys-art-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.34;
+  z-index: 0;
+  pointer-events: none;
+  filter: saturate(1.12);
+}
+
+:root[data-experience="system"]:not([data-theme="dark"]) .sys-art-layer {
+  opacity: 0.2;
+}
+
+.sys-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 46px;
+  background: linear-gradient(180deg, transparent, var(--sys-scan), transparent);
+  pointer-events: none;
+  z-index: 2;
+  animation: sysScanSweep 5.8s linear infinite;
+}
+
+.sys-hero-inner {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.sys-notif-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sys-notif-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sys-cyan);
+  background: rgba(56, 214, 255, 0.12);
+  border: 1px solid var(--sys-border-strong);
+  animation: sysFlicker 6s infinite;
+}
+
+.sys-telemetry {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--sys-muted);
+  white-space: nowrap;
+}
+
+.sys-hero-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sys-hero-title-row h1 {
+  margin: 0;
+  font-size: 1.28rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+}
+
+.sys-hero-sub {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--sys-muted);
+}
+
+.sys-lvl-box {
+  flex-shrink: 0;
+  text-align: right;
+  padding: 5px 10px;
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+}
+
+.sys-lvl-box span {
+  display: block;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--sys-muted);
+}
+
+.sys-lvl-box strong {
+  display: block;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: var(--sys-cyan);
+  line-height: 1.1;
+}
+
+/* XP Progress Bar */
+.sys-xp-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sys-xp-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sys-muted);
+}
+
+.sys-xp-labels strong {
+  color: var(--sys-cyan);
+}
+
+.sys-xp-track {
+  position: relative;
+  height: 11px;
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.sys-xp-fill {
+  position: relative;
+  height: 100%;
+  background: linear-gradient(90deg, var(--sys-cyan), var(--sys-violet));
+  box-shadow: 0 0 14px var(--sys-glow);
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+
+.sys-xp-fill.is-clear {
+  background: linear-gradient(90deg, var(--sys-emerald), var(--sys-cyan));
+}
+
+.sys-xp-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  animation: sysXpSheen 2.8s linear infinite;
+}
+
+/* Quick-Launch HUD Action Row */
+.sys-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.sys-quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 4px;
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+  color: var(--sys-ink);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sys-quick-btn:active {
+  transform: scale(0.94);
+}
+
+.sys-quick-btn:hover {
+  border-color: var(--sys-cyan);
+  box-shadow: 0 0 12px var(--sys-glow);
+}
+
+.sys-quick-btn span {
+  font-size: 1.02rem;
+  line-height: 1;
+}
+
+.sys-quick-btn strong {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sys-quick-btn.is-violet {
+  border-color: rgba(167, 139, 250, 0.45);
+}
+
+/* ---------- Module Banner Header (Quests / Provisions / Timeline / Guild) ---------- */
+
+.sys-mod-banner {
+  position: relative;
+  padding: 13px 14px;
+  border: 1px solid var(--sys-border-strong);
+  border-radius: 4px;
+  background:
+    linear-gradient(120deg, var(--sys-panel-strong) 0%, var(--sys-panel) 100%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sys-mod-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  bottom: 0;
+  background: linear-gradient(180deg, var(--sys-cyan), var(--sys-violet));
+  box-shadow: 0 0 12px var(--sys-glow);
+}
+
+.sys-mod-copy {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+}
+
+.sys-mod-code {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--sys-cyan);
+}
+
+.sys-mod-copy h2 {
+  margin: 2px 0 0;
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.sys-mod-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--sys-muted);
+}
+
+/* ---------- Daily Quest Rows ---------- */
+
+.sys-quest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sys-quest-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px;
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+}
+
+.sys-quest-row.is-done {
+  border-color: rgba(52, 245, 181, 0.36);
+  opacity: 0.78;
+}
+
+.sys-quest-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0 3px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--sys-border-strong);
+  border-radius: 3px;
+  background: rgba(56, 214, 255, 0.08);
+  box-shadow: 0 0 8px var(--sys-glow);
+  color: transparent;
+  font-size: 0.78rem;
+  font-weight: 900;
+  transform: rotate(45deg);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.sys-quest-check > span {
+  transform: rotate(-45deg);
+  display: inline-block;
+  line-height: 1;
+}
+
+.sys-quest-check.is-done {
+  background: var(--sys-emerald);
+  border-color: var(--sys-emerald);
+  color: #04131c;
+  box-shadow: 0 0 14px rgba(52, 245, 181, 0.55);
+}
+
+.sys-quest-check:active {
+  transform: rotate(45deg) scale(0.86);
+}
+
+.sys-quest-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sys-quest-name {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--sys-ink);
+  line-height: 1.25;
+}
+
+.sys-quest-row.is-done .sys-quest-name {
+  text-decoration: line-through;
+  color: var(--sys-muted);
+}
+
+.sys-quest-who {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--sys-muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sys-quest-who:hover {
+  color: var(--sys-cyan);
+}
+
+.sys-xp-tag {
+  flex-shrink: 0;
+  padding: 3px 7px;
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--sys-violet);
+  background: rgba(167, 139, 250, 0.12);
+  border: 1px solid rgba(167, 139, 250, 0.34);
+  border-radius: 3px;
+}
+
+.sys-quest-row.is-done .sys-xp-tag {
+  color: var(--sys-emerald);
+  background: rgba(52, 245, 181, 0.12);
+  border-color: rgba(52, 245, 181, 0.34);
+}
+
+.sys-xp-toast {
+  position: fixed;
+  left: 50%;
+  top: 44%;
+  z-index: 90;
+  pointer-events: none;
+  padding: 6px 14px;
+  font-size: 0.88rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--sys-cyan-bright);
+  background: rgba(6, 14, 34, 0.92);
+  border: 1.5px solid var(--sys-cyan);
+  box-shadow: 0 0 24px var(--sys-glow);
+  animation: sysXpPop 0.95s ease-out forwards;
+}
+
+/* ---------- Buff Meal, Raids & Alerts ---------- */
+
+.sys-meal-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: linear-gradient(120deg, var(--sys-panel-inset), rgba(167, 139, 250, 0.08));
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+}
+
+.sys-meal-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--sys-ink);
+}
+
+.sys-meal-meta {
+  margin: 2px 0 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--sys-muted);
+}
+
+.sys-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sys-event-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  background: var(--sys-panel-inset);
+  border-left: 3px solid var(--sys-cyan);
+  border-radius: 3px;
+}
+
+.sys-event-time {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--sys-cyan);
+  min-width: 58px;
+}
+
+.sys-event-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--sys-ink);
+}
+
+.sys-empty {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--sys-muted);
+  text-align: center;
+  padding: 8px 4px;
+}
+
+/* ---------- Sub-Tabs & Day Stepper ---------- */
+
+.sys-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sys-subtab {
+  padding: 8px 6px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--sys-muted);
+  background: var(--sys-panel);
+  border: 1px solid var(--sys-border);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sys-subtab.is-active {
+  color: var(--sys-cyan);
+  border-color: var(--sys-border-strong);
+  background: var(--sys-panel-strong);
+  box-shadow: 0 0 12px var(--sys-glow);
+}
+
+.sys-day-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--sys-panel);
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+}
+
+.sys-day-stepper strong {
+  font-size: 0.86rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- 7-Day Holographic Radar Strip (Timeline) ---------- */
+
+.sys-radar-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sys-radar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 2px;
+  background: var(--sys-panel);
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+  color: var(--sys-ink);
+  cursor: pointer;
+}
+
+.sys-radar-day.is-selected {
+  border-color: var(--sys-cyan);
+  background: var(--sys-panel-strong);
+  box-shadow: 0 0 12px var(--sys-glow);
+}
+
+.sys-radar-day.is-today span {
+  color: var(--sys-cyan);
+}
+
+.sys-radar-day span {
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--sys-muted);
+}
+
+.sys-radar-day strong {
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+
+.sys-radar-pips {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  align-items: center;
+}
+
+.sys-radar-pips i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--sys-cyan);
+}
+
+.sys-radar-pips i.is-violet {
+  background: var(--sys-violet);
+}
+
+/* ---------- Inventory (Groceries) ---------- */
+
+.sys-inv-form {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.sys-inv-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--sys-ink);
+  background: var(--sys-panel-inset);
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+}
+
+.sys-inv-form input:focus {
+  outline: none;
+  border-color: var(--sys-cyan);
+  box-shadow: 0 0 10px var(--sys-glow);
+}
+
+.sys-aisle-head {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sys-violet);
+  margin: 10px 0 6px;
+}
+
+/* ---------- Guild Chat Container ---------- */
+
+.sys-guild-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--sys-border);
+  border-radius: 4px;
+  background: var(--sys-panel);
+  padding: 8px;
+}
+
+.sys-guild-wrap > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* ---------- Floating Holographic Bottom Action Deck ---------- */
+
+.sys-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(calc(100% - 16px), 516px);
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  background: var(--sys-panel-strong);
+  border: 1px solid var(--sys-border-strong);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), 0 0 18px var(--sys-glow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.sys-dock-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 7px 2px 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--sys-muted);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.sys-dock-btn.is-active {
+  color: var(--sys-cyan);
+  background: rgba(56, 214, 255, 0.12);
+  border-color: var(--sys-border-strong);
+  box-shadow: inset 0 0 12px rgba(56, 214, 255, 0.16);
+}
+
+.sys-dock-btn.is-active::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  height: 2px;
+  background: var(--sys-cyan);
+  box-shadow: 0 0 10px var(--sys-cyan);
+}
+
+.sys-dock-ico {
+  font-size: 0.96rem;
+  line-height: 1;
+}
+
+.sys-dock-lbl {
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sys-dock-badge {
+  position: absolute;
+  top: 2px;
+  right: 5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--sys-violet);
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 8px var(--sys-violet-glow);
+}
+
+/* ---------- Experience Picker Thumbnail for The System ---------- */
+
+.exp-thumb-system {
+  position: relative;
+  background:
+    radial-gradient(ellipse 80% 70% at 80% 20%, rgba(167, 139, 250, 0.35), transparent 60%),
+    radial-gradient(ellipse 80% 80% at 20% 90%, rgba(56, 214, 255, 0.38), transparent 65%),
+    #060d20;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+}
+
+.exp-thumb-system img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.exp-th-sys-frame {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  background: rgba(6, 15, 36, 0.78);
+  border: 1px solid rgba(56, 214, 255, 0.68);
+  border-radius: 3px;
+  box-shadow: 0 0 12px rgba(56, 214, 255, 0.3);
+}
+
+.exp-th-sys-head {
+  font-size: 0.5rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #38d6ff;
+}
+
+.exp-th-sys-bar {
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(56, 214, 255, 0.2);
+  overflow: hidden;
+}
+
+.exp-th-sys-bar i {
+  display: block;
+  width: 72%;
+  height: 100%;
+  background: linear-gradient(90deg, #38d6ff, #a78bfa);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sys-motes i,
+  .sys-topbar::after,
+  .sys-sigil,
+  .sys-brand-kicker,
+  .sys-win-label::before,
+  .sys-hero,
+  .sys-scanline,
+  .sys-notif-tag,
+  .sys-xp-fill::after,
+  .sys-stage {
+    animation: none !important;
+  }
+}

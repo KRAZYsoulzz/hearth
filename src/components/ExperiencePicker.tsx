@@ -1,6 +1,22 @@
+import { useState } from 'react'
 import { EXPERIENCES, type ExperienceId } from '../lib/experience.ts'
 import { useExperience } from '../state/ExperienceContext.tsx'
 import { Sheet } from './bits.tsx'
+
+function SystemThumb() {
+  const [imgHidden, setImgHidden] = useState(false)
+  return (
+    <div className="exp-thumb exp-thumb-system" aria-hidden="true">
+      {!imgHidden && (
+        <img src="/assets/system/system-thumb.webp" alt="" onError={() => setImgHidden(true)} />
+      )}
+      <div className="exp-th-sys-frame">
+        <span className="exp-th-sys-head">[ ! ] SYSTEM</span>
+        <span className="exp-th-sys-bar"><i /></span>
+      </div>
+    </div>
+  )
+}
 
 function ExperienceThumb({ id }: { id: ExperienceId }) {
   if (id === 'house') {
@@ -25,6 +41,9 @@ function ExperienceThumb({ id }: { id: ExperienceId }) {
         <img src="/assets/pocket/pocket-thumb.webp" alt="" />
       </div>
     )
+  }
+  if (id === 'system') {
+    return <SystemThumb />
   }
   return (
     <div className="exp-thumb exp-thumb-classic" aria-hidden="true">
@@ -85,7 +104,7 @@ export function ExperienceSheet({
     <Sheet open={open} title="Choose Your Hearth" onClose={onClose}>
       <div className="stack" style={{ gap: '12px' }}>
         <p className="meta" style={{ fontSize: '0.84rem' }}>
-          4 completely different builds — same family data, Light &amp; Dark in every one.
+          5 completely different builds — same family data, Light &amp; Dark in every one.
         </p>
         <ExperienceGrid onSelect={() => onClose()} />
       </div>

@@ -22,6 +22,7 @@ import { ExperienceSheet, PaletteIcon } from './components/ExperiencePicker.tsx'
 import { FridgeExperience } from './experiences/FridgeExperience.tsx'
 import { HouseExperience } from './experiences/HouseExperience.tsx'
 import { PocketExperience } from './experiences/PocketExperience.tsx'
+import { SystemExperience } from './experiences/SystemExperience.tsx'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { GearIcon } from './components/bits.tsx'
@@ -380,6 +381,7 @@ function Shell() {
         {experience === 'house' && <HouseExperience {...worldProps} />}
         {experience === 'fridge' && <FridgeExperience {...worldProps} />}
         {experience === 'pocket' && <PocketExperience {...worldProps} />}
+        {experience === 'system' && <SystemExperience {...worldProps} />}
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
         <ExperienceSheet open={styleOpen} onClose={() => setStyleOpen(false)} />
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />

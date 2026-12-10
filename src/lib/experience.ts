@@ -1,4 +1,4 @@
-export type ExperienceId = 'classic' | 'house' | 'fridge' | 'pocket'
+export type ExperienceId = 'classic' | 'house' | 'fridge' | 'pocket' | 'system'
 export type TimeMood = 'morning' | 'day' | 'evening' | 'night'
 
 export interface ExperienceMeta {
@@ -33,12 +33,18 @@ export const EXPERIENCES: readonly ExperienceMeta[] = [
     tagline: 'CNC aluminum synth, OLED, dial & LED switches',
     badge: '★ Hardware',
   },
+  {
+    id: 'system',
+    name: 'The System',
+    tagline: 'Solo RPG holo HUD, mana-flicker, XP quests & raids',
+    badge: '★ RPG HUD',
+  },
 ] as const
 
 const EXPERIENCE_KEY = 'hearth.experience'
 
 export function isExperienceId(value: unknown): value is ExperienceId {
-  return value === 'classic' || value === 'house' || value === 'fridge' || value === 'pocket'
+  return value === 'classic' || value === 'house' || value === 'fridge' || value === 'pocket' || value === 'system'
 }
 
 export function getExperiencePref(): ExperienceId {
