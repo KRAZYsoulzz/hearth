@@ -12,16 +12,16 @@
 
 :root:not([data-experience]),
 :root[data-experience="classic"] {
-  --lg-card-bg: rgba(255, 255, 255, 0.50);
-  --lg-card-border: rgba(255, 255, 255, 0.78);
-  --lg-card-rim-top: rgba(255, 255, 255, 0.95);
-  --lg-card-rim-bot: rgba(255, 255, 255, 0.30);
+  --lg-card-bg: rgba(255, 255, 255, 0.66);
+  --lg-card-border: rgba(255, 255, 255, 0.82);
+  --lg-card-rim-top: rgba(255, 255, 255, 0.96);
+  --lg-card-rim-bot: rgba(255, 255, 255, 0.34);
   --lg-card-shadow: 0 10px 28px rgba(45, 58, 92, 0.08), 0 1px 2px rgba(45, 58, 92, 0.05);
-  --lg-pill-bg: rgba(255, 255, 255, 0.56);
-  --lg-sheet-bg: rgba(255, 255, 255, 0.72);
-  --lg-dock-bg: rgba(255, 255, 255, 0.58);
-  --lg-seg-bg: rgba(255, 255, 255, 0.44);
-  --lg-lens-pill-bg: rgba(255, 255, 255, 0.92);
+  --lg-pill-bg: rgba(255, 255, 255, 0.72);
+  --lg-sheet-bg: rgba(255, 255, 255, 0.80);
+  --lg-dock-bg: rgba(255, 255, 255, 0.72);
+  --lg-seg-bg: rgba(255, 255, 255, 0.60);
+  --lg-lens-pill-bg: rgba(255, 255, 255, 0.94);
   --lg-fab-bg: #e07a4c;
   --lg-fab-ink: #ffffff;
   --tabbar-h: 78px;
@@ -38,15 +38,15 @@
 
 :root:not([data-experience])[data-theme="dark"],
 :root[data-experience="classic"][data-theme="dark"] {
-  --lg-card-bg: rgba(18, 22, 36, 0.44);
-  --lg-card-border: rgba(255, 255, 255, 0.16);
-  --lg-card-rim-top: rgba(255, 255, 255, 0.22);
-  --lg-card-rim-bot: rgba(255, 255, 255, 0.06);
-  --lg-card-shadow: 0 12px 34px rgba(0, 0, 0, 0.44), 0 0 1px rgba(255, 255, 255, 0.12);
-  --lg-pill-bg: rgba(22, 27, 44, 0.54);
-  --lg-sheet-bg: rgba(18, 22, 36, 0.68);
-  --lg-dock-bg: rgba(18, 22, 36, 0.58);
-  --lg-seg-bg: rgba(18, 22, 36, 0.48);
+  --lg-card-bg: rgba(18, 22, 36, 0.62);
+  --lg-card-border: rgba(255, 255, 255, 0.18);
+  --lg-card-rim-top: rgba(255, 255, 255, 0.24);
+  --lg-card-rim-bot: rgba(255, 255, 255, 0.08);
+  --lg-card-shadow: 0 12px 34px rgba(0, 0, 0, 0.46), 0 0 1px rgba(255, 255, 255, 0.14);
+  --lg-pill-bg: rgba(22, 27, 44, 0.70);
+  --lg-sheet-bg: rgba(18, 22, 36, 0.80);
+  --lg-dock-bg: rgba(18, 22, 36, 0.72);
+  --lg-seg-bg: rgba(18, 22, 36, 0.64);
   --lg-lens-pill-bg: #252d46;
   --lg-fab-bg: #eb8556;
   --lg-fab-ink: #120d0a;
@@ -69,6 +69,18 @@
 
 :root:not([data-experience]) .card,
 :root[data-experience="classic"] .card,
+:root:not([data-experience]) .note,
+:root[data-experience="classic"] .note,
+:root:not([data-experience]) .glance-tile,
+:root[data-experience="classic"] .glance-tile,
+:root:not([data-experience]) .dinner-pill,
+:root[data-experience="classic"] .dinner-pill,
+:root:not([data-experience]) .inbox-messages-card,
+:root[data-experience="classic"] .inbox-messages-card,
+:root:not([data-experience]) .month-grid,
+:root[data-experience="classic"] .month-grid,
+:root:not([data-experience]) .empty,
+:root[data-experience="classic"] .empty,
 :root:not([data-experience]) .week-strip,
 :root[data-experience="classic"] .week-strip,
 :root:not([data-experience]) .event-card,
@@ -113,6 +125,27 @@
     var(--lg-card-shadow),
     inset 0 1.5px 0 var(--lg-card-rim-top),
     inset 0 -1px 0 var(--lg-card-rim-bot);
+}
+
+/* Plan cards (.event-open) get frosted glass while keeping their person-color left accent stripe */
+:root:not([data-experience]) .event-open,
+:root[data-experience="classic"] .event-open {
+  background: var(--lg-card-bg) !important;
+  backdrop-filter: blur(14px) saturate(1.55);
+  -webkit-backdrop-filter: blur(14px) saturate(1.55);
+  border-top: 1px solid var(--lg-card-border);
+  border-right: 1px solid var(--lg-card-border);
+  border-bottom: 1px solid var(--lg-card-border);
+  box-shadow:
+    var(--lg-card-shadow),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
+}
+
+/* Morning note preserves its warm accent left bar while turning frosted glass */
+:root:not([data-experience]) .note,
+:root[data-experience="classic"] .note {
+  background: var(--lg-card-bg) !important;
 }
 
 /* ---------- 3. Clear CSS Backdrop on Live WebGL2 Hosts (Zero Double-Blur) ---------- */
@@ -284,13 +317,73 @@
     0 4px 14px rgba(32, 42, 72, 0.06);
 }
 
-:root:not([data-experience]) .seg button,
-:root[data-experience="classic"] .seg button {
+/* Only segmented controls backed by a live GlassLens strip their button background */
+:root:not([data-experience]) .seg[data-glass-host] button,
+:root[data-experience="classic"] .seg[data-glass-host] button {
   position: relative;
   border-radius: 999px;
   background: transparent !important;
   box-shadow: none !important;
   z-index: 2;
+}
+
+/* Chore cards & standard .seg controls keep unmistakable high-contrast active pills */
+:root:not([data-experience]) .seg:not([data-glass-host]) button,
+:root[data-experience="classic"] .seg:not([data-glass-host]) button {
+  position: relative;
+  border-radius: 999px;
+  z-index: 2;
+}
+
+:root:not([data-experience]) .seg:not([data-glass-host]) button[aria-pressed="true"],
+:root[data-experience="classic"] .seg:not([data-glass-host]) button[aria-pressed="true"] {
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  font-weight: 800;
+  box-shadow:
+    0 2px 8px rgba(32, 42, 72, 0.14),
+    inset 0 0 0 1px rgba(32, 42, 72, 0.10) !important;
+}
+
+:root:not([data-experience]) .seg:not([data-glass-host]) button.seg-doing[aria-pressed="true"],
+:root[data-experience="classic"] .seg:not([data-glass-host]) button.seg-doing[aria-pressed="true"] {
+  background: #ffe7bd !important;
+  color: #7c4308 !important;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(217, 134, 38, 0.55),
+    0 2px 8px rgba(176, 108, 24, 0.16) !important;
+}
+
+:root:not([data-experience]) .seg:not([data-glass-host]) button.seg-done[aria-pressed="true"],
+:root[data-experience="classic"] .seg:not([data-glass-host]) button.seg-done[aria-pressed="true"] {
+  background: var(--leaf) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(47, 118, 68, 0.30) !important;
+}
+
+:root[data-theme="dark"]:not([data-experience]) .seg:not([data-glass-host]) button[aria-pressed="true"],
+:root[data-theme="dark"][data-experience="classic"] .seg:not([data-glass-host]) button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.34),
+    0 2px 8px rgba(0, 0, 0, 0.28) !important;
+}
+
+:root[data-theme="dark"]:not([data-experience]) .seg:not([data-glass-host]) button.seg-doing[aria-pressed="true"],
+:root[data-theme="dark"][data-experience="classic"] .seg:not([data-glass-host]) button.seg-doing[aria-pressed="true"] {
+  background: rgba(245, 166, 66, 0.32) !important;
+  color: #ffd58e !important;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(245, 166, 66, 0.65),
+    0 2px 8px rgba(0, 0, 0, 0.25) !important;
+}
+
+:root[data-theme="dark"]:not([data-experience]) .seg:not([data-glass-host]) button.seg-done[aria-pressed="true"],
+:root[data-theme="dark"][data-experience="classic"] .seg:not([data-glass-host]) button.seg-done[aria-pressed="true"] {
+  background: #3fa668 !important;
+  color: #07190e !important;
+  box-shadow: 0 3px 10px rgba(63, 166, 104, 0.35) !important;
 }
 
 :root:not([data-experience]) .seg .glass-lens-pill,
@@ -315,26 +408,27 @@
   opacity: 0 !important;
 }
 
-/* ---------- 6. Floating Bottom Sheets & Modals (WebGL2 Liquid Glass) ---------- */
+/* ---------- 6. Floating Bottom Sheets & Modals (Instant GPU-Composited Frosted Glass) ---------- */
 
 :root:not([data-experience]) .sheet-back,
 :root[data-experience="classic"] .sheet-back {
   z-index: 200 !important;
-  background: rgba(12, 16, 30, 0.38);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(12, 16, 30, 0.34);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 :root:not([data-experience]) .sheet,
 :root[data-experience="classic"] .sheet {
   border-radius: 28px 28px 0 0;
-  background: var(--lg-sheet-bg);
-  backdrop-filter: blur(22px) saturate(1.65);
-  -webkit-backdrop-filter: blur(22px) saturate(1.65);
+  background: var(--lg-sheet-bg) !important;
+  backdrop-filter: blur(24px) saturate(1.75);
+  -webkit-backdrop-filter: blur(24px) saturate(1.75);
   border: 1px solid var(--lg-card-border);
   box-shadow:
-    0 -12px 44px rgba(15, 22, 44, 0.24),
-    inset 0 1.5px 0 var(--lg-card-rim-top);
+    0 -12px 44px rgba(15, 22, 44, 0.22),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
   padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -344,6 +438,17 @@
 :root[data-experience="classic"] .sheet-head {
   background: transparent !important;
   border-bottom-color: var(--lg-card-border) !important;
+}
+
+/* Blend Us tab inner chat thread cleanly with its frosted Messages card */
+:root:not([data-experience]) .inbox-thread,
+:root[data-experience="classic"] .inbox-thread {
+  background: rgba(255, 255, 255, 0.32) !important;
+}
+
+:root[data-theme="dark"]:not([data-experience]) .inbox-thread,
+:root[data-theme="dark"][data-experience="classic"] .inbox-thread {
+  background: rgba(10, 13, 24, 0.38) !important;
 }
 
 /* ---------- 7. Interactive Glass Pills, Header Buttons & Primary CTAs ---------- */
@@ -403,9 +508,17 @@
   border-radius: 18px;
   border: 1px solid var(--lg-card-border, var(--card-border));
   background: var(--lg-pill-bg, var(--card));
+  box-shadow:
+    0 4px 14px rgba(24, 34, 62, 0.08),
+    inset 0 1.5px 0 var(--lg-card-rim-top, rgba(255, 255, 255, 0.7));
   color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s ease;
+}
+
+.lg-quick-tile:active {
+  transform: scale(0.96);
 }
 
 .lg-quick-tile span {

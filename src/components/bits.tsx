@@ -76,8 +76,7 @@ export function Sheet({ open, title, hideTitle = false, onClose, children }: { o
   if (!open) return null
   return createPortal(
     <div className="sheet-back" onClick={onClose}>
-      <div className="sheet" data-glass-host role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
-        <HearthGlassLayer variant="sheet" />
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         <div className="sheet-handle-wrap" aria-hidden="true">
           <span className="sheet-handle" />
         </div>

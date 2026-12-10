@@ -1,8 +1,8 @@
 {
-  "version": "2.5.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.5.0",
-  "releaseNotes": "Hearth v2.5.0 — Hybrid WebGL2 Liquid Glass upgrade for Classic Hearth: luminous neon-pastel aura, frosted cards, floating Liquid Glass nav dock + quick-add FAB, sliding GlassLens switchers, bright light-mode sheets, and native high-refresh-rate Android support.",
+  "version": "2.5.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.5.1",
+  "releaseNotes": "Hearth v2.5.1 — Add frosted glass to Morning Note and Plan cards, gently lower glass transparency, make Chore card status pills clearly highlighted, and eliminate menu open & Light/Dark toggle lag.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-10",
-  "checksum": "e9d5d3ef6fcfac78cc8f92583b839f89642b7b406d42b18d373c7b9f2f5c9da3"
+  "checksum": "a1392319ac4eb2dff50b2cd38054bf72293b4979e6e2f919f26cb03cc92a3150"
 }

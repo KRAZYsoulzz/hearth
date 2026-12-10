@@ -603,14 +603,12 @@ function Shell() {
             <button
               type="button"
               className="lg-quick-tile"
-              data-glass-host
               onClick={() => {
                 setQuickAddOpen(false)
                 setComposeReminder(true)
                 selectTab('today')
               }}
             >
-              <HearthGlassLayer variant="pill" />
               <span>🔔</span>
               <strong>Reminder</strong>
               <small>Ping the family</small>
@@ -618,13 +616,11 @@ function Shell() {
             <button
               type="button"
               className="lg-quick-tile"
-              data-glass-host
               onClick={() => {
                 setQuickAddOpen(false)
                 selectTab('chores')
               }}
             >
-              <HearthGlassLayer variant="pill" />
               <span>✅</span>
               <strong>Chore</strong>
               <small>Open chore list</small>
@@ -632,13 +628,11 @@ function Shell() {
             <button
               type="button"
               className="lg-quick-tile"
-              data-glass-host
               onClick={() => {
                 setQuickAddOpen(false)
                 selectTab('meals', 'plan')
               }}
             >
-              <HearthGlassLayer variant="pill" />
               <span>🍽️</span>
               <strong>Dinner</strong>
               <small>Plan or groceries</small>
@@ -646,13 +640,11 @@ function Shell() {
             <button
               type="button"
               className="lg-quick-tile"
-              data-glass-host
               onClick={() => {
                 setQuickAddOpen(false)
                 selectTab('week')
               }}
             >
-              <HearthGlassLayer variant="pill" />
               <span>📅</span>
               <strong>Event</strong>
               <small>Add to week plan</small>
