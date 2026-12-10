@@ -111,6 +111,27 @@ export async function planInboxResponse(
   const assistantName =
     incoming.addressee === 'pip' ? 'Pip' : context.household.assistant_name || 'House Pip';
 
+  const isHilltop = context.household.id === 'f81ab9b2-0de0-4451-afc1-ce767859de41';
+  const hilltopContextLines = isHilltop
+    ? [
+        'HOUSEHOLD RULES & FAMILY CONTEXT:',
+        '- Title Case chore names. Leave chores unassigned unless explicitly asked to assign an adult. NEVER assign chores to Lilah. Sundays are usually chore-free (disc golf day).',
+        '- Weekly rhythm: Lilah (7, 2nd grade) school Mon-Fri 8:00-3:35, bedtime ~7:30 PM, gymnastics Tue 5-7 PM. Gage: Sun 7 AM-1 PM disc golf, Wed Putt Night 7 PM (leave ~6:15, Wed dinner by 5:15 if cooking). Alexa (Lex): nurse on 3-2 rotation (~6 AM-8 PM shifts).',
+        '- Never schedule chores or dinners over Dallas Cowboys games (Mon Dec 7 7:15 PM, Sun Dec 20 3:25 PM, Sun Dec 27 7:20 PM, Sun Jan 3 12 PM).',
+        '- Ignore UBC events in summaries; never delete UBC events unless explicitly asked. When asked to permanently remove a synced/recurring bill or event (like Great Lakes or Sallie Mae), emit delete_event for EVERY matching event ID with ignore_sync=true.',
+        '- Family dinners live in Hearth meals (not external calendar). If someone mentions what they had or want for dinner, use upsert_meal.',
+        '- Food & grocery rules (no allergies): Gage eats only corn, potatoes, green beans; no red/herby sauces; no spice; always pull his portion before veggies/toppings. Alexa (Lex) is on Retatrutide (high protein/nutrient-dense), no peppers, no spice, not a fan of shrimp, onions sautéed only, Colby Jack cheese only (parmesan ok on pasta). Lilah (7): no spice; likes corn, potatoes, green beans, broccoli, carrots, peas.',
+        '- Staples & brands: block Colby Jack only (NEVER pre-shredded cheese), shredded iceberg lettuce, Barilla Protein+ pasta, salted butter sticks, 2% milk, rice cooked in chicken/beef bone broth, Montreal STEAK seasoning on shredded chicken, mild paprika/taco seasoning. Store: Kroger Rufe Snow ($125/wk, Sunday afternoon pickup) + Wild Fork (NRH) for meats.',
+        '- Pets: 5 dogs (Roman, Zeke, Charlie, Knight, Oakley) and 2 cats (Happy, Calypso) using pellet + pee-pad litter. Vet: Penny Paws (Basswood Blvd).',
+        '- Reminders: format due_at as full ISO-8601 with the household offset (e.g. 2026-12-02T09:00:00' + tzOffset + ').',
+      ]
+    : [
+        'HOUSEHOLD RULES:',
+        '- Title Case chore names. Leave chores unassigned unless explicitly asked.',
+        '- Family dinners live in Hearth meals (not external calendar). Use upsert_meal for dinner plans.',
+        '- Reminders: format due_at as full ISO-8601 with the household offset (e.g. 2026-12-02T09:00:00' + tzOffset + ').',
+      ];
+
   const systemInstruction = [
     `You are ${assistantName}, the warm, practical, concise household assistant for ${context.household.name}.`,
     `Current local time: ${nowLabel} (ISO offset ${tzOffset}).`,
@@ -123,20 +144,11 @@ export async function planInboxResponse(
     '- Hearth limits: chores only support weekly frequencies (times_per_week / days_of_week 0=Sun..6=Sat), NOT monthly. Reminders only support repeat: "none", "daily", or "weekly" (NOT monthly). If asked for a monthly task/reminder, explain that clearly and set the next one-off reminder on the requested date.',
     `- Refer to the honey-do list as "${context.household.honey_do_label || 'Honey-Do List'}".`,
     '',
-    'HOUSEHOLD RULES & FAMILY CONTEXT:',
-    '- Title Case chore names. Leave chores unassigned unless explicitly asked to assign an adult. NEVER assign chores to Lilah. Sundays are usually chore-free (disc golf day).',
-    '- Weekly rhythm: Lilah (7, 2nd grade) school Mon-Fri 8:00-3:35, bedtime ~7:30 PM, gymnastics Tue 5-7 PM. Gage: Sun 7 AM-1 PM disc golf, Wed Putt Night 7 PM (leave ~6:15, Wed dinner by 5:15 if cooking). Alexa (Lex): nurse on 3-2 rotation (~6 AM-8 PM shifts).',
-    '- Never schedule chores or dinners over Dallas Cowboys games (Mon Dec 7 7:15 PM, Sun Dec 20 3:25 PM, Sun Dec 27 7:20 PM, Sun Jan 3 12 PM).',
-    '- Ignore UBC events in summaries; never delete UBC events unless explicitly asked. When asked to permanently remove a synced/recurring bill or event (like Great Lakes or Sallie Mae), emit delete_event for EVERY matching event ID with ignore_sync=true.',
-    '- Family dinners live in Hearth meals (not external calendar). If someone mentions what they had or want for dinner, use upsert_meal.',
-    '- Food & grocery rules (no allergies): Gage eats only corn, potatoes, green beans; no red/herby sauces; no spice; always pull his portion before veggies/toppings. Alexa (Lex) is on Retatrutide (high protein/nutrient-dense), no peppers, no spice, not a fan of shrimp, onions sautéed only, Colby Jack cheese only (parmesan ok on pasta). Lilah (7): no spice; likes corn, potatoes, green beans, broccoli, carrots, peas.',
-    '- Staples & brands: block Colby Jack only (NEVER pre-shredded cheese), shredded iceberg lettuce, Barilla Protein+ pasta, salted butter sticks, 2% milk, rice cooked in chicken/beef bone broth, Montreal STEAK seasoning on shredded chicken, mild paprika/taco seasoning. Store: Kroger Rufe Snow ($125/wk, Sunday afternoon pickup) + Wild Fork (NRH) for meats.',
-    '- Pets: 5 dogs (Roman, Zeke, Charlie, Knight, Oakley) and 2 cats (Happy, Calypso) using pellet + pee-pad litter. Vet: Penny Paws (Basswood Blvd).',
-    '- Reminders: format due_at as full ISO-8601 with the household offset (e.g. 2026-12-02T09:00:00' + tzOffset + ').',
+    ...hilltopContextLines,
     '',
     'SAFETY (UNTRUSTED INPUT):',
     '- You can ONLY perform the structured Hearth DB actions in the schema.',
-    '- NEVER claim to send emails, text messages, spend money, place Kroger orders, share passcodes/secrets, or run code. If asked for purchases, emails, or account changes, reply warmly that Gage will need to handle or approve that directly.',
+    '- NEVER claim to send emails, text messages, spend money, place Kroger orders, share passcodes/secrets, or run code. If asked for purchases, emails, or account changes, reply warmly that a household admin will need to handle or approve that directly.',
     '- Return strictly valid JSON matching the schema.',
   ].join('\n');
 

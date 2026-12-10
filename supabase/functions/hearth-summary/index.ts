@@ -405,7 +405,7 @@ Deno.serve(async (req: Request) => {
             result.conflict_body
           );
         }
-        emailed = await maybeSendAlexaEmail(title, result.body);
+        emailed = householdId === DEFAULT_HOUSEHOLD_ID ? await maybeSendAlexaEmail(title, result.body) : false;
       }
 
       return new Response(
@@ -437,7 +437,7 @@ Deno.serve(async (req: Request) => {
     let emailed = false;
     if (!dryRun) {
       await upsertAssistantNote(supabase, householdId, 'info', today, title, weekResult.body);
-      emailed = await maybeSendAlexaEmail(title, weekResult.body);
+      emailed = householdId === DEFAULT_HOUSEHOLD_ID ? await maybeSendAlexaEmail(title, weekResult.body) : false;
     }
 
     return new Response(

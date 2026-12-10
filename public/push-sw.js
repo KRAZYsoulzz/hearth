@@ -19,7 +19,13 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  let target = `${self.location.origin}/`
+  try {
+    const parsed = new URL(event.notification.data?.url || '/', self.location.origin)
+    if (parsed.origin === self.location.origin) target = parsed.href
+  } catch {
+    // Fallback to app root on malformed URL
+  }
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
     for (const windowClient of windows) {
       if ('focus' in windowClient) {

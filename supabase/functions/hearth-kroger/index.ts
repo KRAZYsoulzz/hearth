@@ -75,9 +75,29 @@ async function verifyState(state: string, secret: string): Promise<string | null
   return timingSafeEqual(sig, expectedSig) ? householdId : null;
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function htmlPage(title: string, body: string, status = 200): Response {
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:460px;margin:48px auto;padding:24px;background:#faf7f2;color:#222;line-height:1.5}h1{font-size:1.35rem;margin-bottom:8px}p{color:#444}</style></head><body><h1>${title}</h1><p>${body}</p></body></html>`;
-  return new Response(html, { status, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  const safeTitle = escapeHtml(title);
+  const safeBody = escapeHtml(body);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:460px;margin:48px auto;padding:24px;background:#faf7f2;color:#222;line-height:1.5}h1{font-size:1.35rem;margin-bottom:8px}p{color:#444}</style></head><body><h1>${safeTitle}</h1><p>${safeBody}</p></body></html>`;
+  return new Response(html, {
+    status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'Referrer-Policy': 'no-referrer',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
 }
 
 Deno.serve(async (req: Request) => {
@@ -105,7 +125,14 @@ Deno.serve(async (req: Request) => {
     }
     const state = await signState(householdId, getSharedSecret());
     const authorizeUrl = buildAuthorizeUrl(krogerClientId, redirectUri, state);
-    return Response.redirect(authorizeUrl, 302);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: authorizeUrl,
+        'Referrer-Policy': 'no-referrer',
+        'Cache-Control': 'no-store',
+      },
+    });
   }
 
   // 2) OAuth callback: GET ?action=callback&code=...&state=...
@@ -148,12 +175,12 @@ Deno.serve(async (req: Request) => {
 
       return htmlPage(
         'Kroger Connected! 🛒',
-        `Hearth is now linked to <strong>${loc.name}</strong> for Pickup cart sync. You can close this tab.`
+        `Hearth is now linked to ${loc.name} for Pickup cart sync. You can close this tab.`
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error('[hearth-kroger] callback error:', msg);
-      return htmlPage('Connection Failed', msg, 500);
+      return htmlPage('Connection Failed', 'Could not complete Kroger sign-in. Please try again.', 500);
     }
   }
 

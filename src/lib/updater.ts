@@ -7,7 +7,28 @@ const BAKED_VERSION = typeof __APP_VERSION__ === 'string' && __APP_VERSION__ ? _
 
 export const NATIVE_VERSION = BAKED_VERSION
 export const DEFAULT_BUNDLE_VERSION = BAKED_VERSION
-export const DEFAULT_MANIFEST_URL = 'https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/version.json'
+export const TRUSTED_OTA_ORIGIN = 'https://esptevwgjgfvwdxwesgs.supabase.co'
+export const TRUSTED_OTA_PATH_PREFIX = '/storage/v1/object/public/app-updates/'
+export const DEFAULT_MANIFEST_URL = `${TRUSTED_OTA_ORIGIN}${TRUSTED_OTA_PATH_PREFIX}version.json`
+
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i
+
+/** Validates that an OTA bundle URL is served over HTTPS from Hearth's trusted Supabase Storage bucket. */
+export function isTrustedBundleUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl)
+    return parsed.protocol === 'https:' && parsed.origin === TRUSTED_OTA_ORIGIN && parsed.pathname.startsWith(TRUSTED_OTA_PATH_PREFIX)
+  } catch {
+    return false
+  }
+}
+
+/** Validates a 64-character lowercase/uppercase hex SHA-256 digest (optional `sha256-` prefix). */
+export function normalizeChecksum(checksum?: string | null): string | null {
+  if (!checksum || typeof checksum !== 'string') return null
+  const cleaned = checksum.trim().replace(/^sha256-/i, '').trim()
+  return SHA256_HEX_RE.test(cleaned) ? cleaned.toLowerCase() : null
+}
 
 /** iOS App Store builds update via the App Store (Guideline 2.5.2), not in-app OTA bundles. */
 export function isOtaSupportedPlatform(): boolean {
@@ -121,6 +142,12 @@ export async function checkForUpdate(manifestUrl = DEFAULT_MANIFEST_URL): Promis
     if (!manifest.version || !manifest.bundleUrl) {
       return { state: 'error', message: 'Update manifest file is invalid.' }
     }
+    if (!isTrustedBundleUrl(manifest.bundleUrl)) {
+      return { state: 'error', message: 'Update bundle URL is not from a trusted origin.' }
+    }
+    if (!normalizeChecksum(manifest.checksum)) {
+      return { state: 'error', message: 'Update manifest is missing a valid SHA-256 checksum.' }
+    }
     if (manifest.minNativeVersion && isNewerVersion(manifest.minNativeVersion, info.nativeVersion)) {
       return {
         state: 'native_required',
@@ -143,6 +170,13 @@ export async function downloadAndApplyUpdate(manifest: UpdateManifest): Promise<
   if (!Capacitor.isNativePlatform() || !isOtaSupportedPlatform()) {
     throw new Error('Updates for this platform are delivered through the app store.')
   }
+  if (!isTrustedBundleUrl(manifest.bundleUrl)) {
+    throw new Error('Refusing OTA download from untrusted origin.')
+  }
+  const checksum = normalizeChecksum(manifest.checksum)
+  if (!checksum) {
+    throw new Error('Refusing OTA download without a valid SHA-256 checksum.')
+  }
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
       const regs = await navigator.serviceWorker.getRegistrations()
@@ -160,7 +194,7 @@ export async function downloadAndApplyUpdate(manifest: UpdateManifest): Promise<
   const bundle = await CapacitorUpdater.download({
     url: `${manifest.bundleUrl}${manifest.bundleUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(manifest.version)}`,
     version: manifest.version,
-    checksum: manifest.checksum || '',
+    checksum,
   })
   await CapacitorUpdater.set({ id: bundle.id })
 }

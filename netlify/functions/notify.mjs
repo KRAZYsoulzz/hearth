@@ -131,6 +131,25 @@ async function release(db, personId, key) {
   await db.from('notification_deliveries').delete().eq('person_id', personId).eq('dedupe_key', key)
 }
 
+function isAllowedWebPushEndpoint(raw) {
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'https:') return false
+    const host = parsed.hostname.toLowerCase()
+    return (
+      host === 'fcm.googleapis.com' ||
+      host === 'android.googleapis.com' ||
+      host === 'updates.push.services.mozilla.com' ||
+      host.endsWith('.push.services.mozilla.com') ||
+      host === 'web.push.apple.com' ||
+      host.endsWith('.push.apple.com') ||
+      host.endsWith('.notify.windows.com')
+    )
+  } catch {
+    return false
+  }
+}
+
 export async function sendDevicePush(db, fcmAuth, hasVapid, device, payload) {
   const endpoint = device.endpoint || ''
   if (endpoint.startsWith('fcm:')) {
@@ -141,7 +160,7 @@ export async function sendDevicePush(db, fcmAuth, hasVapid, device, payload) {
   if (endpoint.startsWith('capacitor://')) {
     return 'fail'
   }
-  if (!hasVapid) return 'fail'
+  if (!hasVapid || !isAllowedWebPushEndpoint(endpoint)) return 'fail'
   try {
     await webpush.sendNotification(
       {
