@@ -11,7 +11,7 @@ export interface BannerConfig {
 export const BANNER_CONFIG: BannerConfig = {
   householdId: 'f81ab9b2-0de0-4451-afc1-ce767859de41',
   imageBasePath: '/banner',
-  version: '20261209',
+  version: '20261209b',
   objectPosition: 'center 40%',
 }
 

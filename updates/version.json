@@ -1,8 +1,8 @@
 {
-  "version": "2.3.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.3.0",
-  "releaseNotes": "Hearth v2.3.0 — 22 new weekly themed banners (Jan–Mar 2027) for Hilltop Hearth and Lolly's Hearth.",
+  "version": "2.3.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.3.1",
+  "releaseNotes": "Hearth v2.3.1 — Candid Pixar-style weekly banners (all 11 Lolly's + 7 Hilltop scenes) and Alexa's Seahawks jersey vs Gage's Cowboys jersey for Week 11.",
   "minNativeVersion": "1.0.1",
-  "releasedAt": "2026-12-09",
-  "checksum": "0a8683c3f6b9f013b8b7adc48eb9dd1c1f5cd38470e227f930b146442bbc4f20"
+  "releasedAt": "2026-12-10",
+  "checksum": "74ddd54d7fe1bfba6365c95d58ed3d0e91ece5ff01af727d2f9aa1118ad4c979"
 }
