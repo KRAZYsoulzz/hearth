@@ -60,7 +60,7 @@ async function verifyState(state: string, secret: string): Promise<string | null
   const [householdId, tsStr, sig] = parts;
   if (!UUID_RE.test(householdId)) return null;
   const ts = Number(tsStr);
-  if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > 15 * 60_000) return null;
+  if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > 24 * 60 * 60_000) return null;
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),
@@ -285,7 +285,7 @@ Deno.serve(async (req: Request) => {
         batch.map(async (it) => ({
           grocery_item_id: it.id,
           requested_name: it.name,
-          candidates: await searchPickupProducts(catalogToken, locationId, it.name, 8),
+          candidates: await searchPickupProducts(catalogToken, locationId, it.name, 15),
         }))
       );
       itemsWithCandidates.push(...results);

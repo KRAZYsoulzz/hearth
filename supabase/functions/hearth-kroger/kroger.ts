@@ -143,65 +143,81 @@ export async function findRufeSnowLocation(
   return { locationId: preferred.locationId, name: label };
 }
 
+function buildSearchTerms(raw: string): string[] {
+  const cleaned = raw
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[—–-]\s*(qty|x|\d).*$/i, ' ')
+    .replace(/\b(qty|quantity)\s*\d+\b/gi, ' ')
+    .replace(/\bx\s*\d+\b/gi, ' ')
+    .replace(/\b\d+(\.\d+)?\s*(%|oz|lb|lbs|pack|packs|bag|bags|box|boxes|package|packages|ct|count|sticks)\b/gi, ' ')
+    .replace(/\b(block|mild|classic|fresh|ripe|buy|weight|lean|florets)\b/gi, ' ')
+    .replace(/[^\w\s&'+-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const words = cleaned.split(' ').filter(Boolean);
+  const terms: string[] = [];
+  if (words.length > 0) terms.push(words.slice(0, 4).join(' '));
+  if (words.length > 2) terms.push(words.slice(-2).join(' '));
+  return Array.from(new Set(terms));
+}
+
 export async function searchPickupProducts(
   accessToken: string,
   locationId: string,
   term: string,
-  limit = 8
+  limit = 15
 ): Promise<KrogerCandidate[]> {
-  // Kroger rejects terms with too many words or symbols; clean lightly
-  const cleanedTerm = term
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/[^\w\s&'-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .split(' ')
-    .slice(0, 6)
-    .join(' ');
-  if (!cleanedTerm) return [];
+  const queries = buildSearchTerms(term);
+  if (queries.length === 0) return [];
 
-  const params = new URLSearchParams({
-    'filter.term': cleanedTerm,
-    'filter.locationId': locationId,
-    'filter.fulfillment': 'csp',
-    'filter.limit': String(limit),
-  });
-  const res = await fetch(`${KROGER_API_BASE}/products?${params.toString()}`, {
-    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
-  });
-  if (!res.ok) {
-    console.warn(`[hearth-kroger] product search failed for "${cleanedTerm}": HTTP ${res.status}`);
-    return [];
-  }
-  const json = (await res.json()) as {
-    data?: Array<{
-      upc?: string;
-      brand?: string;
-      description?: string;
-      items?: Array<{
-        size?: string;
-        price?: { regular?: number; promo?: number };
-        inventory?: { stockLevel?: string };
-        fulfillment?: { curbside?: boolean };
-      }>;
-    }>;
-  };
-
-  return (json.data ?? [])
-    .filter((p) => Boolean(p.upc && p.description))
-    .map((p) => {
-      const item = p.items?.[0];
-      return {
-        upc: p.upc!,
-        brand: p.brand ?? '',
-        description: p.description!,
-        size: item?.size ?? '',
-        regularPrice: item?.price?.regular ?? null,
-        promoPrice: item?.price?.promo && item.price.promo > 0 ? item.price.promo : null,
-        stockLevel: item?.inventory?.stockLevel ?? 'UNKNOWN',
-        curbside: item?.fulfillment?.curbside ?? true,
-      };
+  for (const q of queries) {
+    const params = new URLSearchParams({
+      'filter.term': q,
+      'filter.locationId': locationId,
+      'filter.fulfillment': 'csp',
+      'filter.limit': String(limit),
     });
+    const res = await fetch(`${KROGER_API_BASE}/products?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      console.warn(`[hearth-kroger] product search failed for "${q}": HTTP ${res.status}`);
+      continue;
+    }
+    const json = (await res.json()) as {
+      data?: Array<{
+        upc?: string;
+        brand?: string;
+        description?: string;
+        items?: Array<{
+          size?: string;
+          price?: { regular?: number; promo?: number };
+          inventory?: { stockLevel?: string };
+          fulfillment?: { curbside?: boolean };
+        }>;
+      }>;
+    };
+
+    const hits = (json.data ?? [])
+      .filter((p) => Boolean(p.upc && p.description))
+      .map((p) => {
+        const item = p.items?.[0];
+        return {
+          upc: p.upc!,
+          brand: p.brand ?? '',
+          description: p.description!,
+          size: item?.size ?? '',
+          regularPrice: item?.price?.regular ?? null,
+          promoPrice: item?.price?.promo && item.price.promo > 0 ? item.price.promo : null,
+          stockLevel: item?.inventory?.stockLevel ?? 'UNKNOWN',
+          curbside: item?.fulfillment?.curbside ?? true,
+        };
+      });
+    if (hits.length > 0) return hits;
+  }
+
+  return [];
 }
 
 export async function addItemsToKrogerCart(
