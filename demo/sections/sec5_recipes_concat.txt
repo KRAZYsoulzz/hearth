@@ -1,0 +1,11 @@
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene4_tab_01_approach.png'
+duration 0.6
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene4_tab_02_tap.png'
+duration 0.5
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene4_01_recipes_list.png'
+duration 1.8
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene4_02_recipe_open_tap.png'
+duration 0.6
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene4_03_pip_card_modal.png'
+duration 5.236
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene4_03_pip_card_modal.png'

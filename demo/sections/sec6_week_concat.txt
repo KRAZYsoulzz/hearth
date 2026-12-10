@@ -1,0 +1,7 @@
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene5_tab_01_approach.png'
+duration 0.6
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene5_tab_02_tap.png'
+duration 0.5
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene5_01_week_view.png'
+duration 5.884
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene5_01_week_view.png'

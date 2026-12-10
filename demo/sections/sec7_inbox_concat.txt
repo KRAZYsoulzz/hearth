@@ -1,0 +1,11 @@
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene6_tab_01_approach.png'
+duration 0.6
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene6_tab_02_tap.png'
+duration 0.5
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene6_01_inbox_view.png'
+duration 2.2
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene6_02_input_tap.png'
+duration 0.8
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene6_03_typing_message.png'
+duration 4.996
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene6_03_typing_message.png'

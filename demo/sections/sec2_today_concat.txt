@@ -1,0 +1,5 @@
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene1_01_today.png'
+duration 3.5
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene1_02_today_scrolled.png'
+duration 4.828
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/frames/scene1_02_today_scrolled.png'

@@ -1,0 +1,8 @@
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec1_intro.mp3'
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec2_today.mp3'
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec3_chores.mp3'
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec4_meals.mp3'
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec5_recipes.mp3'
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec6_week.mp3'
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec7_inbox.mp3'
+file 'C:/Users/gagee/Documents/antigravity/bold-meitner/demo/audio/sec8_family.mp3'
