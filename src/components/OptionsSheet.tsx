@@ -22,6 +22,7 @@ import {
 } from '../lib/updater.ts'
 import { ChevronIcon, PersonChips, Sheet } from './bits.tsx'
 import { ExperienceGrid } from './ExperiencePicker.tsx'
+import { HearthGlassLens } from './HearthGlass.tsx'
 import { repairHouseholdBot } from '../lib/botRepair.ts'
 import { buildBotSetupGuide } from '../lib/botPrompt.ts'
 import { COMMON_TIMEZONES, resolveTimeZone } from '../dates.ts'
@@ -439,7 +440,8 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         {/* 0. Appearance Theme Picker */}
         <section className="settings-sub">
           <h3>Appearance</h3>
-          <div className="seg" role="group" aria-label="App theme">
+          <div className="seg" role="radiogroup" data-glass-host aria-label="App theme">
+            <HearthGlassLens value={themePref} />
             {([
               { id: 'light', label: '☀️ Light' },
               { id: 'auto', label: 'Auto' },
@@ -448,10 +450,13 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
               <button
                 key={opt.id}
                 type="button"
+                role="radio"
+                aria-checked={themePref === opt.id}
                 aria-pressed={themePref === opt.id}
                 onClick={() => handleThemeChange(opt.id)}
               >
-                {opt.label}
+                {themePref === opt.id && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+                <span className="glass-lens-label">{opt.label}</span>
               </button>
             ))}
           </div>

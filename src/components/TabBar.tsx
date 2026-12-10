@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Tab } from '../types.ts'
+import { HearthGlassLayer, HearthGlassLens } from './HearthGlass.tsx'
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'today', label: 'Today' },
@@ -13,31 +14,59 @@ export function TabBar({
   tab,
   badge,
   onChange,
+  onQuickAdd,
 }: {
   tab: Tab
   badge: number
   onChange: (tab: Tab) => void
+  onQuickAdd?: () => void
 }) {
   return (
-    <nav className="tabs" aria-label="Sections">
-      {TABS.map((item) => {
-        const isActive = tab === item.id
-        return (
-          <button
-            key={item.id}
-            type="button"
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => onChange(item.id)}
-          >
-            <span className="tab-icon">
-              <Icon name={item.id} active={isActive} />
-              {item.id === 'us' && badge > 0 && <em>{badge > 9 ? '9+' : badge}</em>}
-            </span>
-            <span className="tab-label">{item.label}</span>
-          </button>
-        )
-      })}
-    </nav>
+    <div className="dock-bar">
+      <nav className="tabs" role="tablist" aria-label="Sections" data-glass-host>
+        <HearthGlassLayer variant="dock" />
+        <HearthGlassLens value={tab} />
+        {TABS.map((item) => {
+          const isActive = tab === item.id
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => onChange(item.id)}
+            >
+              {isActive && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+              <span className="tab-inner">
+                <span className="tab-icon">
+                  <Icon name={item.id} active={isActive} />
+                  {item.id === 'us' && badge > 0 && <em>{badge > 9 ? '9+' : badge}</em>}
+                </span>
+                <span className="tab-label">{item.label}</span>
+              </span>
+            </button>
+          )
+        })}
+      </nav>
+      {onQuickAdd && (
+        <button
+          type="button"
+          className="dock-fab"
+          data-glass-host
+          onClick={onQuickAdd}
+          aria-label="Quick add"
+          title="Quick add"
+        >
+          <HearthGlassLayer variant="fab" />
+          <span className="dock-fab-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </span>
+        </button>
+      )}
+    </div>
   )
 }
 

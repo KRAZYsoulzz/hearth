@@ -7,6 +7,7 @@ import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { CalendarEvent, EventSource, Meal, ShareScope } from '../types.ts'
 import { ChevronIcon, Empty, FamilySharePicker, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
+import { HearthGlassLens } from './HearthGlass.tsx'
 import { PersonMark } from './Face.tsx'
 import { MonthGrid } from './MonthGrid.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
@@ -66,20 +67,27 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
         subtitle="plans & dinners"
       />
       <div className="week-view-toggle">
-        <div className="seg seg-2" role="group" aria-label="Calendar view format">
+        <div className="seg seg-2" role="radiogroup" data-glass-host aria-label="Calendar view format">
+          <HearthGlassLens value={viewMode} />
           <button
             type="button"
+            role="radio"
+            aria-checked={viewMode === 'week'}
             aria-pressed={viewMode === 'week'}
             onClick={() => setViewMode('week')}
           >
-            Week
+            {viewMode === 'week' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+            <span className="glass-lens-label">Week</span>
           </button>
           <button
             type="button"
+            role="radio"
+            aria-checked={viewMode === 'month'}
             aria-pressed={viewMode === 'month'}
             onClick={() => setViewMode('month')}
           >
-            Month
+            {viewMode === 'month' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+            <span className="glass-lens-label">Month</span>
           </button>
         </div>
       </div>

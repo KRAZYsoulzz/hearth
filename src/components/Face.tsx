@@ -103,6 +103,7 @@ export function Face({ avatar, color, photoPath, size = 28, bob = false }: { ava
           alt=""
           width={size}
           height={size}
+          loading="eager"
           decoding="async"
           draggable={false}
           style={{

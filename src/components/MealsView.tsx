@@ -5,6 +5,7 @@ import { safeHttpUrl } from '../schedule.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { GroceryItem, Meal } from '../types.ts'
 import { DinnerCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
+import { HearthGlassLayer, HearthGlassLens } from './HearthGlass.tsx'
 import { DinnerRouletteSheet } from './DinnerRouletteSheet.tsx'
 import { IngredientGroceryPicker, RecipeCard } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
@@ -54,10 +55,15 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   return (
     <div className="stack">
       <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
-      <div className="seg seg-2">
-        <button type="button" aria-pressed={pane === 'dinner'} onClick={() => setPane('dinner')}>Dinners</button>
-        <button type="button" aria-pressed={pane === 'groceries'} onClick={() => setPane('groceries')}>
-          Groceries{uncheckedGroceries.length > 0 ? ` (${uncheckedGroceries.length})` : ''}
+      <div className="seg seg-2" role="radiogroup" data-glass-host aria-label="Meals pane">
+        <HearthGlassLens value={pane} />
+        <button type="button" role="radio" aria-checked={pane === 'dinner'} aria-pressed={pane === 'dinner'} onClick={() => setPane('dinner')}>
+          {pane === 'dinner' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+          <span className="glass-lens-label">Dinners</span>
+        </button>
+        <button type="button" role="radio" aria-checked={pane === 'groceries'} aria-pressed={pane === 'groceries'} onClick={() => setPane('groceries')}>
+          {pane === 'groceries' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+          <span className="glass-lens-label">Groceries{uncheckedGroceries.length > 0 ? ` (${uncheckedGroceries.length})` : ''}</span>
         </button>
       </div>
       {pane === 'dinner' && (
@@ -75,11 +81,13 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                 </button>
               )}
               <button
+                data-glass-host={meals.length === 0 ? '' : undefined}
                 className={meals.length === 0 ? 'btn btn-sm btn-accent' : 'text-btn'}
                 type="button"
                 onClick={() => setSheetMeal({ date: selected })}
               >
-                {meals.length === 0 ? '+ Plan dinner' : '+ Meal'}
+                {meals.length === 0 && <HearthGlassLayer variant="cta" />}
+                <span>{meals.length === 0 ? '+ Plan dinner' : '+ Meal'}</span>
               </button>
             </div>
           </div>

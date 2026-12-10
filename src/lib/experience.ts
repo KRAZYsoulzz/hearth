@@ -12,7 +12,7 @@ export const EXPERIENCES: readonly ExperienceMeta[] = [
   {
     id: 'classic',
     name: 'Classic',
-    tagline: 'Original warm Hearth layout',
+    tagline: 'Liquid Glass dock, frosted cards & luminous aura',
     badge: 'Default',
   },
   {

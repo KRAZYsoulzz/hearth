@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { CarryView } from './components/CarryView.tsx'
@@ -25,7 +26,8 @@ import { PocketExperience } from './experiences/PocketExperience.tsx'
 import { SystemExperience } from './experiences/SystemExperience.tsx'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
-import { GearIcon } from './components/bits.tsx'
+import { GearIcon, Sheet } from './components/bits.tsx'
+import { HearthGlassLayer, HearthGlassLens, HearthGlassStyles } from './components/HearthGlass.tsx'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
 
@@ -40,6 +42,7 @@ const TITLES: Record<Tab, string> = {
 export default function App() {
   return (
     <HouseholdProvider>
+      <HearthGlassStyles />
       <Shell />
     </HouseholdProvider>
   )
@@ -66,6 +69,7 @@ function Shell() {
   const [carry, setCarry] = useState(() => window.location.hash === '#carry')
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [styleOpen, setStyleOpen] = useState(false)
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [weekStart, setWeekStart] = useState(() => sundayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
   const [announce, setAnnounce] = useState('')
@@ -392,7 +396,7 @@ function Shell() {
 
   return (
     <div className={`app${tab === 'us' && !carry ? ' is-chat-layout' : ''}`}>
-      <TabBar tab={tab} badge={badge} onChange={selectTab} />
+      <TabBar tab={tab} badge={badge} onChange={selectTab} onQuickAdd={() => setQuickAddOpen(true)} />
       <div className="scroll">
         <HilltopBanner
           householdId={data.household.id}
@@ -416,11 +420,13 @@ function Shell() {
             <div className="top-controls">
               <button
                 type="button"
+                data-glass-host
                 className={`pill sync-pill${api.mode === 'local' ? ' is-local' : ''}${refreshing ? ' is-syncing' : ''}`}
                 onClick={() => void handleManualRefresh()}
                 aria-label={refreshing ? 'Refreshing household data' : 'Refresh household data'}
                 title="Tap to refresh"
               >
+                <HearthGlassLayer variant="pill" />
                 {refreshing ? (
                   <svg className="sync-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M21 12a9 9 0 1 1-2.64-6.36" />
@@ -432,21 +438,25 @@ function Shell() {
                 <span>{refreshing ? 'Syncing…' : api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
               </button>
               <button
+                data-glass-host
                 className={`header-icon-btn style-switch-btn${experience !== 'classic' ? ' is-custom' : ''}`}
                 type="button"
                 onClick={() => setStyleOpen(true)}
                 aria-label="Switch app style and layout"
                 title="Switch app style"
               >
+                <HearthGlassLayer variant="pill" />
                 <PaletteIcon size={17} />
               </button>
               <button
+                data-glass-host
                 className="header-icon-btn"
                 type="button"
                 onClick={() => setOptionsOpen(true)}
                 aria-label="Options and settings"
                 title="Options and settings"
               >
+                <HearthGlassLayer variant="pill" />
                 <GearIcon size={18} />
               </button>
             </div>
@@ -481,9 +491,12 @@ function Shell() {
               {tab === 'meals' && (
                 <div className="stack">
                   <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 10px' }}>
-                    <div className="seg" role="group" aria-label="Meals section" style={{ gridTemplateColumns: '1fr 1fr', minWidth: '220px' }}>
+                    <div className="seg" role="radiogroup" data-glass-host aria-label="Meals section" style={{ gridTemplateColumns: '1fr 1fr', minWidth: '220px' }}>
+                      <HearthGlassLens value={mealsSubView} />
                       <button
                         type="button"
+                        role="radio"
+                        aria-checked={mealsSubView === 'plan'}
                         aria-pressed={mealsSubView === 'plan'}
                         onClick={() => {
                           setMealsSubView('plan')
@@ -491,10 +504,13 @@ function Shell() {
                         }}
                         style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
                       >
-                        Plan
+                        {mealsSubView === 'plan' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+                        <span className="glass-lens-label">Plan</span>
                       </button>
                       <button
                         type="button"
+                        role="radio"
+                        aria-checked={mealsSubView === 'recipes'}
                         aria-pressed={mealsSubView === 'recipes'}
                         onClick={() => {
                           setMealsSubView('recipes')
@@ -502,7 +518,8 @@ function Shell() {
                         }}
                         style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
                       >
-                        Recipes
+                        {mealsSubView === 'recipes' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+                        <span className="glass-lens-label">Recipes</span>
                       </button>
                     </div>
                   </div>
@@ -525,13 +542,13 @@ function Shell() {
             </>
           )}
         </div>
-        {api.undo && (
+        {api.undo && typeof document !== 'undefined' && createPortal(
           <div
             role="status"
             style={{
               position: 'fixed',
               left: '50%',
-              bottom: 'calc(var(--tabbar-clear, 82px) + 12px)',
+              bottom: 'calc(var(--tabbar-clear, 88px) + 12px)',
               transform: 'translateX(-50%)',
               zIndex: 90,
               display: 'flex',
@@ -577,9 +594,71 @@ function Shell() {
             >
               ×
             </button>
-          </div>
+          </div>,
+          document.body,
         )}
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
+        <Sheet open={quickAddOpen} title="Quick Add" onClose={() => setQuickAddOpen(false)}>
+          <div className="lg-quick-grid">
+            <button
+              type="button"
+              className="lg-quick-tile"
+              data-glass-host
+              onClick={() => {
+                setQuickAddOpen(false)
+                setComposeReminder(true)
+                selectTab('today')
+              }}
+            >
+              <HearthGlassLayer variant="pill" />
+              <span>🔔</span>
+              <strong>Reminder</strong>
+              <small>Ping the family</small>
+            </button>
+            <button
+              type="button"
+              className="lg-quick-tile"
+              data-glass-host
+              onClick={() => {
+                setQuickAddOpen(false)
+                selectTab('chores')
+              }}
+            >
+              <HearthGlassLayer variant="pill" />
+              <span>✅</span>
+              <strong>Chore</strong>
+              <small>Open chore list</small>
+            </button>
+            <button
+              type="button"
+              className="lg-quick-tile"
+              data-glass-host
+              onClick={() => {
+                setQuickAddOpen(false)
+                selectTab('meals', 'plan')
+              }}
+            >
+              <HearthGlassLayer variant="pill" />
+              <span>🍽️</span>
+              <strong>Dinner</strong>
+              <small>Plan or groceries</small>
+            </button>
+            <button
+              type="button"
+              className="lg-quick-tile"
+              data-glass-host
+              onClick={() => {
+                setQuickAddOpen(false)
+                selectTab('week')
+              }}
+            >
+              <HearthGlassLayer variant="pill" />
+              <span>📅</span>
+              <strong>Event</strong>
+              <small>Add to week plan</small>
+            </button>
+          </div>
+        </Sheet>
         <ExperienceSheet open={styleOpen} onClose={() => setStyleOpen(false)} />
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />
         <ConfettiRain trigger={celebrateCount} />

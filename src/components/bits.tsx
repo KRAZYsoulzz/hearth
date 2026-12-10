@@ -4,6 +4,7 @@ import { frequencyLabel } from '../dates.ts'
 import { dayPickerLabel } from '../lib/choreDays.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
 import { Face, PersonMark } from './Face.tsx'
+import { HearthGlassLayer } from './HearthGlass.tsx'
 
 export function GearIcon({ size = 18 }: { size?: number }) {
   return (
@@ -75,7 +76,8 @@ export function Sheet({ open, title, hideTitle = false, onClose, children }: { o
   if (!open) return null
   return createPortal(
     <div className="sheet-back" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+      <div className="sheet" data-glass-host role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+        <HearthGlassLayer variant="sheet" />
         <div className="sheet-handle-wrap" aria-hidden="true">
           <span className="sheet-handle" />
         </div>
@@ -333,10 +335,12 @@ export function PersonFilterBar({
       <div className="person-filter-bar" role="group" aria-label="Filter by family member">
         <button
           type="button"
+          data-glass-host
           className="person-filter-pill"
           aria-pressed={!active}
           onClick={() => onChange(null)}
         >
+          <HearthGlassLayer variant="pill" />
           <Face avatar="hearth" color="#e07a4c" size={22} />
           <span>Everyone</span>
         </button>
@@ -346,11 +350,13 @@ export function PersonFilterBar({
             <button
               key={person.id}
               type="button"
+              data-glass-host
               className="person-filter-pill"
               aria-pressed={isSelected}
               style={isSelected ? { borderColor: person.color, background: `${person.color}18` } : undefined}
               onClick={() => onChange(isSelected ? null : person.id)}
             >
+              <HearthGlassLayer variant="pill" />
               <PersonMark person={person} size={24} bob={isSelected} />
               <span>{person.name}</span>
             </button>

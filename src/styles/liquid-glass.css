@@ -1,0 +1,424 @@
+/* ==========================================================================
+   CLASSIC HEARTH — HYBRID LIQUID GLASS ARCHITECTURE
+   1. Luminous neon-pastel ambient aura backdrop (Light & Dark)
+   2. GPU-composited translucent frosted glass on static scrolling cards
+      (zero WebGL2 scroll stutter on Android)
+   3. Live WebGL2 Liquid Glass on floating dock, FAB, segmented lenses,
+      interactive pills, CTAs, and floating bottom sheets
+   4. Strictly scoped to Classic (`:root:not([data-experience])` /
+      `:root[data-experience="classic"]`) so Manor, Fridge, Pocket & System
+      remain 100% untouched!
+   ========================================================================== */
+
+:root:not([data-experience]),
+:root[data-experience="classic"] {
+  --lg-card-bg: rgba(255, 255, 255, 0.50);
+  --lg-card-border: rgba(255, 255, 255, 0.78);
+  --lg-card-rim-top: rgba(255, 255, 255, 0.95);
+  --lg-card-rim-bot: rgba(255, 255, 255, 0.30);
+  --lg-card-shadow: 0 10px 28px rgba(45, 58, 92, 0.08), 0 1px 2px rgba(45, 58, 92, 0.05);
+  --lg-pill-bg: rgba(255, 255, 255, 0.56);
+  --lg-sheet-bg: rgba(255, 255, 255, 0.72);
+  --lg-dock-bg: rgba(255, 255, 255, 0.58);
+  --lg-seg-bg: rgba(255, 255, 255, 0.44);
+  --lg-lens-pill-bg: rgba(255, 255, 255, 0.92);
+  --lg-fab-bg: #e07a4c;
+  --lg-fab-ink: #ffffff;
+  --tabbar-h: 78px;
+
+  /* Luminous neon-pastel ambient aura directly on :root so it always shines through glass */
+  background:
+    radial-gradient(66% 42% at 8% 4%, rgba(255, 184, 134, 0.78) 0%, transparent 66%),
+    radial-gradient(60% 42% at 94% 8%, rgba(142, 214, 255, 0.76) 0%, transparent 64%),
+    radial-gradient(64% 48% at 88% 58%, rgba(204, 174, 255, 0.68) 0%, transparent 66%),
+    radial-gradient(58% 46% at 10% 78%, rgba(152, 238, 206, 0.62) 0%, transparent 66%),
+    linear-gradient(180deg, #f6f8ff 0%, #eaeffa 100%);
+  background-attachment: fixed;
+}
+
+:root:not([data-experience])[data-theme="dark"],
+:root[data-experience="classic"][data-theme="dark"] {
+  --lg-card-bg: rgba(18, 22, 36, 0.44);
+  --lg-card-border: rgba(255, 255, 255, 0.16);
+  --lg-card-rim-top: rgba(255, 255, 255, 0.22);
+  --lg-card-rim-bot: rgba(255, 255, 255, 0.06);
+  --lg-card-shadow: 0 12px 34px rgba(0, 0, 0, 0.44), 0 0 1px rgba(255, 255, 255, 0.12);
+  --lg-pill-bg: rgba(22, 27, 44, 0.54);
+  --lg-sheet-bg: rgba(18, 22, 36, 0.68);
+  --lg-dock-bg: rgba(18, 22, 36, 0.58);
+  --lg-seg-bg: rgba(18, 22, 36, 0.48);
+  --lg-lens-pill-bg: #252d46;
+  --lg-fab-bg: #eb8556;
+  --lg-fab-ink: #120d0a;
+
+  background:
+    radial-gradient(64% 44% at 10% 6%, rgba(255, 118, 82, 0.34) 0%, transparent 62%),
+    radial-gradient(60% 44% at 92% 10%, rgba(56, 189, 248, 0.34) 0%, transparent 62%),
+    radial-gradient(62% 48% at 86% 64%, rgba(168, 125, 255, 0.34) 0%, transparent 64%),
+    radial-gradient(56% 44% at 12% 80%, rgba(45, 212, 191, 0.26) 0%, transparent 64%),
+    linear-gradient(180deg, #0b1022 0%, #080c18 100%);
+  background-attachment: fixed;
+}
+
+:root:not([data-experience]) body,
+:root[data-experience="classic"] body {
+  background: transparent;
+}
+
+/* ---------- 2. GPU-Composited Translucent Frosted Cards ---------- */
+
+:root:not([data-experience]) .card,
+:root[data-experience="classic"] .card,
+:root:not([data-experience]) .week-strip,
+:root[data-experience="classic"] .week-strip,
+:root:not([data-experience]) .event-card,
+:root[data-experience="classic"] .event-card,
+:root:not([data-experience]) .dinner-card,
+:root[data-experience="classic"] .dinner-card,
+:root:not([data-experience]) .stat-tile,
+:root[data-experience="classic"] .stat-tile,
+:root:not([data-experience]) .today-stat,
+:root[data-experience="classic"] .today-stat,
+:root:not([data-experience]) .up-next,
+:root[data-experience="classic"] .up-next,
+:root:not([data-experience]) .up-next-card,
+:root[data-experience="classic"] .up-next-card,
+:root:not([data-experience]) .us-people-card,
+:root[data-experience="classic"] .us-people-card,
+:root:not([data-experience]) .us-chat-card,
+:root[data-experience="classic"] .us-chat-card,
+:root:not([data-experience]) .up-next-pill,
+:root[data-experience="classic"] .up-next-pill,
+:root:not([data-experience]) .summary-card,
+:root[data-experience="classic"] .summary-card,
+:root:not([data-experience]) .kpi,
+:root[data-experience="classic"] .kpi,
+:root:not([data-experience]) .us-card,
+:root[data-experience="classic"] .us-card,
+:root:not([data-experience]) .us-messages,
+:root[data-experience="classic"] .us-messages,
+:root:not([data-experience]) .chat-card,
+:root[data-experience="classic"] .chat-card,
+:root:not([data-experience]) .bubble,
+:root[data-experience="classic"] .bubble,
+:root:not([data-experience]) .weather-card,
+:root[data-experience="classic"] .weather-card,
+:root:not([data-experience]) .banner,
+:root[data-experience="classic"] .banner {
+  background: var(--lg-card-bg);
+  backdrop-filter: blur(14px) saturate(1.55);
+  -webkit-backdrop-filter: blur(14px) saturate(1.55);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    var(--lg-card-shadow),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
+}
+
+/* ---------- 3. Clear CSS Backdrop on Live WebGL2 Hosts (Zero Double-Blur) ---------- */
+
+:root:not([data-experience]) [data-glass-host],
+:root[data-experience="classic"] [data-glass-host] {
+  position: relative;
+  isolation: isolate;
+}
+
+:root:not([data-experience]) [data-glass-host][data-glass-ready],
+:root[data-experience="classic"] [data-glass-host][data-glass-ready] {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Ensure child content sits cleanly above the WebGL2 glass canvas */
+:root:not([data-experience]) [data-glass-host] > :not(canvas),
+:root[data-experience="classic"] [data-glass-host] > :not(canvas) {
+  position: relative;
+  z-index: 2;
+}
+
+/* ---------- 4. Floating Liquid Glass Bottom Dock + Primary `+` FAB ---------- */
+
+:root:not([data-experience]) .dock-bar,
+:root[data-experience="classic"] .dock-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(calc(100% - 20px), 520px);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+:root:not([data-experience]) .dock-bar .tabs,
+:root[data-experience="classic"] .dock-bar .tabs {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  padding: 5px !important;
+  gap: 2px;
+  height: 60px !important;
+  border-radius: 999px !important;
+  background: var(--lg-dock-bg);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    0 12px 32px rgba(24, 34, 62, 0.16),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
+  pointer-events: auto;
+  overflow: visible;
+}
+
+:root:not([data-experience]) .dock-bar .tabs button,
+:root[data-experience="classic"] .dock-bar .tabs button {
+  position: relative;
+  min-height: 0 !important;
+  height: 48px !important;
+  margin: 0 !important;
+  padding: 0 2px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--soft);
+  transition: color 0.16s ease;
+}
+
+:root:not([data-experience]) .dock-bar .tabs button::before,
+:root[data-experience="classic"] .dock-bar .tabs button::before,
+:root:not([data-experience]) .dock-bar .tabs button::after,
+:root[data-experience="classic"] .dock-bar .tabs button::after {
+  display: none !important;
+}
+
+:root:not([data-experience]) .dock-bar .tabs button[aria-current="page"],
+:root[data-experience="classic"] .dock-bar .tabs button[aria-current="page"] {
+  color: var(--accent);
+}
+
+:root:not([data-experience]) .dock-bar .tabs button[aria-current="page"] .tab-icon,
+:root[data-experience="classic"] .dock-bar .tabs button[aria-current="page"] .tab-icon {
+  background: transparent !important;
+}
+
+:root:not([data-experience]) .dock-bar .tabs .glass-lens-pill,
+:root[data-experience="classic"] .dock-bar .tabs .glass-lens-pill {
+  position: absolute;
+  inset: 1px;
+  border-radius: 999px;
+  background: var(--lg-lens-pill-bg);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.10);
+  z-index: 1;
+  transition: opacity 0.12s ease;
+}
+
+:root:not([data-experience]) .dock-bar .tabs .tab-inner,
+:root[data-experience="classic"] .dock-bar .tabs .tab-inner {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+:root:not([data-experience]) .dock-fab,
+:root[data-experience="classic"] .dock-fab {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: var(--lg-fab-bg);
+  color: var(--lg-fab-ink);
+  display: grid;
+  place-items: center;
+  box-shadow:
+    0 10px 26px rgba(224, 122, 76, 0.4),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+:root:not([data-experience]) .dock-fab-icon,
+:root[data-experience="classic"] .dock-fab-icon {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+/* ---------- 5. Segmented Switchers with Sliding GlassLens ---------- */
+
+:root:not([data-experience]) .seg,
+:root[data-experience="classic"] .seg {
+  position: relative;
+  isolation: isolate;
+  background: var(--lg-seg-bg);
+  backdrop-filter: blur(12px) saturate(1.45);
+  -webkit-backdrop-filter: blur(12px) saturate(1.45);
+  border: 1px solid var(--lg-card-border);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow:
+    inset 0 1px 0 var(--lg-card-rim-top),
+    0 4px 14px rgba(32, 42, 72, 0.06);
+}
+
+:root:not([data-experience]) .seg button,
+:root[data-experience="classic"] .seg button {
+  position: relative;
+  border-radius: 999px;
+  background: transparent !important;
+  box-shadow: none !important;
+  z-index: 2;
+}
+
+:root:not([data-experience]) .seg .glass-lens-pill,
+:root[data-experience="classic"] .seg .glass-lens-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--lg-lens-pill-bg);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
+  z-index: 1;
+  transition: opacity 0.12s ease;
+}
+
+:root:not([data-experience]) .seg .glass-lens-label,
+:root[data-experience="classic"] .seg .glass-lens-label {
+  position: relative;
+  z-index: 20;
+}
+
+/* Hide flat highlight while the WebGL2 liquid lens travels */
+[data-glass-moving] [data-glass-highlight] {
+  opacity: 0 !important;
+}
+
+/* ---------- 6. Floating Bottom Sheets & Modals (WebGL2 Liquid Glass) ---------- */
+
+:root:not([data-experience]) .sheet-back,
+:root[data-experience="classic"] .sheet-back {
+  z-index: 200 !important;
+  background: rgba(12, 16, 30, 0.38);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+:root:not([data-experience]) .sheet,
+:root[data-experience="classic"] .sheet {
+  border-radius: 28px 28px 0 0;
+  background: var(--lg-sheet-bg);
+  backdrop-filter: blur(22px) saturate(1.65);
+  -webkit-backdrop-filter: blur(22px) saturate(1.65);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    0 -12px 44px rgba(15, 22, 44, 0.24),
+    inset 0 1.5px 0 var(--lg-card-rim-top);
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+:root:not([data-experience]) .sheet-handle-wrap,
+:root[data-experience="classic"] .sheet-handle-wrap,
+:root:not([data-experience]) .sheet-head,
+:root[data-experience="classic"] .sheet-head {
+  background: transparent !important;
+  border-bottom-color: var(--lg-card-border) !important;
+}
+
+/* ---------- 7. Interactive Glass Pills, Header Buttons & Primary CTAs ---------- */
+
+:root:not([data-experience]) .header-icon-btn,
+:root[data-experience="classic"] .header-icon-btn,
+:root:not([data-experience]) .pill.sync-pill,
+:root[data-experience="classic"] .pill.sync-pill {
+  background: var(--lg-pill-bg);
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    0 4px 14px rgba(32, 42, 72, 0.08),
+    inset 0 1px 0 var(--lg-card-rim-top);
+}
+
+:root:not([data-experience]) .btn.btn-accent,
+:root[data-experience="classic"] .btn.btn-accent {
+  border-radius: 999px;
+  box-shadow:
+    0 6px 18px rgba(224, 122, 76, 0.3),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* ---------- 8. Lock Horizontal Pill Strips (No Vertical Scroll / No Clip) ---------- */
+
+:root:not([data-experience]) .chips,
+:root[data-experience="classic"] .chips,
+:root:not([data-experience]) .person-filter-strip,
+:root[data-experience="classic"] .person-filter-strip,
+:root:not([data-experience]) .person-filter-bar,
+:root[data-experience="classic"] .person-filter-bar,
+:root:not([data-experience]) .quick-staples,
+:root[data-experience="classic"] .quick-staples {
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  overscroll-behavior-y: none;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* Quick-add sheet grid for the floating + FAB */
+.lg-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lg-quick-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--lg-card-border, var(--card-border));
+  background: var(--lg-pill-bg, var(--card));
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lg-quick-tile span {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.lg-quick-tile strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.lg-quick-tile small {
+  font-size: 0.78rem;
+  color: var(--soft);
+}

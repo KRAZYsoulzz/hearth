@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 
 const COLORS = ['#e07a4c', '#e2b043', '#2f6f62', '#f4a3c2', '#6a8fce', '#ffb300', '#5e9e86', '#d4656a']
 
@@ -130,9 +131,9 @@ export function ConfettiRain({ trigger }: { trigger: number }) {
     }
   }, [trigger])
 
-  if (!trigger) return null
+  if (!trigger || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <canvas
       ref={canvasRef}
       style={{
@@ -145,6 +146,7 @@ export function ConfettiRain({ trigger }: { trigger: number }) {
         zIndex: 99999,
       }}
       aria-hidden="true"
-    />
+    />,
+    document.body,
   )
 }
