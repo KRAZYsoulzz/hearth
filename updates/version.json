@@ -1,8 +1,8 @@
 {
-  "version": "2.4.1",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.4.1",
-  "releaseNotes": "Hearth v2.4.1 — Added 6 bespoke Nano Banana 3 studio artworks across all modules and theme picker for The System RPG HUD.",
+  "version": "2.4.2",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.4.2",
+  "releaseNotes": "Hearth v2.4.2 — Fixed Lolly's Hearth Week 15 & Week 17 banners so Pop & Lolly are paired on the porch swing and for Valentine's roses.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-10",
-  "checksum": "054da2d7f5508ec2d888194e3358443b734bb66ff2f2c588262883f25e6e95bf"
+  "checksum": "5e8f7548301ad39a019ca851c59b6029075754bea4fafb188f05916b4f587c47"
 }
