@@ -1,8 +1,8 @@
 {
-  "version": "2.4.0",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.4.0",
-  "releaseNotes": "Hearth v2.4.0 — New 'The System' Solo-RPG holographic HUD theme with subtle mana-flicker animations, Daily Quest XP bar, +25 XP surge popups, and crystalline UI synth chimes.",
+  "version": "2.4.1",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.4.1",
+  "releaseNotes": "Hearth v2.4.1 — Added 6 bespoke Nano Banana 3 studio artworks across all modules and theme picker for The System RPG HUD.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-10",
-  "checksum": "11afd6a76be0425f183da5e70adab83fe1be6fb826c36c667569755c99a1b888"
+  "checksum": "054da2d7f5508ec2d888194e3358443b734bb66ff2f2c588262883f25e6e95bf"
 }

@@ -1,19 +1,11 @@
-import { useState } from 'react'
 import { EXPERIENCES, type ExperienceId } from '../lib/experience.ts'
 import { useExperience } from '../state/ExperienceContext.tsx'
 import { Sheet } from './bits.tsx'
 
 function SystemThumb() {
-  const [imgHidden, setImgHidden] = useState(false)
   return (
-    <div className="exp-thumb exp-thumb-system" aria-hidden="true">
-      {!imgHidden && (
-        <img src="/assets/system/system-thumb.webp" alt="" onError={() => setImgHidden(true)} />
-      )}
-      <div className="exp-th-sys-frame">
-        <span className="exp-th-sys-head">[ ! ] SYSTEM</span>
-        <span className="exp-th-sys-bar"><i /></span>
-      </div>
+    <div className="exp-thumb exp-thumb-art" aria-hidden="true">
+      <img src="/assets/system/system-thumb.webp" alt="" />
     </div>
   )
 }
