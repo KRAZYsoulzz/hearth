@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
-import { extractStepDurations, formatCountdown, playTimerChime } from '../lib/stepTimers.ts'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { extractStepTimers, formatCountdown, playTimerChime } from '../lib/stepTimers.ts'
 import { recipePhotoUrl } from '../lib/supabase.ts'
 import { getRecipeScale, setRecipeScale, type RecipeScaleRecord } from '../lib/storage.ts'
 import { cookChip, getNutritionItems, parseCardSteps, plainIngredient, prepChip, proteinChip, richParts, scaleIngredient, servingsChip, type RichPart } from '../recipeStyle.ts'
 import { safeHttpUrl } from '../schedule.ts'
+import { useOptionalCooking, type ActiveCookingTimer, type WakeLockStatus } from '../state/CookingContext.tsx'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Meal, Recipe } from '../types.ts'
 import { Sheet } from './bits.tsx'
+import { CookingTimersStrip } from './CookingDrawer.tsx'
 
 export function RecipeImage({ path, alt }: { path: string; alt: string }) {
   const direct = directPhoto(path)
@@ -44,7 +46,6 @@ export function IngredientGroceryPicker({
     recipe.ingredients.forEach((raw, idx) => {
       if (!PANTRY_STAPLE_RE.test(plainIngredient(raw))) next.add(idx)
     })
-    // If every ingredient matched a staple, select all so the user starts with a useful list
     if (next.size === 0) recipe.ingredients.forEach((_, idx) => next.add(idx))
     return next
   })
@@ -159,26 +160,77 @@ export function RecipeCard({ recipe }: { recipe: Recipe; onEdit?: () => void }) 
 
 const SCALE_OPTIONS = [0.5, 1, 1.5, 2, 3] as const
 
+type WakeLockSentinelLike = {
+  release: () => Promise<void>
+  addEventListener?: (event: string, listener: () => void) => void
+}
+
 export function PipCard({
   recipe,
   scale: externalScale,
   onScaleChange,
+  onRequestGroceryPicker,
+  externalSession = false,
 }: {
   recipe: Recipe
   scale?: number
   onScaleChange?: (scale: number) => void
+  onRequestGroceryPicker?: () => void
+  externalSession?: boolean
 }) {
   const api = useHousehold()
+  const cooking = useOptionalCooking()
+  const useSharedSession = Boolean(externalSession && cooking && cooking.activeRecipeId === recipe.id)
+
   const assistant = api.data?.household.assistantName ?? 'House Pip'
   const [savedScaleRecord, setSavedScaleRecord] = useState<RecipeScaleRecord | null>(() => getRecipeScale(recipe.id))
   const [internalScale, setInternalScale] = useState(() => externalScale ?? savedScaleRecord?.scale ?? 1)
   const [groceryNote, setGroceryNote] = useState<string | null>(null)
+  const [localMode, setLocalMode] = useState<'overview' | 'cook'>('overview')
+  const [localFocusStep, setLocalFocusStep] = useState(0)
+  const [showCookIngs, setShowCookIngs] = useState(false)
+  const [localCheckedIngredients, setLocalCheckedIngredients] = useState<Set<number>>(() => new Set())
+  const [localCheckedSteps, setLocalCheckedSteps] = useState<Set<number>>(() => new Set())
+  const [localTimers, setLocalTimers] = useState<ActiveCookingTimer[]>([])
+  const [localKeepAwake, setLocalKeepAwake] = useState(false)
+  const [localWakeStatus, setLocalWakeStatus] = useState<WakeLockStatus>('off')
 
-  const activeScale = externalScale ?? internalScale
+  const wakeSentinelRef = useRef<WakeLockSentinelLike | null>(null)
+  const fallbackVideoRef = useRef<HTMLVideoElement | null>(null)
+  const fallbackStreamRef = useRef<MediaStream | null>(null)
+
+  const mode = useSharedSession && cooking ? cooking.mode : localMode
+  const setMode = useCallback(
+    (next: 'overview' | 'cook') => {
+      if (useSharedSession && cooking) cooking.setMode(next)
+      else setLocalMode(next)
+    },
+    [useSharedSession, cooking],
+  )
+
+  const focusStep = useSharedSession && cooking ? cooking.focusStep : localFocusStep
+  const setFocusStep = useCallback(
+    (next: number | ((prev: number) => number)) => {
+      if (useSharedSession && cooking) cooking.setFocusStep(next)
+      else setLocalFocusStep(next)
+    },
+    [useSharedSession, cooking],
+  )
+
+  const activeScale = useSharedSession && cooking ? cooking.scale : (externalScale ?? internalScale)
+  const checkedIngredients = useSharedSession && cooking ? cooking.checkedIngredients : localCheckedIngredients
+  const checkedSteps = useSharedSession && cooking ? cooking.checkedSteps : localCheckedSteps
+  const timers = useSharedSession && cooking ? cooking.timers : localTimers
+  const keepAwake = useSharedSession && cooking ? cooking.keepAwake : localKeepAwake
+  const wakeLockStatus = useSharedSession && cooking ? cooking.wakeLockStatus : localWakeStatus
 
   const handleScaleSelect = (newScale: number) => {
-    setInternalScale(newScale)
-    onScaleChange?.(newScale)
+    if (useSharedSession && cooking) {
+      cooking.setScale(newScale)
+    } else {
+      setInternalScale(newScale)
+      onScaleChange?.(newScale)
+    }
   }
 
   const prep = prepChip(recipe.prepMinutes)
@@ -189,92 +241,206 @@ export function PipCard({
     scaledServings,
     recipe.servingsLabel
       ? (activeScale !== 1 ? `${recipe.servingsLabel} (${activeScale}×)` : recipe.servingsLabel)
-      : (activeScale !== 1 && scaledServings ? `${scaledServings} servings (${activeScale}×)` : '')
+      : (activeScale !== 1 && scaledServings ? `${scaledServings} servings (${activeScale}×)` : ''),
   )
 
   const protein = proteinChip(recipe.proteinNote)
   const showNutrition = api.data?.household.showNutrition !== false
   const nutritionItems = showNutrition ? getNutritionItems(recipe) : []
   const steps = parseCardSteps(recipe.steps)
-  const footer = recipe.footer.trim() || (recipe.footer ? recipe.footer : `Made with love by ${assistant} 🧡`)
+  const footer = recipe.footer.trim() || (recipe.footer ? recipe.footer : `Made with love by ${assistant}`)
 
-  const [checkedIngredients, setCheckedIngredients] = useState<Set<number>>(() => new Set())
-  const [checkedSteps, setCheckedSteps] = useState<Set<number>>(() => new Set())
-  const [wakeLockActive, setWakeLockActive] = useState(false)
-  const [keepAwake, setKeepAwake] = useState(true)
-  const [timer, setTimer] = useState<{
-    key: string
-    stepNum: number
-    total: number
-    remaining: number
-    running: boolean
-    done: boolean
-  } | null>(null)
-
+  // Local timer ticker only when NOT using shared CookingContext
+  const hasLocalRunningTimers = !useSharedSession && localTimers.some((t) => t.running && !t.done)
   useEffect(() => {
-    if (!timer || !timer.running || timer.done) return
+    if (!hasLocalRunningTimers) return
     const id = window.setInterval(() => {
-      setTimer((curr) => {
-        if (!curr || !curr.running || curr.done) return curr
-        const next = curr.remaining - 1
-        if (next <= 0) {
-          playTimerChime()
-          navigator.vibrate?.([140, 80, 140])
-          return { ...curr, remaining: 0, running: false, done: true }
-        }
-        return { ...curr, remaining: next }
-      })
+      let chimed = false
+      setLocalTimers((prev) =>
+        prev.map((curr) => {
+          if (!curr.running || curr.done) return curr
+          const next = curr.remaining - 1
+          if (next <= 0) {
+            if (!chimed) {
+              chimed = true
+              playTimerChime()
+              navigator.vibrate?.([140, 80, 140])
+            }
+            return { ...curr, remaining: 0, running: false, done: true }
+          }
+          return { ...curr, remaining: next }
+        }),
+      )
     }, 1000)
     return () => window.clearInterval(id)
-  }, [timer?.running, timer?.done, timer?.key])
+  }, [hasLocalRunningTimers])
 
-  const startOrToggleStepTimer = (key: string, stepNum: number, seconds: number) => {
-    navigator.vibrate?.(10)
-    setTimer((curr) => {
-      if (curr && curr.key === key && !curr.done) {
-        return { ...curr, running: !curr.running }
+  // Keyboard step navigation in Cook Mode (Left / Right arrows)
+  useEffect(() => {
+    if (mode !== 'cook' || steps.length === 0) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+      if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        setFocusStep((i) => Math.min(steps.length - 1, i + 1))
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        setFocusStep((i) => Math.max(0, i - 1))
       }
-      return { key, stepNum, total: seconds, remaining: seconds, running: true, done: false }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [mode, steps.length, setFocusStep])
+
+  const releaseLocalWakeLock = useCallback(() => {
+    const sentinel = wakeSentinelRef.current
+    wakeSentinelRef.current = null
+    if (sentinel) void sentinel.release().catch(() => {})
+    const video = fallbackVideoRef.current
+    fallbackVideoRef.current = null
+    if (video) {
+      try {
+        video.pause()
+        video.srcObject = null
+        video.remove()
+      } catch {
+        // ignore
+      }
+    }
+    const stream = fallbackStreamRef.current
+    fallbackStreamRef.current = null
+    if (stream) stream.getTracks().forEach((tr) => tr.stop())
+  }, [])
+
+  const acquireLocalWakeLock = useCallback(async () => {
+    releaseLocalWakeLock()
+    if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
+      try {
+        const nav = navigator as Navigator & {
+          wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> }
+        }
+        const sentinel = await nav.wakeLock?.request('screen')
+        if (sentinel) {
+          wakeSentinelRef.current = sentinel
+          setLocalWakeStatus('active')
+          return
+        }
+      } catch {
+        // fallback below
+      }
+    }
+    if (typeof document !== 'undefined') {
+      try {
+        const canvas = document.createElement('canvas')
+        canvas.width = 2
+        canvas.height = 2
+        canvas.getContext('2d')?.fillRect(0, 0, 2, 2)
+        const capture = (canvas as HTMLCanvasElement & { captureStream?: (fps?: number) => MediaStream }).captureStream
+        if (typeof capture === 'function') {
+          const stream = capture.call(canvas, 1)
+          const video = document.createElement('video')
+          video.muted = true
+          video.playsInline = true
+          video.loop = true
+          video.style.position = 'fixed'
+          video.style.width = '1px'
+          video.style.height = '1px'
+          video.style.opacity = '0.001'
+          video.style.pointerEvents = 'none'
+          video.style.left = '-9999px'
+          video.srcObject = stream
+          document.body.appendChild(video)
+          await video.play()
+          fallbackStreamRef.current = stream
+          fallbackVideoRef.current = video
+          setLocalWakeStatus('fallback')
+          return
+        }
+      } catch {
+        // ignore
+      }
+    }
+    setLocalWakeStatus('unsupported')
+  }, [releaseLocalWakeLock])
+
+  useEffect(() => () => releaseLocalWakeLock(), [releaseLocalWakeLock])
+
+  const handleToggleKeepAwake = () => {
+    if (useSharedSession && cooking) {
+      cooking.toggleKeepAwake()
+      return
+    }
+    navigator.vibrate?.(8)
+    if (localKeepAwake) {
+      setLocalKeepAwake(false)
+      releaseLocalWakeLock()
+      setLocalWakeStatus('off')
+    } else {
+      setLocalKeepAwake(true)
+      void acquireLocalWakeLock()
+    }
+  }
+
+  const startOrToggleStepTimer = (key: string, seconds: number, runningLabel: string, doneLabel: string) => {
+    if (useSharedSession && cooking) {
+      cooking.startOrToggleTimer(key, seconds, runningLabel, doneLabel)
+      return
+    }
+    navigator.vibrate?.(10)
+    setLocalTimers((prev) => {
+      const existing = prev.find((t) => t.key === key)
+      if (existing) {
+        if (existing.done) {
+          return prev.map((t) =>
+            t.key === key
+              ? { ...t, total: seconds, remaining: seconds, running: true, done: false, runningLabel, doneLabel }
+              : t,
+          )
+        }
+        return prev.map((t) => (t.key === key ? { ...t, running: !t.running } : t))
+      }
+      return [...prev, { key, runningLabel, doneLabel, total: seconds, remaining: seconds, running: true, done: false }]
     })
   }
 
-  useEffect(() => {
-    if (!keepAwake) return
-    let sentinel: any = null
-    let active = true
+  const toggleTimerRunning = (key: string) => {
+    if (useSharedSession && cooking) cooking.toggleTimerRunning(key)
+    else setLocalTimers((prev) => prev.map((t) => (t.key === key ? { ...t, running: !t.running } : t)))
+  }
 
-    if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
-      const requestLock = async () => {
-        try {
-          sentinel = await (navigator as any).wakeLock.request('screen')
-          if (active) setWakeLockActive(true)
-          sentinel?.addEventListener?.('release', () => {
-            if (active) setWakeLockActive(false)
-          })
-        } catch {
-          // ignore wakeLock error
-        }
-      }
-      void requestLock()
-
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === 'visible' && !sentinel?.released) {
-          void requestLock()
-        }
-      }
-      document.addEventListener('visibilitychange', handleVisibilityChange)
-
-      return () => {
-        active = false
-        document.removeEventListener('visibilitychange', handleVisibilityChange)
-        sentinel?.release?.().catch(() => {})
-      }
+  const addTimerMinute = (key: string) => {
+    if (useSharedSession && cooking) cooking.addTimerMinute(key)
+    else {
+      setLocalTimers((prev) =>
+        prev.map((t) =>
+          t.key === key ? { ...t, remaining: t.remaining + 60, total: t.total + 60, done: false } : t,
+        ),
+      )
     }
-  }, [keepAwake])
+  }
+
+  const resetTimer = (key: string) => {
+    if (useSharedSession && cooking) cooking.resetTimer(key)
+    else {
+      setLocalTimers((prev) =>
+        prev.map((t) => (t.key === key ? { ...t, remaining: t.total, running: false, done: false } : t)),
+      )
+    }
+  }
+
+  const dismissTimer = (key: string) => {
+    if (useSharedSession && cooking) cooking.dismissTimer(key)
+    else setLocalTimers((prev) => prev.filter((t) => t.key !== key))
+  }
 
   const toggleIngredient = (idx: number) => {
+    if (useSharedSession && cooking) {
+      cooking.toggleIngredient(idx)
+      return
+    }
     navigator.vibrate?.(8)
-    setCheckedIngredients((prev) => {
+    setLocalCheckedIngredients((prev) => {
       const next = new Set(prev)
       if (next.has(idx)) next.delete(idx)
       else next.add(idx)
@@ -283,8 +449,12 @@ export function PipCard({
   }
 
   const toggleStep = (idx: number) => {
+    if (useSharedSession && cooking) {
+      cooking.toggleStep(idx)
+      return
+    }
     navigator.vibrate?.(8)
-    setCheckedSteps((prev) => {
+    setLocalCheckedSteps((prev) => {
       const next = new Set(prev)
       if (next.has(idx)) next.delete(idx)
       else next.add(idx)
@@ -292,247 +462,507 @@ export function PipCard({
     })
   }
 
-  const hasProgress = checkedIngredients.size > 0 || checkedSteps.size > 0
-  const stepsDoneCount = checkedSteps.size
   const clearProgress = () => {
-    setCheckedIngredients(new Set())
-    setCheckedSteps(new Set())
+    if (useSharedSession && cooking) cooking.clearProgress()
+    else {
+      setLocalCheckedIngredients(new Set())
+      setLocalCheckedSteps(new Set())
+    }
   }
 
-  return (
-    <article className="pip-card">
-      <header className="pip-hero">
-        {recipe.emoji && <div className="pip-emoji-badge" aria-hidden="true">{recipe.emoji}</div>}
-        <div className="pip-hero-copy">
-          <h3 className="pip-title">{recipe.title}</h3>
-          {recipe.subtitle && <p className="pip-sub">{recipe.subtitle}</p>}
-        </div>
-      </header>
+  const enterCookMode = (stepIndex?: number) => {
+    if (typeof stepIndex === 'number') {
+      setFocusStep(Math.max(0, Math.min(steps.length - 1, stepIndex)))
+    } else {
+      const firstUnchecked = steps.findIndex((_, i) => !checkedSteps.has(i))
+      setFocusStep(firstUnchecked >= 0 ? firstUnchecked : 0)
+    }
+    setMode('cook')
+  }
 
-      {savedScaleRecord && savedScaleRecord.scale !== 1 && (
-        <div className="pip-scale-banner">
-          <div>
-            <strong>🛒 Scaled when ordered: </strong>
-            <span>
-              When you added this recipe to groceries, you scaled it to <strong>{savedScaleRecord.scale}×</strong>.
-              {activeScale === savedScaleRecord.scale
-                ? ' Cooking mode is adjusted to match!'
-                : ` Currently viewing at ${activeScale}×.`}
-            </span>
-          </div>
-          {activeScale !== savedScaleRecord.scale && (
-            <button
-              type="button"
-              className="chore-inline-btn"
-              onClick={() => handleScaleSelect(savedScaleRecord.scale)}
-            >
-              Use {savedScaleRecord.scale}×
-            </button>
-          )}
-        </div>
-      )}
+  const hasProgress = checkedIngredients.size > 0 || checkedSteps.size > 0
+  const stepsDoneCount = checkedSteps.size
+  const firstUncheckedStepIdx = steps.findIndex((_, idx) => !checkedSteps.has(idx))
 
-      {(prep || cook || portions || protein) && (
-        <div className="pip-chips">
-          {prep && <span className="pip-chip">{prep}</span>}
-          {cook && <span className="pip-chip">{cook}</span>}
-          {portions && <span className="pip-chip">{portions.startsWith('🍽') ? portions : `🍽 ${portions}`}</span>}
-          {protein && <span className="pip-chip protein">💪 {protein}</span>}
-        </div>
-      )}
+  const specItems: string[] = []
+  const cleanPrep = prep ? prep.replace(/^⏱\s*/, '') : ''
+  const cleanCook = cook ? cook.replace(/^(🔥|❄️|❄)\s*/, '') : ''
+  if (cleanPrep && !cleanCook.toLowerCase().includes(cleanPrep.toLowerCase())) {
+    specItems.push(cleanPrep)
+  }
+  if (cleanCook) specItems.push(cleanCook)
+  if (portions) specItems.push(portions.replace(/^🍽\s*/, ''))
+  if (protein) specItems.push(protein)
 
-      {showNutrition && nutritionItems.length > 0 && !(nutritionItems.length === 1 && protein && nutritionItems[0].key === 'protein') && (
-        <div className="pip-nutrition-row">
-          <span className="pip-nutrition-label">Per serving</span>
-          {nutritionItems.map((item) => (
-            <span key={item.key} className="pip-nutrition-item">{item.value}</span>
-          ))}
-        </div>
-      )}
+  const clampedFocus = steps.length > 0 ? Math.min(focusStep, steps.length - 1) : 0
+  const activeStep = steps[clampedFocus] ?? null
+  const activeStepDone = checkedSteps.has(clampedFocus)
+  const allStepsDone = steps.length > 0 && stepsDoneCount === steps.length
+  const cookProgressPct = steps.length > 0 ? Math.round(((clampedFocus + 1) / steps.length) * 100) : 0
 
-      <div className="pip-toolbar">
-        <button
-          type="button"
-          className={`pip-awake-pill${wakeLockActive ? ' is-on' : ''}`}
-          onClick={() => setKeepAwake(!keepAwake)}
-          title={wakeLockActive ? 'Screen will stay on while cooking' : 'Tap to keep screen awake while cooking'}
-        >
-          <span>{wakeLockActive ? '🔆 Screen awake' : '💤 Keep screen awake'}</span>
-        </button>
-        {hasProgress && (
+  const awakeLabel = keepAwake
+    ? wakeLockStatus === 'unsupported'
+      ? 'Awake (browser limited)'
+      : 'Screen awake'
+    : 'Keep awake'
+
+  const awakeTitle = keepAwake
+    ? wakeLockStatus === 'active'
+      ? 'Screen Wake Lock is active — tap to turn off'
+      : wakeLockStatus === 'fallback'
+        ? 'Keeping screen awake (compatibility mode) — tap to turn off'
+        : 'Browser blocked Wake Lock in this window'
+    : 'Tap to keep screen awake while cooking'
+
+  const renderIngredientsList = (compact = false) => (
+    <section className={`pip-section pip-ing-section${compact ? ' is-compact' : ''}`}>
+      <div className="pip-section-head">
+        <div className="pip-section-title-group">
+          <h4>Ingredients</h4>
+          <span className="pip-section-count">
+            {checkedIngredients.size > 0
+              ? `${checkedIngredients.size}/${recipe.ingredients.length}`
+              : `${recipe.ingredients.length}`}
+          </span>
+        </div>
+        {onRequestGroceryPicker ? (
           <button
             type="button"
             className="chore-inline-btn"
-            onClick={clearProgress}
+            onClick={onRequestGroceryPicker}
           >
-            Clear checks ({checkedIngredients.size + checkedSteps.size})
+            {activeScale === 1 ? '+ Groceries' : `+ Groceries (${activeScale}×)`}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="chore-inline-btn"
+            onClick={() => {
+              api.addIngredientsToGroceries(recipe.id, activeScale)
+              setRecipeScale(recipe.id, activeScale)
+              setSavedScaleRecord({ scale: activeScale, updatedAt: new Date().toISOString() })
+              setGroceryNote(activeScale === 1 ? '✓ Added to groceries' : `✓ Added (${activeScale}×) to groceries`)
+              setTimeout(() => setGroceryNote(null), 3500)
+            }}
+          >
+            {activeScale === 1 ? '+ Groceries' : `+ Groceries (${activeScale}×)`}
           </button>
         )}
       </div>
-
-      {timer && (
-        <div className={`pip-timer-dock${timer.done ? ' is-done' : ''}`} role="status" aria-live="polite">
-          <div className="pip-timer-info">
-            <span className="pip-timer-step">{timer.done ? '🔔 Timer done!' : `⏱ Step ${timer.stepNum}`}</span>
-            <strong className="pip-timer-clock">{timer.done ? '0:00' : formatCountdown(timer.remaining)}</strong>
-          </div>
-          <div className="pip-timer-actions">
-            {!timer.done && (
-              <>
-                <button
-                  type="button"
-                  className="pip-timer-btn"
-                  onClick={() => setTimer((c) => (c ? { ...c, running: !c.running } : null))}
-                >
-                  {timer.running ? 'Pause' : 'Resume'}
-                </button>
-                <button
-                  type="button"
-                  className="pip-timer-btn"
-                  onClick={() => setTimer((c) => (c ? { ...c, remaining: c.remaining + 60, total: c.total + 60 } : null))}
-                >
-                  +1m
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              className="pip-timer-btn is-muted"
-              onClick={() => setTimer(null)}
-              aria-label="Dismiss timer"
+      {groceryNote && <p className="pip-grocery-toast">{groceryNote}</p>}
+      <ul className="pip-ings">
+        {recipe.ingredients.map((raw, index) => {
+          const item = activeScale !== 1 ? scaleIngredient(raw, activeScale) : raw
+          const isChecked = checkedIngredients.has(index)
+          return (
+            <li
+              key={`${index}-${raw}`}
+              className={`pip-ing-row${isChecked ? ' is-checked' : ''}`}
+              onClick={() => toggleIngredient(index)}
             >
-              ✕
-            </button>
+              <span className={`pip-ing-check${isChecked ? ' is-checked' : ''}`} aria-hidden="true">
+                {isChecked ? '✓' : ''}
+              </span>
+              <span className="pip-ing-text"><Rich text={item} /></span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+
+  const isCook = mode === 'cook' && Boolean(activeStep)
+
+  return (
+    <article className={`pip-card pip-studio${isCook ? ' is-cook-mode' : ''}`}>
+      {/* Full header, metadata, nutrition, and control bar appear in Overview only */}
+      {!isCook && (
+        <>
+          <header className="pip-hero">
+            {recipe.emoji && <div className="pip-emoji-badge" aria-hidden="true">{recipe.emoji}</div>}
+            <div className="pip-hero-copy">
+              <h3 className="pip-title">{recipe.title}</h3>
+              {recipe.subtitle && <p className="pip-sub">{recipe.subtitle}</p>}
+              {specItems.length > 0 && (
+                <div className="pip-spec-line">
+                  {specItems.map((spec, idx) => (
+                    <span key={spec} className="pip-spec-item">
+                      {idx > 0 && <span className="pip-spec-dot" aria-hidden="true">·</span>}
+                      <span>{spec}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {showNutrition && nutritionItems.length > 0 && !(nutritionItems.length === 1 && protein && nutritionItems[0].key === 'protein') && (
+                <div className="pip-macro-line">
+                  <span className="pip-macro-label">Per serving:</span>
+                  {nutritionItems.map((item, idx) => (
+                    <span key={item.key} className="pip-macro-item">
+                      {idx > 0 && <span className="pip-spec-dot" aria-hidden="true">·</span>}
+                      <span>{item.value}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </header>
+
+          {savedScaleRecord && savedScaleRecord.scale !== 1 && (
+            <div className="pip-scale-banner">
+              <div>
+                <strong>Scaled when ordered: </strong>
+                <span>
+                  You scaled groceries to <strong>{savedScaleRecord.scale}×</strong>.
+                  {activeScale === savedScaleRecord.scale
+                    ? ' Quantities match.'
+                    : ` Currently viewing at ${activeScale}×.`}
+                </span>
+              </div>
+              {activeScale !== savedScaleRecord.scale && (
+                <button
+                  type="button"
+                  className="chore-inline-btn"
+                  onClick={() => handleScaleSelect(savedScaleRecord.scale)}
+                >
+                  Match {savedScaleRecord.scale}×
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Unified Kitchen Control Bar: Mode left; Multiplier + Keep Awake + Reset inline on the right */}
+          <div className="pip-control-bar">
+            {steps.length > 0 && (
+              <div className="pip-mode-switch" role="group" aria-label="Recipe view mode">
+                <button
+                  type="button"
+                  className={mode === 'overview' ? 'is-active' : ''}
+                  aria-pressed={mode === 'overview'}
+                  onClick={() => setMode('overview')}
+                >
+                  Overview
+                </button>
+                <button
+                  type="button"
+                  className={mode === 'cook' ? 'is-active' : ''}
+                  aria-pressed={mode === 'cook'}
+                  onClick={() => enterCookMode()}
+                >
+                  Cook mode
+                </button>
+              </div>
+            )}
+
+            <div className="pip-control-right">
+              {recipe.ingredients.length > 0 && (
+                <div className="pip-scale-group" role="group" aria-label="Recipe scale">
+                  {SCALE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      className="pip-scale-btn"
+                      aria-pressed={activeScale === opt}
+                      onClick={() => handleScaleSelect(opt)}
+                    >
+                      {opt}×
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
+                className={`pip-awake-pill${keepAwake ? ' is-on' : ''}${keepAwake && wakeLockStatus === 'unsupported' ? ' is-limited' : ''}`}
+                aria-pressed={keepAwake}
+                onClick={handleToggleKeepAwake}
+                title={awakeTitle}
+              >
+                <span className="pip-awake-dot" aria-hidden="true" />
+                <span>{awakeLabel}</span>
+              </button>
+
+              {hasProgress && (
+                <button
+                  type="button"
+                  className="chore-inline-btn"
+                  onClick={clearProgress}
+                >
+                  Reset ({checkedIngredients.size + checkedSteps.size})
+                </button>
+              )}
+            </div>
           </div>
+        </>
+      )}
+
+      {/* Standalone Cook Mode slim top bar (only when NOT inside CookingDrawer) */}
+      {isCook && !useSharedSession && (
+        <div className="pip-cook-standalone-bar">
+          <button
+            type="button"
+            className="cook-slim-back"
+            onClick={() => setMode('overview')}
+          >
+            ← Overview
+          </button>
+          <span className="cook-slim-title">{recipe.title}</span>
+          <button
+            type="button"
+            className={`cook-slim-awake${keepAwake ? ' is-on' : ''}`}
+            aria-pressed={keepAwake}
+            onClick={handleToggleKeepAwake}
+            title={awakeTitle}
+          >
+            <span className="pip-awake-dot" aria-hidden="true" />
+            <span>Awake</span>
+          </button>
         </div>
       )}
 
-      {recipe.ingredients.length > 0 && (
-        <section className="pip-panel">
-          <div className="pip-panel-head">
-            <h4>🛒 Ingredients</h4>
-            <div className="pip-scale-group" role="group" aria-label="Recipe scale">
-              {SCALE_OPTIONS.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  className="pip-scale-btn"
-                  aria-pressed={activeScale === opt}
-                  onClick={() => handleScaleSelect(opt)}
-                >
-                  {opt}×
-                </button>
-              ))}
-            </div>
-          </div>
-          <ul className="pip-ings">
-            {recipe.ingredients.map((item, index) => {
-              const isChecked = checkedIngredients.has(index)
-              const displayText = activeScale !== 1 ? scaleIngredient(item, activeScale) : item
-              return (
-                <li
-                  key={item}
-                  className={`pip-ing-row${isChecked ? ' is-checked' : ''}`}
-                  onClick={() => toggleIngredient(index)}
-                >
-                  <span className="pip-ing-check" aria-hidden="true">
-                    {isChecked ? '✓' : ''}
-                  </span>
-                  <span><Rich text={displayText} /></span>
-                </li>
-              )
-            })}
-          </ul>
-          <div className="pip-panel-foot">
-            <button
-              type="button"
-              className="chore-inline-btn"
-              onClick={() => {
-                api.addIngredientsToGroceries(recipe.id, activeScale)
-                setRecipeScale(recipe.id, activeScale)
-                setSavedScaleRecord({ scale: activeScale, updatedAt: new Date().toISOString() })
-                setGroceryNote(activeScale === 1 ? '✓ Added to groceries' : `✓ Added (${activeScale}×) to groceries`)
-                setTimeout(() => setGroceryNote(null), 3500)
-              }}
-            >
-              {activeScale === 1 ? '🛒 Add to groceries' : `🛒 Add (${activeScale}×) to groceries`}
-            </button>
-            {groceryNote && <span className="pip-grocery-toast">{groceryNote}</span>}
-          </div>
-        </section>
+      {/* Standalone inline timers strip (only when NOT inside CookingDrawer, which pins them at the top of the drawer!) */}
+      {!useSharedSession && timers.length > 0 && (
+        <CookingTimersStrip
+          timers={timers}
+          onToggle={toggleTimerRunning}
+          onAddMinute={addTimerMinute}
+          onReset={resetTimer}
+          onDismiss={dismissTimer}
+        />
       )}
 
-      {steps.length > 0 && (
-        <section className="pip-panel">
-          <div className="pip-panel-head">
-            <h4>👩‍🍳 Steps</h4>
-            {stepsDoneCount > 0 && (
-              <span className="meta" style={{ fontSize: '0.76rem', fontWeight: 700 }}>
-                {stepsDoneCount} of {steps.length} done
-              </span>
-            )}
-          </div>
-          {stepsDoneCount > 0 && (
-            <div className="progress-track pip-progress" role="progressbar" aria-valuenow={stepsDoneCount} aria-valuemin={0} aria-valuemax={steps.length} aria-label="Cooking progress">
-              <div
-                className={`progress-fill${stepsDoneCount === steps.length ? ' is-done' : ''}`}
-                style={{ width: `${Math.round((stepsDoneCount / steps.length) * 100)}%` }}
-              />
+      {/* MODE 1: OVERVIEW — 2-Column Desktop Kitchen Workbench */}
+      {mode === 'overview' && (
+        <div className={`pip-workbench${recipe.ingredients.length > 0 && steps.length > 0 ? ' is-split' : ''}`}>
+          {recipe.ingredients.length > 0 && (
+            <div className="pip-workbench-ings">
+              {renderIngredientsList(false)}
             </div>
           )}
-          <ol className="pip-steps">
-            {steps.map((step, index) => {
-              const isChecked = checkedSteps.has(index)
-              return (
-                <li
-                  key={`${step.kind}-${step.body}`}
-                  className={`${step.kind === 'step' ? 'pip-step-row' : 'pip-step-row pip-pull'}${isChecked ? ' is-checked' : ''}`}
-                  onClick={() => toggleStep(index)}
-                >
-                  <span className={`pip-n${isChecked ? ' is-checked' : ''}`}>
-                    {isChecked ? '✓' : step.kind === 'tip' ? '✨' : index + 1}
+
+          {steps.length > 0 && (
+            <section className="pip-section pip-steps-section">
+              <div className="pip-section-head">
+                <div className="pip-section-title-group">
+                  <h4>Method</h4>
+                  <span className="pip-section-count">
+                    {stepsDoneCount > 0 ? `${stepsDoneCount} of ${steps.length} done` : `${steps.length} steps`}
                   </span>
-                  <div className="pip-step-copy">
-                    {step.kind === 'pull' && <><b>✋ Special portion pull</b><br /></>}
-                    {step.kind === 'tip' && <><b>Fun tip!</b><br /></>}
-                    <Rich text={step.body} />
-                    {(() => {
-                      const durations = extractStepDurations(step.body)
-                      if (durations.length === 0) return null
-                      return (
-                        <div className="pip-step-timers">
-                          {durations.map((dur) => {
-                            const key = `${index}-${dur.seconds}`
-                            const active = timer?.key === key
-                            return (
-                              <button
-                                key={key}
-                                type="button"
-                                className={`pip-step-timer-chip${active ? (timer.done ? ' is-done' : ' is-running') : ''}`}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  startOrToggleStepTimer(key, index + 1, dur.seconds)
-                                }}
-                              >
-                                {active
-                                  ? timer.done
-                                    ? '🔔 Done!'
-                                    : `${timer.running ? '⏱' : '⏸'} ${formatCountdown(timer.remaining)}`
-                                  : `⏱ ${dur.label}`}
-                              </button>
-                            )
-                          })}
+                </div>
+                <button
+                  type="button"
+                  className="chore-inline-btn"
+                  onClick={() => enterCookMode()}
+                >
+                  Start Cook Mode →
+                </button>
+              </div>
+              {stepsDoneCount > 0 && (
+                <div className="progress-track pip-progress" role="progressbar" aria-valuenow={stepsDoneCount} aria-valuemin={0} aria-valuemax={steps.length} aria-label="Cooking progress">
+                  <div
+                    className={`progress-fill${allStepsDone ? ' is-done' : ''}`}
+                    style={{ width: `${Math.round((stepsDoneCount / steps.length) * 100)}%` }}
+                  />
+                </div>
+              )}
+              <ol className="pip-steps">
+                {steps.map((step, index) => {
+                  const isChecked = checkedSteps.has(index)
+                  const isCurrent = !isChecked && index === firstUncheckedStepIdx
+                  const stepTimers = extractStepTimers(step.body, {
+                    recipeTitle: recipe.title,
+                    ingredients: recipe.ingredients,
+                  })
+                  return (
+                    <li
+                      key={`${step.kind}-${index}-${step.body.slice(0, 24)}`}
+                      className={`pip-step-row${step.kind !== 'step' ? ' pip-pull' : ''}${isChecked ? ' is-checked' : ''}${isCurrent ? ' is-current' : ''}`}
+                      onClick={() => toggleStep(index)}
+                    >
+                      <span className={`pip-step-check${isChecked ? ' is-checked' : ''}`} aria-hidden="true">
+                        {isChecked ? '✓' : ''}
+                      </span>
+                      <div className="pip-step-copy">
+                        <div className="pip-step-meta-row">
+                          {step.kind === 'pull' && <span className="pip-step-tag">Special portion pull</span>}
+                          {step.kind === 'tip' && <span className="pip-step-tag">Kitchen tip</span>}
+                          {isCurrent && step.kind === 'step' && <span className="pip-step-tag is-next">Up next</span>}
                         </div>
-                      )
-                    })()}
-                  </div>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
+                        <div className="pip-step-prose">
+                          <Rich text={step.body} />
+                        </div>
+                        {stepTimers.length > 0 && (
+                          <div className="pip-step-timers">
+                            {stepTimers.map((dur) => {
+                              const key = `${index}-${dur.seconds}`
+                              const active = timers.find((t) => t.key === key)
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  className={`pip-step-timer-chip${active ? (active.done ? ' is-done' : active.running ? ' is-running' : ' is-paused') : ''}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    startOrToggleStepTimer(key, dur.seconds, dur.runningLabel, dur.doneLabel)
+                                  }}
+                                >
+                                  {active
+                                    ? active.done
+                                      ? `✓ ${active.doneLabel}`
+                                      : `${active.running ? '⏱' : '⏸'} ${active.runningLabel} · ${formatCountdown(active.remaining)}`
+                                    : `⏱ ${dur.label} · ${dur.runningLabel}`}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          )}
+        </div>
       )}
-      <p className="pip-foot">{footer}</p>
+
+      {/* MODE 2: COOK MODE — Viewport-Fitted Hands-Free Step Spotlight */}
+      {isCook && activeStep && (
+        <div className={`pip-cook-layout${recipe.ingredients.length > 0 ? ' has-ings' : ''}`}>
+          <div className="pip-cook-main">
+            {/* Compact progress bar + inline mobile Ingredients toggle */}
+            <div className="pip-cook-rail">
+              <div className="progress-track pip-cook-progress-track" role="progressbar" aria-valuenow={clampedFocus + 1} aria-valuemin={1} aria-valuemax={steps.length} aria-label="Step progress">
+                <div
+                  className={`progress-fill${allStepsDone ? ' is-done' : ''}`}
+                  style={{ width: `${cookProgressPct}%` }}
+                />
+              </div>
+              <span className="pip-cook-counter">
+                {clampedFocus + 1} / {steps.length}
+              </span>
+              {recipe.ingredients.length > 0 && (
+                <button
+                  type="button"
+                  className={`pip-cook-ings-chip${showCookIngs ? ' is-on' : ''}`}
+                  aria-expanded={showCookIngs}
+                  onClick={() => setShowCookIngs((v) => !v)}
+                >
+                  {showCookIngs ? 'Step' : `Ing (${checkedIngredients.size}/${recipe.ingredients.length})`}
+                </button>
+              )}
+            </div>
+
+            {/* Active Step Spotlight Card (or quick-peek ingredients sheet on mobile) */}
+            {showCookIngs ? (
+              <div className="pip-cook-spotlight pip-cook-ings-panel">
+                {renderIngredientsList(true)}
+              </div>
+            ) : (
+              <div className={`pip-cook-spotlight${activeStep.kind !== 'step' ? ' is-callout' : ''}${activeStepDone ? ' is-done' : ''}`}>
+                <div className="pip-cook-spotlight-head">
+                  <span className="pip-cook-step-label">
+                    {activeStep.kind === 'pull'
+                      ? 'Special portion pull'
+                      : activeStep.kind === 'tip'
+                        ? 'Kitchen tip'
+                        : `Step ${clampedFocus + 1}`}
+                  </span>
+                  <button
+                    type="button"
+                    className={`pip-cook-check-btn${activeStepDone ? ' is-done' : ''}`}
+                    onClick={() => toggleStep(clampedFocus)}
+                  >
+                    {activeStepDone ? '✓ Done' : 'Mark done'}
+                  </button>
+                </div>
+
+                <div className="pip-cook-prose">
+                  <Rich text={activeStep.body} />
+                </div>
+
+                {(() => {
+                  const stepTimers = extractStepTimers(activeStep.body, {
+                    recipeTitle: recipe.title,
+                    ingredients: recipe.ingredients,
+                  })
+                  if (stepTimers.length === 0) return null
+                  return (
+                    <div className="pip-cook-timers">
+                      {stepTimers.map((dur) => {
+                        const key = `${clampedFocus}-${dur.seconds}`
+                        const active = timers.find((t) => t.key === key)
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`pip-step-timer-chip is-large${active ? (active.done ? ' is-done' : active.running ? ' is-running' : ' is-paused') : ''}`}
+                            onClick={() => startOrToggleStepTimer(key, dur.seconds, dur.runningLabel, dur.doneLabel)}
+                          >
+                            {active
+                              ? active.done
+                                ? `✓ ${active.doneLabel} · Restart`
+                                : `${active.running ? '⏱' : '⏸'} ${active.runningLabel} · ${formatCountdown(active.remaining)}`
+                              : `⏱ ${dur.label} · ${dur.runningLabel}`}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                })()}
+              </div>
+            )}
+
+            {/* Big Thumb-Friendly Cook Mode Navigation — pinned to bottom of drawer */}
+            <div className="pip-cook-nav">
+              <button
+                type="button"
+                className="btn secondary pip-cook-prev"
+                disabled={clampedFocus === 0}
+                onClick={() => {
+                  setShowCookIngs(false)
+                  setFocusStep((i) => Math.max(0, i - 1))
+                }}
+              >
+                ← Back
+              </button>
+              {clampedFocus < steps.length - 1 ? (
+                <button
+                  type="button"
+                  className="btn btn-accent pip-cook-next"
+                  onClick={() => {
+                    setShowCookIngs(false)
+                    if (!activeStepDone) toggleStep(clampedFocus)
+                    setFocusStep((i) => Math.min(steps.length - 1, i + 1))
+                  }}
+                >
+                  {activeStepDone ? 'Next step →' : 'Done & next →'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-accent pip-cook-next"
+                  onClick={() => {
+                    setShowCookIngs(false)
+                    if (!activeStepDone) toggleStep(clampedFocus)
+                    if (activeStepDone) setMode('overview')
+                  }}
+                >
+                  {allStepsDone ? 'All done · View overview' : 'Finish cooking ✓'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Desktop side-by-side Scaled Ingredients reference inside Cook Mode */}
+          {recipe.ingredients.length > 0 && (
+            <aside className="pip-cook-side-ings">
+              {renderIngredientsList(true)}
+            </aside>
+          )}
+        </div>
+      )}
+
+      {!isCook && <p className="pip-foot">{footer}</p>}
     </article>
   )
 }
@@ -549,50 +979,73 @@ function RichBit({ part }: { part: RichPart }) {
 
 export function RecipeSheet({ recipe, onClose }: { meal?: Meal | null; recipe: Recipe | null; onClose: () => void }) {
   const api = useHousehold()
+  const cooking = useOptionalCooking()
   const [note, setNote] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
   const [scale, setScale] = useState(() => (recipe ? getRecipeScale(recipe.id)?.scale ?? 1 : 1))
-  if (!recipe) return null
+
+  // When global CookingDrawer is mounted, open the recipe inside the persistent minimizable drawer
+  useEffect(() => {
+    if (!recipe || !cooking) return
+    cooking.openRecipe(recipe.id)
+    onClose()
+  }, [recipe, cooking, onClose])
+
+  if (!recipe || cooking) return null
   const source = safeHttpUrl(recipe.sourceUrl)
 
   return (
     <Sheet open title={recipe.title} hideTitle onClose={onClose}>
-      <div className="stack">
+      <div className="stack recipe-reader-shell">
         <div className="recipe-reader-bar">
-          <button
-            className={`recipe-heart ${recipe.favorite ? 'is-on' : ''}`}
-            type="button"
-            aria-pressed={recipe.favorite}
-            aria-label={recipe.favorite ? `Unfavorite ${recipe.title}` : `Favorite ${recipe.title}`}
-            onClick={() => api.saveRecipe({ ...recipe, favorite: !recipe.favorite })}
-          >
-            {recipe.favorite ? '♥' : '♡'}
-          </button>
-          <button
-            type="button"
-            className={`chip recipe-bar-chip${recipe.isShared ? ' is-on' : ''}`}
-            aria-pressed={recipe.isShared}
-            onClick={() => api.saveRecipe({ ...recipe, isShared: !recipe.isShared })}
-          >
-            {recipe.isShared ? '🌐 Shared' : '🌐 Share'}
-          </button>
+          <div className="recipe-reader-bar-left">
+            <button
+              className={`recipe-heart ${recipe.favorite ? 'is-on' : ''}`}
+              type="button"
+              aria-pressed={recipe.favorite}
+              aria-label={recipe.favorite ? `Unfavorite ${recipe.title}` : `Favorite ${recipe.title}`}
+              onClick={() => api.saveRecipe({ ...recipe, favorite: !recipe.favorite })}
+            >
+              {recipe.favorite ? '♥' : '♡'}
+            </button>
+            <button
+              type="button"
+              className={`chip recipe-bar-chip${recipe.isShared ? ' is-on' : ''}`}
+              aria-pressed={recipe.isShared}
+              onClick={() => api.saveRecipe({ ...recipe, isShared: !recipe.isShared })}
+            >
+              {recipe.isShared ? 'Shared with family' : 'Share'}
+            </button>
+          </div>
+          {source && (
+            <a className="text-btn" href={source} target="_blank" rel="noreferrer">
+              Original source ↗
+            </a>
+          )}
         </div>
-        <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />
+        <PipCard
+          recipe={recipe}
+          scale={scale}
+          onScaleChange={setScale}
+          onRequestGroceryPicker={recipe.ingredients.length > 0 ? () => setPicking((v) => !v) : undefined}
+        />
+        {picking && recipe.ingredients.length > 0 && (
+          <IngredientGroceryPicker
+            recipe={recipe}
+            scale={scale}
+            onCancel={() => setPicking(false)}
+            onConfirm={(indices) => {
+              api.addIngredientsToGroceries(recipe.id, scale, indices)
+              setRecipeScale(recipe.id, scale)
+              setPicking(false)
+              setNote(scale === 1 ? `Added ${indices.length} ingredients to groceries.` : `Added ${indices.length} ingredients (${scale}× scale) to groceries.`)
+            }}
+          />
+        )}
         <RecipeImage path={recipe.photoPath} alt={`${recipe.title} original card`} />
         {recipe.photoPath && <p className="pip-original-label">Original card</p>}
-        {source && <a href={source} target="_blank" rel="noreferrer">Source</a>}
-        {note && <p className="recipe-meta">{note}</p>}
+        {note && <p className="pip-grocery-toast">{note}</p>}
         <div className="row-actions">
-          <button
-            className="btn"
-            type="button"
-            onClick={() => {
-              api.addIngredientsToGroceries(recipe.id, scale)
-              setRecipeScale(recipe.id, scale)
-              setNote(scale === 1 ? 'Ingredients went on the grocery list.' : `Added ingredients (${scale}× scale) to groceries.`)
-            }}
-          >
-            {scale === 1 ? 'Add ingredients to groceries' : `Add ingredients (${scale}×) to groceries`}
-          </button>
           <button className="text-btn" type="button" onClick={onClose}>Done</button>
         </div>
       </div>

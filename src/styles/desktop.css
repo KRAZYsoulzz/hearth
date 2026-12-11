@@ -1318,8 +1318,9 @@
 
   :root:not([data-experience]) .sheet:has(.pip-card),
   :root[data-experience="classic"] .sheet:has(.pip-card) {
-    width: min(740px, 100%) !important;
-    max-width: 740px !important;
+    width: min(980px, 94vw) !important;
+    max-width: 980px !important;
+    max-height: min(90dvh, 860px) !important;
   }
 
   :root:not([data-experience]) .sheet-handle-wrap,

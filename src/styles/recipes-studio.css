@@ -1,0 +1,1797 @@
+/* ==========================================================================
+   Hearth — Editorial Cookbook Cards & Dual-Mode Kitchen Studio
+   1. Zero-pill editorial Recipe Index Cards (Light & Dark Liquid Glass)
+   2. Dual-mode PipCard Kitchen Studio (Overview 2-Column Workbench + Cook Mode)
+   3. Sticky Multi-Timer Dock with live progress bars
+   ========================================================================== */
+
+/* ---------- 1. Editorial Cookbook Recipe Index Cards ---------- */
+
+.recipe-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.recipe-tile .recipe-open {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 16px 16px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recipe-tile .recipe-heart {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.recipe-tile .recipe-heart:hover {
+  transform: scale(1.08);
+  background: rgba(224, 122, 76, 0.12);
+}
+
+.recipe-tile-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding-right: 36px;
+}
+
+.recipe-tile .recipe-emoji {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 1.38rem;
+  flex: none;
+}
+
+.recipe-tile-kicker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--soft);
+  line-height: 1.25;
+}
+
+.recipe-kicker-accent {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.recipe-meta-dot {
+  opacity: 0.5;
+  margin-right: 4px;
+}
+
+.recipe-tile-kicker .recipe-meta-dot {
+  margin-right: 0;
+}
+
+.recipe-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+}
+
+.recipe-tile .recipe-open strong {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 650;
+  line-height: 1.24;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.recipe-tile .recipe-open em {
+  font-style: normal;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--soft);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.recipe-tile-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(116, 78, 52, 0.11);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-foot-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.recipe-foot-counts {
+  opacity: 0.82;
+}
+
+:root[data-theme="dark"] .recipe-tile-foot {
+  border-top-color: rgba(255, 255, 255, 0.09);
+  color: #9ba8c0;
+}
+
+:root[data-theme="dark"] .recipe-tile-kicker {
+  color: #9ba8c0;
+}
+
+:root[data-theme="dark"] .recipe-kicker-accent {
+  color: #f3a27a;
+}
+
+/* ---------- 2. Recipe Reader Header & Footer Chrome ---------- */
+
+.recipe-reader-shell {
+  gap: 14px;
+}
+
+.recipe-reader-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.recipe-reader-bar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recipe-reader-bar-right {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.recipe-inline-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.recipe-delete-link {
+  font-size: 0.78rem;
+  opacity: 0.72;
+  min-height: 30px;
+}
+
+.recipe-delete-link:hover {
+  opacity: 1;
+}
+
+.recipe-compact-btn {
+  min-height: 32px !important;
+  padding: 0 12px !important;
+  font-size: 0.8rem !important;
+  border-radius: 10px !important;
+}
+
+.recipe-plan-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  background: rgba(116, 78, 52, 0.06);
+  border: 1px solid rgba(116, 78, 52, 0.12);
+}
+
+.recipe-plan-inline input[type="date"] {
+  flex: 0 1 170px;
+  min-height: 32px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+}
+
+:root[data-theme="dark"] .recipe-plan-inline {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.11);
+}
+
+/* ---------- 3. PipCard Kitchen Studio (Clean Single-Elevation Surface) ---------- */
+
+.pip-card.pip-studio {
+  padding: 20px 18px 18px;
+  gap: 16px;
+}
+
+/* Inside a modal sheet or cooking drawer, strip outer nested card chrome for single-elevation depth */
+:root .sheet .pip-card.pip-studio,
+:root[data-theme="dark"] .sheet .pip-card.pip-studio,
+:root[data-experience="classic"] .sheet .pip-card.pip-studio,
+:root[data-experience="classic"][data-theme="dark"] .sheet .pip-card.pip-studio,
+:root .cook-drawer .pip-card.pip-studio,
+:root[data-theme="dark"] .cook-drawer .pip-card.pip-studio,
+:root[data-experience="classic"] .cook-drawer .pip-card.pip-studio,
+:root[data-experience="classic"][data-theme="dark"] .cook-drawer .pip-card.pip-studio {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 2px 0 6px;
+}
+
+.pip-studio .pip-hero {
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.pip-studio .pip-emoji-badge {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  font-size: 1.85rem;
+}
+
+.pip-studio .pip-title {
+  font-size: clamp(1.45rem, 3.2vw, 2rem);
+  line-height: 1.14;
+  text-wrap: balance;
+}
+
+.pip-studio .pip-sub {
+  margin: 5px 0 0;
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+
+/* Zero-pill clean metadata & nutrition lines */
+.pip-spec-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  margin-top: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pip-spec-item,
+.pip-macro-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.pip-spec-dot {
+  opacity: 0.45;
+  margin: 0 7px;
+}
+
+.pip-macro-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 2px;
+  margin-top: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.pip-macro-label {
+  font-weight: 700;
+  margin-right: 6px;
+  color: var(--soft);
+}
+
+/* Unified Kitchen Control Bar */
+.pip-control-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(116, 78, 52, 0.12);
+  border-bottom: 1px solid rgba(116, 78, 52, 0.12);
+}
+
+:root[data-theme="dark"] .pip-control-bar {
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.pip-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(116, 78, 52, 0.08);
+  border: 1px solid rgba(116, 78, 52, 0.12);
+  gap: 2px;
+}
+
+.pip-mode-switch button {
+  min-height: 32px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--soft);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.pip-mode-switch button.is-active {
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 2px 6px rgba(45, 58, 92, 0.12);
+}
+
+:root[data-theme="dark"] .pip-mode-switch {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .pip-mode-switch button {
+  color: #9ba8c0;
+}
+
+:root[data-theme="dark"] .pip-mode-switch button.is-active {
+  background: #eb8556;
+  color: #120d0a;
+  box-shadow: 0 2px 10px rgba(235, 133, 86, 0.28);
+}
+
+.pip-control-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.pip-studio .pip-scale-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(116, 78, 52, 0.06);
+  border: 1px solid rgba(116, 78, 52, 0.1);
+}
+
+.pip-studio .pip-scale-btn {
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--soft);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.pip-studio .pip-scale-btn:hover {
+  color: var(--ink);
+}
+
+.pip-studio .pip-scale-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(224, 122, 76, 0.28);
+}
+
+:root[data-theme="dark"] .pip-studio .pip-scale-group {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme="dark"] .pip-studio .pip-scale-btn {
+  background: transparent;
+  border: 0;
+  color: #9ba8c0;
+}
+
+:root[data-theme="dark"] .pip-studio .pip-scale-btn[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+.pip-studio .pip-awake-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(116, 78, 52, 0.16);
+  background: rgba(116, 78, 52, 0.05);
+  color: var(--soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.pip-studio .pip-awake-pill:hover {
+  color: var(--ink);
+  border-color: rgba(116, 78, 52, 0.28);
+}
+
+.pip-awake-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.35;
+  flex: none;
+  transition: background 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+}
+
+.pip-studio .pip-awake-pill.is-on {
+  background: rgba(236, 174, 52, 0.16);
+  border-color: rgba(212, 145, 24, 0.45);
+  color: #8c5a00;
+}
+
+.pip-studio .pip-awake-pill.is-on .pip-awake-dot {
+  background: #e59d18;
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(229, 157, 24, 0.22);
+}
+
+.pip-studio .pip-awake-pill.is-limited {
+  opacity: 0.8;
+}
+
+:root[data-theme="dark"] .pip-studio .pip-awake-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #9ba8c0;
+}
+
+:root[data-theme="dark"] .pip-studio .pip-awake-pill:hover {
+  color: #eef3fc;
+}
+
+:root[data-theme="dark"] .pip-studio .pip-awake-pill.is-on {
+  background: rgba(245, 188, 72, 0.18);
+  border-color: rgba(245, 188, 72, 0.48);
+  color: #fbd380;
+}
+
+:root[data-theme="dark"] .pip-studio .pip-awake-pill.is-on .pip-awake-dot {
+  background: #f5bc48;
+  box-shadow: 0 0 0 3px rgba(245, 188, 72, 0.24);
+}
+
+/* ---------- 4. Adaptive Sticky Top Timers Strip ---------- */
+
+.cook-sticky-timers-wrap {
+  flex: 0 0 auto;
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(116, 78, 52, 0.12);
+  background: rgba(255, 250, 244, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+:root[data-theme="dark"] .cook-sticky-timers-wrap {
+  background: rgba(16, 21, 36, 0.88);
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.cook-timers-strip {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.cook-timers-strip[data-count="many"] {
+  max-height: 152px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+@media (min-width: 600px) {
+  .cook-timers-strip[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cook-timers-strip[data-count="3"],
+  .cook-timers-strip[data-count="many"] {
+    grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+  }
+}
+
+@media (min-width: 860px) {
+  .cook-timers-strip[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cook-timer-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 11px 7px;
+  border-radius: 13px;
+  background: rgba(255, 244, 232, 0.95);
+  border: 1px solid rgba(224, 122, 76, 0.36);
+  box-shadow: 0 3px 10px rgba(90, 52, 28, 0.08);
+  min-width: 0;
+}
+
+.cook-timer-tile.is-done {
+  background: rgba(232, 248, 236, 0.96);
+  border-color: rgba(63, 166, 104, 0.55);
+  box-shadow: 0 3px 12px rgba(63, 166, 104, 0.18);
+}
+
+.cook-timer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cook-timer-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cook-timer-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #8a4b32;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cook-timer-tile.is-done .cook-timer-label {
+  color: #246a3c;
+}
+
+.cook-timer-clock {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.16rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.cook-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.pip-timer-bar {
+  width: 100%;
+  height: 3.5px;
+  border-radius: 999px;
+  background: rgba(224, 122, 76, 0.16);
+  overflow: hidden;
+}
+
+.pip-timer-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.35s linear;
+}
+
+.cook-timer-tile.is-done .pip-timer-bar {
+  background: rgba(63, 166, 104, 0.2);
+}
+
+.cook-timer-tile.is-done .pip-timer-bar-fill {
+  background: var(--leaf);
+}
+
+.pip-timer-btn {
+  cursor: pointer;
+  border-radius: 8px;
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 0.73rem;
+  transition: background 0.12s ease, transform 0.12s ease;
+}
+
+.pip-timer-btn.is-primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.cook-timer-tile.is-done .pip-timer-btn.is-primary {
+  background: var(--leaf);
+}
+
+/* Dark Mode Timers */
+:root[data-theme="dark"] .cook-timer-tile {
+  background: rgba(24, 30, 50, 0.92);
+  border-color: rgba(235, 133, 86, 0.44);
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme="dark"] .cook-timer-tile.is-done {
+  background: rgba(17, 38, 30, 0.94);
+  border-color: rgba(82, 204, 128, 0.55);
+}
+
+:root[data-theme="dark"] .cook-timer-label {
+  color: #f3a27a;
+}
+
+:root[data-theme="dark"] .cook-timer-tile.is-done .cook-timer-label {
+  color: #7ee2a3;
+}
+
+:root[data-theme="dark"] .cook-timer-clock {
+  color: #f6f8fd;
+}
+
+:root[data-theme="dark"] .pip-timer-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #eef3fc;
+}
+
+:root[data-theme="dark"] .pip-timer-btn.is-primary {
+  background: #eb8556;
+  border-color: transparent;
+  color: #120d0a;
+}
+
+:root[data-theme="dark"] .cook-timer-tile.is-done .pip-timer-btn.is-primary {
+  background: #3fa668;
+  color: #07190e;
+}
+
+:root[data-theme="dark"] .pip-timer-bar {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Step Timer Chips (Light & Dark) */
+.pip-step-timers {
+  margin-top: 10px;
+}
+
+.pip-step-timer-chip {
+  cursor: pointer;
+  border-radius: 10px;
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 0.79rem;
+  font-weight: 800;
+}
+
+.pip-step-timer-chip.is-large {
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 13px;
+  font-size: 0.92rem;
+}
+
+:root[data-theme="dark"] .pip-step-timer-chip {
+  background: rgba(235, 133, 86, 0.14);
+  border-color: rgba(235, 133, 86, 0.36);
+  color: #f5b38d;
+}
+
+:root[data-theme="dark"] .pip-step-timer-chip:hover {
+  background: rgba(235, 133, 86, 0.24);
+}
+
+:root[data-theme="dark"] .pip-step-timer-chip.is-running {
+  background: #eb8556;
+  border-color: #eb8556;
+  color: #120d0a;
+}
+
+:root[data-theme="dark"] .pip-step-timer-chip.is-paused {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(235, 133, 86, 0.5);
+  color: #f5b38d;
+}
+
+:root[data-theme="dark"] .pip-step-timer-chip.is-done {
+  background: #3fa668;
+  border-color: #3fa668;
+  color: #07190e;
+}
+
+/* ---------- 5. Overview Mode — Split Kitchen Workbench ---------- */
+
+.pip-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.pip-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pip-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pip-section-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pip-section h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 650;
+  color: var(--ink);
+  margin: 0;
+}
+
+.pip-section-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined Ingredients Checklist */
+.pip-studio .pip-ings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.93rem;
+}
+
+.pip-studio .pip-ing-row {
+  padding: 7px 8px;
+  border-radius: 11px;
+  align-items: center;
+  gap: 10px;
+  transition: background 0.12s ease, opacity 0.14s ease;
+}
+
+.pip-studio .pip-ing-row:hover {
+  background: rgba(116, 78, 52, 0.05);
+}
+
+:root[data-theme="dark"] .pip-studio .pip-ing-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+:root[data-theme="dark"] .pip-studio .pip-ing-check {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* Refined Editorial Method Steps */
+.pip-studio .pip-steps {
+  gap: 10px;
+  font-size: 0.96rem;
+}
+
+.pip-studio .pip-step-row {
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(116, 78, 52, 0.1);
+  background: rgba(255, 255, 255, 0.42);
+  gap: 12px;
+  align-items: flex-start;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.pip-step-check {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border-radius: 6px;
+  border: 1.8px solid rgba(116, 78, 52, 0.32);
+  background: transparent;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.pip-step-check.is-checked {
+  background: var(--leaf);
+  border-color: var(--leaf);
+}
+
+:root[data-theme="dark"] .pip-step-check {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+:root[data-theme="dark"] .pip-step-check.is-checked {
+  background: #3fa668;
+  border-color: #3fa668;
+  color: #07190e;
+}
+
+.pip-studio .pip-step-row:hover {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(116, 78, 52, 0.2);
+}
+
+.pip-studio .pip-step-row.is-current {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(224, 122, 76, 0.42);
+  box-shadow: 0 4px 16px rgba(224, 122, 76, 0.09);
+}
+
+.pip-step-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pip-step-meta-row:empty {
+  display: none;
+}
+
+.pip-step-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #9e6a08;
+  margin-bottom: 3px;
+}
+
+.pip-step-tag.is-next {
+  color: var(--accent);
+}
+
+.pip-step-prose {
+  line-height: 1.56;
+  color: var(--ink);
+}
+
+/* Dark Mode Method Steps & Callouts (eliminates blinding yellow pip-pull) */
+:root[data-theme="dark"] .pip-studio .pip-step-row {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+:root[data-theme="dark"] .pip-studio .pip-step-row:hover {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+:root[data-theme="dark"] .pip-studio .pip-step-row.is-current {
+  background: rgba(34, 42, 68, 0.72);
+  border-color: rgba(235, 133, 86, 0.45);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme="dark"] .pip-studio .pip-step-row.pip-pull {
+  background: rgba(245, 188, 72, 0.1);
+  border-color: rgba(245, 188, 72, 0.34);
+}
+
+:root[data-theme="dark"] .pip-step-tag {
+  color: #f6c96c;
+}
+
+:root[data-theme="dark"] .pip-step-tag.is-next {
+  color: #f3a27a;
+}
+
+/* 2-Column Split Workbench inside Desktop Modal Sheet or Cooking Drawer */
+@media (min-width: 820px) {
+  .sheet .pip-workbench.is-split,
+  .cook-drawer .pip-workbench.is-split {
+    display: grid;
+    grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .sheet .pip-workbench-ings,
+  .cook-drawer .pip-workbench-ings {
+    position: sticky;
+    top: 12px;
+    padding: 16px;
+    border-radius: 18px;
+    background: rgba(116, 78, 52, 0.045);
+    border: 1px solid rgba(116, 78, 52, 0.1);
+    max-height: calc(74dvh - 80px);
+    overflow-y: auto;
+  }
+
+  :root[data-theme="dark"] .sheet .pip-workbench-ings,
+  :root[data-theme="dark"] .cook-drawer .pip-workbench-ings {
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+}
+
+/* ---------- 6. Hands-Free Cook Mode (Step-by-Step Spotlight) ---------- */
+
+.pip-cook-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pip-cook-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pip-cook-rail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pip-cook-progress-track {
+  flex: 1 1 auto;
+  height: 6px;
+}
+
+.pip-cook-counter {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pip-cook-spotlight {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 22px 24px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(116, 78, 52, 0.14);
+  box-shadow: 0 10px 28px rgba(45, 58, 92, 0.08);
+  min-height: 210px;
+}
+
+.pip-cook-spotlight.is-done {
+  border-color: rgba(63, 166, 104, 0.42);
+}
+
+.pip-cook-spotlight.is-callout {
+  border-color: rgba(236, 198, 89, 0.6);
+}
+
+.pip-cook-spotlight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pip-cook-step-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.pip-cook-check-btn {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(116, 78, 52, 0.16);
+  background: transparent;
+  color: var(--soft);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.pip-cook-check-btn.is-done {
+  background: rgba(63, 166, 104, 0.16);
+  border-color: rgba(63, 166, 104, 0.45);
+  color: #2f7c4c;
+}
+
+.pip-cook-prose {
+  font-size: clamp(1.14rem, 2.2vw, 1.32rem);
+  font-weight: 600;
+  line-height: 1.58;
+  color: var(--ink);
+  flex: 1 1 auto;
+}
+
+.pip-cook-timers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.pip-cook-nav {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.7fr) 1.3fr;
+  gap: 10px;
+}
+
+.pip-cook-prev,
+.pip-cook-next {
+  min-height: 48px;
+  border-radius: 14px !important;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.pip-cook-mobile-ings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pip-cook-ings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1px solid rgba(116, 78, 52, 0.14);
+  background: rgba(116, 78, 52, 0.05);
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pip-cook-side-ings {
+  display: none;
+}
+
+/* Dark Mode Cook Mode */
+:root[data-theme="dark"] .pip-cook-spotlight {
+  background: rgba(24, 31, 52, 0.8);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+:root[data-theme="dark"] .pip-cook-spotlight.is-done {
+  border-color: rgba(82, 204, 128, 0.45);
+}
+
+:root[data-theme="dark"] .pip-cook-step-label {
+  color: #f3a27a;
+}
+
+:root[data-theme="dark"] .pip-cook-check-btn {
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #b7c2d6;
+}
+
+:root[data-theme="dark"] .pip-cook-check-btn.is-done {
+  background: rgba(63, 166, 104, 0.22);
+  border-color: rgba(82, 204, 128, 0.45);
+  color: #7ee2a3;
+}
+
+:root[data-theme="dark"] .pip-cook-ings-toggle {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #eef3fc;
+}
+
+@media (min-width: 820px) {
+  .sheet .pip-cook-layout.has-ings,
+  .cook-drawer .pip-cook-layout.has-ings {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(250px, 310px);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .sheet .pip-cook-mobile-ings,
+  .cook-drawer .pip-cook-mobile-ings {
+    display: none;
+  }
+
+  .sheet .pip-cook-side-ings,
+  .cook-drawer .pip-cook-side-ings {
+    display: block;
+    padding: 16px;
+    border-radius: 18px;
+    background: rgba(116, 78, 52, 0.045);
+    border: 1px solid rgba(116, 78, 52, 0.1);
+    max-height: calc(70dvh - 60px);
+    overflow-y: auto;
+  }
+
+  :root[data-theme="dark"] .sheet .pip-cook-side-ings,
+  :root[data-theme="dark"] .cook-drawer .pip-cook-side-ings {
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+}
+
+/* ---------- 7. Persistent Minimizable Cooking Drawer & Floating Dock ---------- */
+
+.cook-drawer-back {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(24, 16, 12, 0.44);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  padding: 12px 0 0;
+  animation: cookDrawerFadeIn 0.18s ease-out;
+}
+
+@media (min-width: 720px) {
+  .cook-drawer-back {
+    padding: 24px 20px 0;
+  }
+}
+
+.cook-drawer {
+  width: min(980px, 100%);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px 26px 0 0;
+  background: var(--card, #fffdf9);
+  border: 1px solid rgba(116, 78, 52, 0.16);
+  border-bottom: 0;
+  box-shadow: 0 -16px 52px rgba(24, 14, 8, 0.28);
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cookDrawerSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cook-drawer.is-dragging {
+  transition: none;
+  user-select: none;
+}
+
+:root[data-theme="dark"] .cook-drawer {
+  background: rgba(18, 22, 38, 0.96);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 -20px 64px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes cookDrawerFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cookDrawerSlideUp {
+  from { transform: translateY(36px); opacity: 0.7; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.cook-drawer-handle-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cook-drawer-handle-bar:active {
+  cursor: grabbing;
+}
+
+.cook-drawer-handle-pill {
+  width: 44px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: rgba(116, 78, 52, 0.26);
+  transition: width 0.14s ease, background 0.14s ease;
+}
+
+.cook-drawer-handle-bar:hover .cook-drawer-handle-pill {
+  width: 56px;
+  background: rgba(116, 78, 52, 0.44);
+}
+
+:root[data-theme="dark"] .cook-drawer-handle-pill {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+:root[data-theme="dark"] .cook-drawer-handle-bar:hover .cook-drawer-handle-pill {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.cook-drawer-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 2px 16px 10px;
+  border-bottom: 1px solid rgba(116, 78, 52, 0.11);
+}
+
+@media (min-width: 720px) {
+  .cook-drawer-head {
+    padding: 2px 22px 10px;
+  }
+}
+
+:root[data-theme="dark"] .cook-drawer-head {
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.cook-drawer-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.cook-drawer-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(116, 78, 52, 0.14);
+  background: rgba(116, 78, 52, 0.06);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.cook-drawer-icon-btn:hover {
+  background: rgba(116, 78, 52, 0.13);
+}
+
+:root[data-theme="dark"] .cook-drawer-icon-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #eef3fc;
+}
+
+:root[data-theme="dark"] .cook-drawer-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.cook-drawer-subbar {
+  flex: 0 0 auto;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(116, 78, 52, 0.1);
+}
+
+@media (min-width: 720px) {
+  .cook-drawer-subbar {
+    padding: 8px 22px;
+  }
+}
+
+:root[data-theme="dark"] .cook-drawer-subbar {
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+}
+
+.cook-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 720px) {
+  .cook-drawer-body {
+    padding: 16px 24px 28px;
+  }
+}
+
+@media (max-width: 599px) {
+  .cook-sticky-timers-wrap {
+    padding: 8px 14px;
+  }
+}
+
+/* Minimized Floating Drawer Dock */
+.cook-mini-dock {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--tabbar-clear, 84px) + 10px);
+  transform: translateX(-50%);
+  z-index: 95;
+  width: min(640px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px 7px 10px;
+  border-radius: 18px;
+  background: rgba(255, 251, 245, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(116, 78, 52, 0.2);
+  box-shadow: 0 12px 34px rgba(32, 18, 10, 0.2);
+  animation: cookDrawerSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 960px) {
+  .cook-mini-dock {
+    bottom: 18px;
+  }
+}
+
+.cook-mini-dock.has-done-timer {
+  border-color: rgba(63, 166, 104, 0.6);
+  box-shadow: 0 12px 36px rgba(63, 166, 104, 0.26);
+}
+
+:root[data-theme="dark"] .cook-mini-dock {
+  background: rgba(20, 26, 44, 0.94);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
+}
+
+:root[data-theme="dark"] .cook-mini-dock.has-done-timer {
+  border-color: rgba(82, 204, 128, 0.65);
+}
+
+.cook-mini-expand {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cook-mini-expand:hover {
+  background: rgba(116, 78, 52, 0.06);
+}
+
+:root[data-theme="dark"] .cook-mini-expand:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cook-mini-chevron {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(224, 122, 76, 0.14);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+:root[data-theme="dark"] .cook-mini-chevron {
+  background: rgba(235, 133, 86, 0.2);
+  color: #f3a27a;
+}
+
+.cook-mini-emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex: none;
+}
+
+.cook-mini-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cook-mini-title {
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 0.94rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cook-mini-sub {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cook-mini-timers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cook-mini-timer-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(224, 122, 76, 0.15);
+  color: #8a4b32;
+  white-space: nowrap;
+}
+
+.cook-mini-timer-badge.is-done {
+  background: var(--leaf);
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .cook-mini-timer-badge {
+  background: rgba(235, 133, 86, 0.22);
+  color: #f5b38d;
+}
+
+:root[data-theme="dark"] .cook-mini-timer-badge.is-done {
+  background: #3fa668;
+  color: #07190e;
+}
+
+.cook-mini-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 0;
+  background: rgba(116, 78, 52, 0.08);
+  color: var(--soft);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.cook-mini-close:hover {
+  background: rgba(116, 78, 52, 0.16);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .cook-mini-close {
+  background: rgba(255, 255, 255, 0.08);
+  color: #9ba8c0;
+}
+
+:root[data-theme="dark"] .cook-mini-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #eef3fc;
+}
+
+/* ---------- 8. Zero-Scroll Viewport-Fitted Cook Mode ---------- */
+
+.cook-drawer.is-cook-mode {
+  height: 90dvh;
+  max-height: 92dvh;
+}
+
+@media (min-width: 820px) {
+  .cook-drawer.is-cook-mode {
+    height: min(740px, 88dvh);
+  }
+}
+
+.cook-drawer.is-cook-mode .cook-drawer-handle-bar {
+  height: 20px;
+}
+
+.cook-drawer-head.is-cook-slim {
+  flex-wrap: nowrap;
+  padding: 0 12px 8px;
+  gap: 8px;
+}
+
+@media (min-width: 720px) {
+  .cook-drawer-head.is-cook-slim {
+    padding: 0 20px 10px;
+  }
+}
+
+.cook-drawer-head.is-cook-slim .cook-drawer-head-right {
+  gap: 6px;
+  flex: none;
+}
+
+.cook-drawer-head.is-cook-slim .cook-drawer-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.cook-slim-back {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(116, 78, 52, 0.15);
+  background: rgba(116, 78, 52, 0.06);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cook-slim-back:hover {
+  background: rgba(116, 78, 52, 0.12);
+}
+
+.cook-slim-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 0.94rem;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cook-slim-awake {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(116, 78, 52, 0.15);
+  background: rgba(116, 78, 52, 0.05);
+  color: var(--soft);
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cook-slim-awake.is-on {
+  background: rgba(236, 174, 52, 0.18);
+  border-color: rgba(212, 145, 24, 0.48);
+  color: #8c5a00;
+}
+
+.cook-slim-awake.is-on .pip-awake-dot {
+  background: #e59d18;
+  opacity: 1;
+  box-shadow: 0 0 0 2.5px rgba(229, 157, 24, 0.24);
+}
+
+:root[data-theme="dark"] .cook-slim-back {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #eef3fc;
+}
+
+:root[data-theme="dark"] .cook-slim-title {
+  color: #f6f8fd;
+}
+
+:root[data-theme="dark"] .cook-slim-awake {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.13);
+  color: #9ba8c0;
+}
+
+:root[data-theme="dark"] .cook-slim-awake.is-on {
+  background: rgba(245, 188, 72, 0.18);
+  border-color: rgba(245, 188, 72, 0.5);
+  color: #fbd380;
+}
+
+:root[data-theme="dark"] .cook-slim-awake.is-on .pip-awake-dot {
+  background: #f5bc48;
+  box-shadow: 0 0 0 2.5px rgba(245, 188, 72, 0.24);
+}
+
+.pip-cook-standalone-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Tighter pinned timers in Cook Mode for maximum step breathing room */
+.cook-drawer.is-cook-mode .cook-sticky-timers-wrap {
+  padding: 7px 12px;
+}
+
+@media (min-width: 720px) {
+  .cook-drawer.is-cook-mode .cook-sticky-timers-wrap {
+    padding: 8px 20px;
+  }
+}
+
+.cook-drawer.is-cook-mode .cook-timer-tile {
+  padding: 6px 10px 5px;
+  gap: 5px;
+}
+
+/* Flex chain so Cook Mode step card + Next button fill the drawer with ZERO outer scrolling */
+.cook-drawer-body.is-cook-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 720px) {
+  .cook-drawer-body.is-cook-body {
+    padding: 14px 22px 18px;
+  }
+}
+
+.recipe-reader-shell.is-cook-shell {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.cook-drawer.is-cook-mode .pip-card.pip-studio.is-cook-mode {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+
+.cook-drawer.is-cook-mode .pip-cook-layout {
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 12px;
+}
+
+.cook-drawer.is-cook-mode .pip-cook-main {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cook-drawer.is-cook-mode .pip-cook-rail {
+  flex: 0 0 auto;
+}
+
+.cook-drawer.is-cook-mode .pip-cook-spotlight {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 18px 18px;
+  gap: 14px;
+}
+
+.cook-drawer.is-cook-mode .pip-cook-nav {
+  flex: 0 0 auto;
+}
+
+.pip-cook-ings-chip {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(116, 78, 52, 0.16);
+  background: rgba(116, 78, 52, 0.06);
+  color: var(--ink);
+  font-size: 0.76rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pip-cook-ings-chip.is-on {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .pip-cook-ings-chip {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #eef3fc;
+}
+
+:root[data-theme="dark"] .pip-cook-ings-chip.is-on {
+  background: #eb8556;
+  color: #120d0a;
+}
+
+@media (min-width: 820px) {
+  .cook-drawer .pip-cook-ings-chip,
+  .sheet .pip-cook-ings-chip {
+    display: none;
+  }
+
+  .cook-drawer.is-cook-mode .pip-cook-layout.has-ings {
+    align-items: stretch;
+    height: 100%;
+  }
+
+  .cook-drawer.is-cook-mode .pip-cook-side-ings {
+    height: 100%;
+    max-height: 100%;
+  }
+}
+
+

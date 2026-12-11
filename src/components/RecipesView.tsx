@@ -1,40 +1,39 @@
-import { useMemo, useState, useEffect } from 'react'
-import { formatMonthDay, householdDateISO } from '../dates.ts'
+import { useMemo, useState, useEffect, useRef } from 'react'
+import { householdDateISO } from '../dates.ts'
 import { cookChip, prepChip, proteinLabel } from '../recipeStyle.ts'
-import { getRecipeScale, setRecipeScale } from '../lib/storage.ts'
 import { fetchSharedRecipes } from '../lib/supabase.ts'
+import { useCooking } from '../state/CookingContext.tsx'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { Recipe, RecipeKind } from '../types.ts'
 import { Empty, Sheet } from './bits.tsx'
 import { DinnerRouletteSheet } from './DinnerRouletteSheet.tsx'
-import { IngredientGroceryPicker, PipCard } from './RecipeCard.tsx'
+import { PipCard } from './RecipeCard.tsx'
 import { RecipeEditor } from './RecipeEditor.tsx'
 
 type Filter = 'all' | 'dinner' | 'treat' | 'protein' | 'favorite'
-type Open = { id: string }
 
 export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | null } = {}) {
   const api = useHousehold()
+  const cooking = useCooking()
   const data = api.data
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [protein, setProtein] = useState<string | null>(null)
-  const [open, setOpen] = useState<Open | null>(() => (initialRecipeId ? { id: initialRecipeId } : null))
-  const [prevInitialId, setPrevInitialId] = useState(initialRecipeId)
-  if (initialRecipeId !== prevInitialId) {
-    setPrevInitialId(initialRecipeId)
-    setOpen(initialRecipeId ? { id: initialRecipeId } : null)
-  }
+  const openedInitialRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (initialRecipeId && initialRecipeId !== openedInitialRef.current) {
+      openedInitialRef.current = initialRecipeId
+      cooking.openRecipe(initialRecipeId)
+    }
+  }, [initialRecipeId, cooking])
   const [showShared, setShowShared] = useState(false)
   const [showRoulette, setShowRoulette] = useState(false)
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null | undefined>(undefined)
-  const [night, setNight] = useState(() => householdDateISO(new Date(), data?.household.timezone))
-  const [planned, setPlanned] = useState('')
+  const [night] = useState(() => householdDateISO(new Date(), data?.household.timezone))
   if (!data) return null
   const recipes = [...data.recipes].sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.title.localeCompare(b.title))
   const proteins = proteinChoices(recipes)
   const shown = recipes.filter((recipe) => matches(recipe, query, filter, protein))
-  const reading = open?.id ? data.recipes.find((recipe) => recipe.id === open.id) ?? null : null
   return (
     <div className="stack">
       <div className="section-row recipe-head-row">
@@ -94,26 +93,10 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
             key={recipe.id}
             recipe={recipe}
             planned={data.meals.some((meal) => meal.recipeId === recipe.id)}
-            onOpen={() => { setPlanned(''); setOpen({ id: recipe.id }) }}
+            onOpen={() => cooking.openRecipe(recipe.id)}
           />
         ))}
       </div>
-      <Sheet open={Boolean(reading)} title={reading?.title ?? 'Recipe'} hideTitle onClose={() => setOpen(null)}>
-        {reading && (
-          <RecipeReader
-            recipe={reading}
-            night={night}
-            planned={planned}
-            nights={data.meals.filter((meal) => meal.recipeId === reading.id).map((meal) => meal.date).sort()}
-            onNight={setNight}
-            onEdit={(rec) => setEditingRecipe(rec)}
-            onPlan={() => {
-              const error = api.planRecipe(reading.id, night)
-              if (!error) setPlanned(night)
-            }}
-          />
-        )}
-      </Sheet>
       <SharedRecipesSheet open={showShared} onClose={() => setShowShared(false)} />
       <DinnerRouletteSheet
         open={showRoulette}
@@ -124,8 +107,7 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
           api.planRecipe(rec.id, date)
         }}
         onOpenRecipe={(rec) => {
-          setPlanned('')
-          setOpen({ id: rec.id })
+          cooking.openRecipe(rec.id)
         }}
         onClose={() => setShowRoulette(false)}
       />
@@ -134,7 +116,7 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
         open={editingRecipe !== undefined}
         onClose={() => setEditingRecipe(undefined)}
         onSaved={(id) => {
-          if (id) setOpen({ id })
+          if (id) cooking.openRecipe(id)
         }}
       />
     </div>
@@ -147,21 +129,58 @@ function FilterChip({ label, pressed, onClick }: { label: string; pressed: boole
 
 function RecipeTile({ recipe, planned, onOpen }: { recipe: Recipe; planned: boolean; onOpen: () => void }) {
   const times = timeBits(recipe)
+  const protein = proteinLabel(recipe.proteinNote)
+  const ingCount = recipe.ingredients.length
+  const stepCount = recipe.steps.length
   return (
-    <article className="recipe-tile">
+    <article className={`recipe-tile${planned ? ' is-planned' : ''}`}>
       <button type="button" className="recipe-open" onClick={onOpen}>
-        <span className="recipe-emoji" aria-hidden="true">{recipe.emoji || (recipe.kind === 'treat' ? '🍨' : '🍽')}</span>
-        <span>
+        <div className="recipe-tile-top">
+          <span className="recipe-emoji" aria-hidden="true">{recipe.emoji || (recipe.kind === 'treat' ? '🍨' : '🍽')}</span>
+          <div className="recipe-tile-kicker">
+            <span>{recipe.kind === 'treat' ? 'Treat' : 'Dinner'}</span>
+            {planned && (
+              <>
+                <span className="recipe-meta-dot" aria-hidden="true">·</span>
+                <span className="recipe-kicker-accent">On plan</span>
+              </>
+            )}
+            {recipe.isShared && (
+              <>
+                <span className="recipe-meta-dot" aria-hidden="true">·</span>
+                <span>Shared</span>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="recipe-tile-body">
           <strong>{recipe.title}</strong>
           {recipe.subtitle && <em>{recipe.subtitle}</em>}
-          <span className="recipe-pills">
-            <span>{recipe.kind === 'treat' ? 'Treat' : 'Dinner'}</span>
-            {!planned && <span>Not planned</span>}
-            {recipe.isShared && <span>🌐 Shared</span>}
-            {times.map((bit) => <span key={bit}>{bit}</span>)}
-            {proteinLabel(recipe.proteinNote) && <span>{proteinLabel(recipe.proteinNote)}</span>}
-          </span>
-        </span>
+        </div>
+        <div className="recipe-tile-foot">
+          {times.map((bit, idx) => (
+            <span key={bit} className="recipe-foot-item">
+              {idx > 0 && <span className="recipe-meta-dot" aria-hidden="true">·</span>}
+              <span>{bit}</span>
+            </span>
+          ))}
+          {protein && (
+            <span className="recipe-foot-item">
+              {times.length > 0 && <span className="recipe-meta-dot" aria-hidden="true">·</span>}
+              <span>{protein}</span>
+            </span>
+          )}
+          {(ingCount > 0 || stepCount > 0) && (
+            <span className="recipe-foot-item recipe-foot-counts">
+              {(times.length > 0 || protein) && <span className="recipe-meta-dot" aria-hidden="true">·</span>}
+              <span>
+                {ingCount > 0 ? `${ingCount} ing` : ''}
+                {ingCount > 0 && stepCount > 0 ? ' · ' : ''}
+                {stepCount > 0 ? `${stepCount} steps` : ''}
+              </span>
+            </span>
+          )}
+        </div>
       </button>
       <FavoriteButton recipe={recipe} />
     </article>
@@ -180,82 +199,6 @@ function FavoriteButton({ recipe }: { recipe: Recipe }) {
     >
       {recipe.favorite ? '♥' : '♡'}
     </button>
-  )
-}
-
-function RecipeReader({ recipe, night, planned, nights, onNight, onEdit, onPlan }: {
-  recipe: Recipe
-  night: string
-  planned: string
-  nights: string[]
-  onNight: (value: string) => void
-  onEdit: (recipe: Recipe) => void
-  onPlan: () => void
-}) {
-  const api = useHousehold()
-  const [confirm, setConfirm] = useState(false)
-  const [scale, setScale] = useState(() => getRecipeScale(recipe.id)?.scale ?? 1)
-  const [pickingGroceries, setPickingGroceries] = useState(false)
-  const [groceryNote, setGroceryNote] = useState<string | null>(null)
-  const uniqueNights = useMemo(() => [...new Set(nights)], [nights])
-  return (
-    <div className="stack">
-      <div className="recipe-reader-bar">
-        <FavoriteButton recipe={recipe} />
-        <button
-          type="button"
-          className="chip recipe-bar-chip"
-          onClick={() => onEdit(recipe)}
-        >
-          ✏️ Edit
-        </button>
-        <button
-          type="button"
-          className={`chip recipe-bar-chip${recipe.isShared ? ' is-on' : ''}`}
-          aria-pressed={recipe.isShared}
-          onClick={() => api.saveRecipe(recipeFields(recipe, { isShared: !recipe.isShared }))}
-        >
-          {recipe.isShared ? '🌐 Shared' : '🌐 Share'}
-        </button>
-      </div>
-      <PipCard recipe={recipe} scale={scale} onScaleChange={setScale} />
-      {uniqueNights.length > 0 && <p className="meta">On the plan: {uniqueNights.map((date) => formatMonthDay(date)).join(', ')}</p>}
-      <form className="recipe-plan-row" onSubmit={(event) => { event.preventDefault(); onPlan() }}>
-        <input type="date" aria-label="Plan for date" value={night} onChange={(event) => onNight(event.target.value)} />
-        <button className="btn btn-accent" type="submit">Plan</button>
-      </form>
-      {planned && <p className="pip-grocery-toast">✓ Added to {formatMonthDay(planned)}</p>}
-      {recipe.ingredients.length > 0 && (
-        pickingGroceries ? (
-          <IngredientGroceryPicker
-            recipe={recipe}
-            scale={scale}
-            onCancel={() => setPickingGroceries(false)}
-            onConfirm={(indices) => {
-              api.addIngredientsToGroceries(recipe.id, scale, indices)
-              setRecipeScale(recipe.id, scale)
-              setPickingGroceries(false)
-              setGroceryNote(scale === 1 ? `Added ${indices.length} ingredients to groceries.` : `Added ${indices.length} ingredients (${scale}× scale) to groceries!`)
-            }}
-          />
-        ) : (
-          <button
-            className="text-btn"
-            type="button"
-            onClick={() => setPickingGroceries(true)}
-          >
-            {scale === 1 ? 'Add ingredients to groceries' : `Add ingredients (${scale}×) to groceries`}
-          </button>
-        )
-      )}
-      {groceryNote && <p className="hint">{groceryNote}</p>}
-      {confirm ? (
-        <div className="row-actions">
-          <button className="btn danger" type="button" onClick={() => api.removeRecipe(recipe.id)}>Delete recipe</button>
-          <button className="text-btn" type="button" onClick={() => setConfirm(false)}>Keep</button>
-        </div>
-      ) : <button className="text-btn" type="button" onClick={() => setConfirm(true)}>Delete</button>}
-    </div>
   )
 }
 
@@ -444,21 +387,36 @@ function SharedRecipesSheet({ open, onClose }: { open: boolean; onClose: () => v
                 return (
                   <article key={recipe.id} className="recipe-tile">
                     <button type="button" className="recipe-open" onClick={() => setViewing(recipe)}>
-                      <span className="recipe-emoji" aria-hidden="true">{recipe.emoji || (recipe.kind === 'treat' ? '🍨' : '🍽')}</span>
-                      <span>
+                      <div className="recipe-tile-top">
+                        <span className="recipe-emoji" aria-hidden="true">{recipe.emoji || (recipe.kind === 'treat' ? '🍨' : '🍽')}</span>
+                        <div className="recipe-tile-kicker">
+                          <span>{recipe.kind === 'treat' ? 'Treat' : 'Dinner'}</span>
+                          <span className="recipe-meta-dot" aria-hidden="true">·</span>
+                          <span>
+                            {isMine ? 'Shared by us' : (recipe.householdName ? `From ${recipe.householdName}` : 'Family')}
+                          </span>
+                          {!isMine && alreadyHave && (
+                            <>
+                              <span className="recipe-meta-dot" aria-hidden="true">·</span>
+                              <span className="recipe-kicker-accent">In book</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className="recipe-tile-body">
                         <strong>{recipe.title}</strong>
                         {recipe.subtitle && <em>{recipe.subtitle}</em>}
-                        <span className="recipe-pills">
-                          <span>{recipe.kind === 'treat' ? 'Treat' : 'Dinner'}</span>
-                          {isMine ? (
-                            <span>Shared by us</span>
-                          ) : (
-                            recipe.householdName && <span>From {recipe.householdName}</span>
-                          )}
-                          {!isMine && alreadyHave && <span>✓ In your book</span>}
-                          {times.map((bit) => <span key={bit}>{bit}</span>)}
-                        </span>
-                      </span>
+                      </div>
+                      {times.length > 0 && (
+                        <div className="recipe-tile-foot">
+                          {times.map((bit, idx) => (
+                            <span key={bit} className="recipe-foot-item">
+                              {idx > 0 && <span className="recipe-meta-dot" aria-hidden="true">·</span>}
+                              <span>{bit}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </button>
                   </article>
                 )

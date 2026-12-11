@@ -16,6 +16,8 @@ import { WeekView } from './components/WeekView.tsx'
 import { addDays, greeting, householdDateISO, sundayOnOrBefore } from './dates.ts'
 import { shouldRetryNotice } from './lib/supabase.ts'
 import { dueReminders } from './schedule.ts'
+import { CookingDrawer } from './components/CookingDrawer.tsx'
+import { CookingProvider } from './state/CookingContext.tsx'
 import { useExperience } from './state/ExperienceContext.tsx'
 import { HouseholdProvider, useHousehold } from './state/HouseholdContext.tsx'
 import { resolveTabHash, type MealsSubView, type NavTab, type Tab } from './types.ts'
@@ -42,8 +44,11 @@ const TITLES: Record<Tab, string> = {
 export default function App() {
   return (
     <HouseholdProvider>
-      <HearthGlassStyles />
-      <Shell />
+      <CookingProvider>
+        <HearthGlassStyles />
+        <Shell />
+        <CookingDrawer />
+      </CookingProvider>
     </HouseholdProvider>
   )
 }

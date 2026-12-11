@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Capacitor } from '@capacitor/core'
 import { frequencyLabel } from '../dates.ts'
 import { dayPickerLabel } from '../lib/choreDays.ts'
 import type { Chore, ChoreInstance, Person, Status } from '../types.ts'
@@ -51,24 +52,35 @@ export function Sheet({ open, title, hideTitle = false, onClose, children }: { o
 
   useEffect(() => {
     if (!open) return
-    window.history.pushState({ sheetOpen: true }, '')
+    const isNative = Capacitor.isNativePlatform()
+    if (isNative) {
+      window.history.pushState({ sheetOpen: true }, '')
+    }
     const onPop = () => {
       onCloseRef.current()
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        window.history.back()
+        if (isNative && window.history.state?.sheetOpen) {
+          window.history.back()
+        } else {
+          onCloseRef.current()
+        }
       }
     }
-    window.addEventListener('popstate', onPop)
+    if (isNative) {
+      window.addEventListener('popstate', onPop)
+    }
     window.addEventListener('keydown', onKey)
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
-      window.removeEventListener('popstate', onPop)
+      if (isNative) {
+        window.removeEventListener('popstate', onPop)
+      }
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = previous
-      if (window.history.state?.sheetOpen) {
+      if (isNative && window.history.state?.sheetOpen) {
         window.history.back()
       }
     }
