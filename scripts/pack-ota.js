@@ -164,38 +164,51 @@ console.log(`\n✓ OTA bundle v${current.version} successfully created at update
 console.log(`  SHA-256 Checksum: ${current.checksum}`)
 console.log(`✓ Updated ${versionPath}`)
 
-// Auto-upload to Supabase Storage
+// Auto-upload to Supabase Storage (prefers dedicated ota-publish Edge Function via HEARTH_OTA_SECRET)
+const OTA_SECRET = process.env.HEARTH_OTA_SECRET
 const SUPABASE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 async function uploadToSupabase() {
   console.log('\nUploading to public Supabase Storage (app-updates)...')
-  if (!SUPABASE_KEY) {
-    console.error('Missing SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY')
+  if (!OTA_SECRET && !SUPABASE_KEY) {
+    console.error('Missing HEARTH_OTA_SECRET (or SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY)')
     process.exit(1)
   }
   try {
     const upload = async (filename, contentType, filePath) => {
       const buf = fs.readFileSync(filePath)
-      const res = await fetch(`https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/app-updates/${filename}`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': contentType,
-          'x-upsert': 'true',
-        },
-        body: buf,
-      })
+      const res = OTA_SECRET
+        ? await fetch(
+            `https://esptevwgjgfvwdxwesgs.supabase.co/functions/v1/ota-publish?path=${encodeURIComponent(filename)}`,
+            {
+              method: 'POST',
+              headers: {
+                'x-ota-secret': OTA_SECRET,
+                'Content-Type': contentType,
+              },
+              body: buf,
+            }
+          )
+        : await fetch(`https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/app-updates/${filename}`, {
+            method: 'POST',
+            headers: {
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${SUPABASE_KEY}`,
+              'Content-Type': contentType,
+              'x-upsert': 'true',
+            },
+            body: buf,
+          })
       if (!res.ok) {
-        console.warn(`  Upload ${filename} warning (${res.status}):`, await res.text())
-      } else {
-        console.log(`  ✓ Uploaded ${filename} (${(buf.length / 1024 / 1024).toFixed(2)} MB)`)
+        throw new Error(`Upload ${filename} failed (${res.status}): ${await res.text()}`)
       }
+      console.log(`  ✓ Uploaded ${filename} (${(buf.length / 1024 / 1024).toFixed(2)} MB)`)
     }
     await upload('version.json', 'application/json', versionPath)
     await upload('dist.zip', 'application/zip', zipPath)
     console.log('✓ OTA files published live to Supabase Storage!')
   } catch (err) {
-    console.warn('  Supabase upload error:', err.message)
+    console.error('  Supabase upload error:', err.message)
+    process.exit(1)
   }
 }
 
