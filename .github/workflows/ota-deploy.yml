@@ -1,0 +1,143 @@
+name: Publish Hearth Android OTA
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.*'
+      - 'tsconfig*.json'
+      - 'updates/version.json'
+      - 'scripts/pack-ota.js'
+      - '.github/workflows/ota-deploy.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional explicit version (e.g. 2.6.0). Leave blank to auto-bump patch.'
+        required: false
+        default: ''
+
+concurrency:
+  group: hearth-ota-deploy
+  cancel-in-progress: false
+
+jobs:
+  publish-ota:
+    if: "!contains(github.event.head_commit.message, '[skip ota]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & test
+        run: |
+          npx tsc --noEmit
+          npx vitest run --testTimeout=15000
+
+      - name: Resolve next OTA version
+        id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          node --input-type=module - <<'EOF'
+          import fs from 'node:fs';
+
+          const parseSemver = (v) => String(v || '0.0.0').trim().split('.').map((n) => parseInt(n, 10) || 0);
+          const cmpSemver = (a, b) => {
+            const pa = parseSemver(a), pb = parseSemver(b);
+            for (let i = 0; i < 3; i++) {
+              if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+            }
+            return 0;
+          };
+          const bumpPatch = (v) => {
+            const [maj, min, pat] = parseSemver(v);
+            return `${maj}.${min}.${pat + 1}`;
+          };
+
+          const localPath = 'updates/version.json';
+          const local = JSON.parse(fs.readFileSync(localPath, 'utf8'));
+          let liveVersion = local.version || '1.0.0';
+          try {
+            const res = await fetch(`https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/version.json?t=${Date.now()}`);
+            if (res.ok) {
+              const live = await res.json();
+              if (live?.version) liveVersion = live.version;
+            }
+          } catch (err) {
+            console.warn('Could not read live version.json, falling back to local:', err.message);
+          }
+
+          let nextVersion = (process.env.INPUT_VERSION || '').trim();
+          if (!nextVersion) {
+            nextVersion = cmpSemver(local.version, liveVersion) > 0
+              ? local.version
+              : bumpPatch(liveVersion);
+          }
+
+          const rawSubject = (process.env.COMMIT_MSG || 'Over-the-air update').split(/\r?\n/)[0].trim();
+          const cleanSubject = rawSubject.replace(/[^\x20-\x7E]/g, '-').slice(0, 140) || 'Over-the-air update';
+          const notes = `Hearth v${nextVersion} - ${cleanSubject}`;
+
+          // Update updates/version.json BEFORE vite build so __APP_VERSION__ bakes nextVersion.
+          local.version = nextVersion;
+          local.releaseNotes = notes;
+          fs.writeFileSync(localPath, JSON.stringify(local, null, 2) + '\n', 'utf8');
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${nextVersion}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `notes=${notes}\n`);
+          console.log(`Live: ${liveVersion} -> Publishing: ${nextVersion}`);
+          EOF
+
+      - name: Build, pack & publish OTA
+        env:
+          HEARTH_OTA_SECRET: ${{ secrets.HEARTH_OTA_SECRET }}
+        run: node scripts/pack-ota.js "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.notes }}"
+
+      - name: Verify live manifest, SHA-256 & baked version
+        env:
+          EXPECTED_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          node --input-type=module - <<'EOF'
+          import crypto from 'node:crypto';
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const expected = process.env.EXPECTED_VERSION;
+          const manifestRes = await fetch(`https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/version.json?t=${Date.now()}`);
+          if (!manifestRes.ok) throw new Error(`Manifest fetch failed: ${manifestRes.status}`);
+          const manifest = await manifestRes.json();
+          if (manifest.version !== expected) {
+            throw new Error(`Expected live version ${expected}, got ${manifest.version}`);
+          }
+
+          const zipRes = await fetch(`${manifest.bundleUrl}&t=${Date.now()}`);
+          if (!zipRes.ok) throw new Error(`Bundle fetch failed: ${zipRes.status}`);
+          const zipBuf = Buffer.from(await zipRes.arrayBuffer());
+          const sha = crypto.createHash('sha256').update(zipBuf).digest('hex');
+          if (sha !== manifest.checksum) {
+            throw new Error(`SHA-256 mismatch: live=${sha} manifest=${manifest.checksum}`);
+          }
+
+          const assetsDir = path.resolve('dist', 'assets');
+          const indexJs = fs.readdirSync(assetsDir).find((f) => /^index-.*\.js$/.test(f));
+          if (!indexJs || !fs.readFileSync(path.join(assetsDir, indexJs), 'utf8').includes(expected)) {
+            throw new Error(`Expected baked version ${expected} in ${indexJs}`);
+          }
+
+          console.log(`Verified live Hearth OTA v${expected} (SHA-256 ${sha}, baked in ${indexJs})`);
+          EOF
