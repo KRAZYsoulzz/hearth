@@ -50,6 +50,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,woff,woff2}'],
         globIgnores: ['banner/**'],
         runtimeCaching: [
@@ -68,6 +69,6 @@ export default defineConfig({
       },
     }),
   ],
-  server: { host: '0.0.0.0', port: 4731, strictPort: true },
-  preview: { host: '0.0.0.0', port: 4731, strictPort: true },
+  server: { host: '0.0.0.0', port: 3000, allowedHosts: true },
+  preview: { host: '0.0.0.0', port: 3000, allowedHosts: true },
 })

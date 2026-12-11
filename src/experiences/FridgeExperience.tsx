@@ -11,7 +11,6 @@ import { GearIcon, PersonMultiChips, Sheet } from '../components/bits.tsx'
 import { ChoresView } from '../components/ChoresView.tsx'
 import { DinnerRouletteSheet } from '../components/DinnerRouletteSheet.tsx'
 import { PaletteIcon } from '../components/ExperiencePicker.tsx'
-import { PersonMark } from '../components/Face.tsx'
 import { FormattedNote } from '../components/FormattedNote.tsx'
 import { MealsView } from '../components/MealsView.tsx'
 import { RecipeSheet } from '../components/RecipeCard.tsx'
@@ -81,7 +80,6 @@ export function FridgeExperience(p: WorldProps) {
   const [menuTab, setMenuTab] = useState<'plan' | 'receipt' | 'recipes'>(
     p.mealsSubView === 'recipes' ? 'recipes' : 'plan',
   )
-  const [filterPersonId, setFilterPersonId] = useState<string | null>(null)
   const [quickGrocery, setQuickGrocery] = useState('')
   const [receiptToast, setReceiptToast] = useState<string | null>(null)
   const [showManageChores, setShowManageChores] = useState(false)
@@ -93,10 +91,7 @@ export function FridgeExperience(p: WorldProps) {
   if (!data) return null
 
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
-  const allTodayChores = dueChoresOn(data, p.today).instances
-  const todayChores = filterPersonId
-    ? allTodayChores.filter((i) => i.assigneeIds.includes(filterPersonId))
-    : allTodayChores
+  const todayChores = dueChoresOn(data, p.today).instances
   const choresDone = todayChores.filter((i) => i.status === 'done').length
 
   const selectedChores = dueChoresOn(data, p.selected).instances
@@ -227,37 +222,6 @@ export function FridgeExperience(p: WorldProps) {
       <main className={`fridge-surface${isBoard ? ' is-board-surface' : ''}`} key={view}>
         {view === 'door' && (
           <div className="fridge-door">
-            {/* Tilted Instant Polaroid Family Magnets */}
-            <div className="fridge-polaroids" role="group" aria-label="Filter by family member">
-              <button
-                type="button"
-                className={`fridge-polaroid${filterPersonId === null ? ' is-on' : ''}`}
-                style={{ transform: 'rotate(-2.5deg)' }}
-                onClick={() => { playSoftTap(); setFilterPersonId(null) }}
-              >
-                <span className="fridge-dot-mag" style={{ background: '#d9483b' }} />
-                <div className="fridge-pol-pic is-all">
-                  <img src="/assets/fridge/fridge-magnet-badge.webp" alt="" className="polaroid-all-art" />
-                </div>
-                <em>All</em>
-              </button>
-              {people.map((person, i) => (
-                <button
-                  key={person.id}
-                  type="button"
-                  className={`fridge-polaroid${filterPersonId === person.id ? ' is-on' : ''}`}
-                  style={{ transform: `rotate(${i % 2 === 0 ? 2.2 : -1.8}deg)` }}
-                  onClick={() => { playSoftTap(); setFilterPersonId((cur) => (cur === person.id ? null : person.id)) }}
-                >
-                  <span className="fridge-dot-mag" style={{ background: person.color || MAGNET_COLORS[(i + 1) % MAGNET_COLORS.length] }} />
-                  <div className="fridge-pol-pic">
-                    <PersonMark person={person} size={34} />
-                  </div>
-                  <em>{person.name}</em>
-                </button>
-              ))}
-            </div>
-
             {/* Real Photographed Oak-Framed Slate Blackboard: Tonight's Special */}
             <section className="fridge-chalkboard has-photo" aria-label="Tonight's dinner chalkboard">
               <img src="/assets/fridge/fridge-chalkboard.webp" alt="" className="fridge-chalk-photo" />

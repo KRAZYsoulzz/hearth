@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --tabbar-h: 63px;
   --tabbar-clear: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   --accent: #e07a4c;
@@ -2586,8 +2586,8 @@ textarea { min-height: 72px; resize: vertical; }
 @media (min-width: 720px) {
   .recipe-grid { grid-template-columns: 1fr 1fr; }
   .hilltop-banner img {
-    aspect-ratio: 3 / 1;
-    max-height: 240px;
+    aspect-ratio: 1800 / 764;
+    max-height: none;
   }
 }
 @media (min-width: 720px) {
@@ -2600,7 +2600,9 @@ textarea { min-height: 72px; resize: vertical; }
 }
 
 @media (min-width: 960px) {
-  body { padding: 28px 20px 40px; }
+  :root:not([data-experience]) body,
+  :root[data-experience="classic"] body { padding: 28px 20px 40px; }
+  .gate { min-height: calc(100dvh - 68px); }
   .app {
     max-width: 1180px;
     margin: 0 auto;

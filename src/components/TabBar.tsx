@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react'
-import type { Tab } from '../types.ts'
+import type { Person, Tab } from '../types.ts'
+import { GearIcon } from './bits.tsx'
+import { PaletteIcon } from './ExperiencePicker.tsx'
+import { Face } from './Face.tsx'
 import { HearthGlassLayer, HearthGlassLens } from './HearthGlass.tsx'
 
 const TABS: { id: Tab; label: string }[] = [
@@ -15,17 +18,51 @@ export function TabBar({
   badge,
   onChange,
   onQuickAdd,
+  householdName,
+  people,
+  onOpenFamily,
+  syncLabel,
+  isLocal,
+  refreshing,
+  onRefresh,
+  onOpenStyle,
+  onOpenOptions,
+  isCustomStyle,
+  desktop = false,
 }: {
   tab: Tab
   badge: number
   onChange: (tab: Tab) => void
   onQuickAdd?: () => void
+  householdName?: string
+  people?: Person[]
+  onOpenFamily?: () => void
+  syncLabel?: string
+  isLocal?: boolean
+  refreshing?: boolean
+  onRefresh?: () => void
+  onOpenStyle?: () => void
+  onOpenOptions?: () => void
+  isCustomStyle?: boolean
+  desktop?: boolean
 }) {
   return (
     <div className="dock-bar">
-      <nav className="tabs" role="tablist" aria-label="Sections" data-glass-host>
-        <HearthGlassLayer variant="dock" />
-        <HearthGlassLens value={tab} />
+      <div className="desk-rail-brand" aria-hidden="false">
+        <div className="desk-rail-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5H14.5v-5.5h-5v5.5H5.5A1.5 1.5 0 0 1 4 19v-7.8z" />
+          </svg>
+        </div>
+        <div className="desk-rail-titles">
+          <span className="desk-rail-wordmark">Hearth</span>
+          {householdName && <span className="desk-rail-house">{householdName}</span>}
+        </div>
+      </div>
+
+      <nav className="tabs" role="tablist" aria-label="Sections" data-glass-host={desktop ? undefined : ''}>
+        {!desktop && <HearthGlassLayer variant="dock" />}
+        {!desktop && <HearthGlassLens value={tab} />}
         {TABS.map((item) => {
           const isActive = tab === item.id
           return (
@@ -37,7 +74,7 @@ export function TabBar({
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onChange(item.id)}
             >
-              {isActive && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+              {!desktop && isActive && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
               <span className="tab-inner">
                 <span className="tab-icon">
                   <Icon name={item.id} active={isActive} />
@@ -49,22 +86,100 @@ export function TabBar({
           )
         })}
       </nav>
+
       {onQuickAdd && (
         <button
           type="button"
           className="dock-fab"
-          data-glass-host
+          data-glass-host={desktop ? undefined : ''}
           onClick={onQuickAdd}
           aria-label="Quick add"
           title="Quick add"
         >
-          <HearthGlassLayer variant="fab" />
+          {!desktop && <HearthGlassLayer variant="fab" />}
           <span className="dock-fab-icon" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
           </span>
+          <span className="dock-fab-label">Quick Add</span>
         </button>
+      )}
+
+      {people && people.length > 0 && (
+        <div className="desk-rail-roster">
+          <div className="desk-rail-section-head">
+            <span>Household</span>
+            {onOpenFamily && (
+              <button type="button" className="desk-rail-link" onClick={onOpenFamily}>
+                Manage
+              </button>
+            )}
+          </div>
+          <div className="desk-rail-avatars">
+            {people.slice(0, 6).map((person) => (
+              <button
+                key={person.id}
+                type="button"
+                className="desk-rail-person"
+                onClick={() => onOpenFamily?.()}
+                title={person.name}
+              >
+                <span className="desk-rail-avatar" style={{ borderColor: person.color }}>
+                  <Face avatar={person.avatar} photoPath={person.avatarPhotoPath} color={person.color} size={26} />
+                </span>
+                <span className="desk-rail-person-name">{person.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {(onRefresh || onOpenStyle || onOpenOptions) && (
+        <div className="desk-rail-footer">
+          {onRefresh && (
+            <button
+              type="button"
+              className={`desk-rail-sync${isLocal ? ' is-local' : ''}${refreshing ? ' is-syncing' : ''}`}
+              onClick={onRefresh}
+              title="Refresh household data"
+            >
+              {refreshing ? (
+                <svg className="sync-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
+                </svg>
+              ) : (
+                <i className="sync-dot" aria-hidden="true" />
+              )}
+              <span>{syncLabel || 'Synced'}</span>
+            </button>
+          )}
+          <div className="desk-rail-tools">
+            {onOpenStyle && (
+              <button
+                type="button"
+                className={`desk-rail-tool-btn${isCustomStyle ? ' is-custom' : ''}`}
+                onClick={onOpenStyle}
+                aria-label="Switch app style and layout"
+                title="Switch app style"
+              >
+                <PaletteIcon size={16} />
+              </button>
+            )}
+            {onOpenOptions && (
+              <button
+                type="button"
+                className="desk-rail-tool-btn"
+                onClick={onOpenOptions}
+                aria-label="Options and settings"
+                title="Options and settings"
+              >
+                <GearIcon size={16} />
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )

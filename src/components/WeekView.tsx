@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, weekdayIndex } from '../dates.ts'
+import { addDays, formatClock, formatDayHeading, formatMonthDay, WEEKDAY_NAMES, WEEKDAY_SHORT, weekdayIndex } from '../dates.ts'
 import { fetchOtherHouseholds } from '../lib/supabase.ts'
 import { getPersonSyncPref } from '../lib/storage.ts'
 import { eventsOnDate, formatSpan, isDatedWeekly, unscheduledEvents } from '../schedule.ts'
@@ -59,130 +59,189 @@ export function WeekView({ weekStart, selected, today, onSelect, onShift, onToda
   const dinners = data.meals.filter((meal) => meal.date === selected && (!filterPersonId || meal.cookIds.length === 0 || meal.cookIds.includes(filterPersonId)))
   const waiting = unscheduledEvents(filteredEventsAll)
   return (
-    <div className="stack">
-      <PersonFilterBar
-        people={people}
-        value={filterPersonId}
-        onChange={setFilterPersonId}
-        subtitle="plans & dinners"
-      />
-      <div className="week-view-toggle">
-        <div className="seg seg-2" role="radiogroup" data-glass-host aria-label="Calendar view format">
-          <HearthGlassLens value={viewMode} />
-          <button
-            type="button"
-            role="radio"
-            aria-checked={viewMode === 'week'}
-            aria-pressed={viewMode === 'week'}
-            onClick={() => setViewMode('week')}
-          >
-            {viewMode === 'week' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-            <span className="glass-lens-label">Week</span>
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={viewMode === 'month'}
-            aria-pressed={viewMode === 'month'}
-            onClick={() => setViewMode('month')}
-          >
-            {viewMode === 'month' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-            <span className="glass-lens-label">Month</span>
-          </button>
+    <div className="stack week-root">
+      <div className="desk-week-toolbar">
+        <PersonFilterBar
+          people={people}
+          value={filterPersonId}
+          onChange={setFilterPersonId}
+          subtitle="plans & dinners"
+        />
+        <div className="week-view-toggle">
+          <div className="seg seg-2" role="radiogroup" data-glass-host aria-label="Calendar view format">
+            <HearthGlassLens value={viewMode} />
+            <button
+              type="button"
+              role="radio"
+              aria-checked={viewMode === 'week'}
+              aria-pressed={viewMode === 'week'}
+              onClick={() => setViewMode('week')}
+            >
+              {viewMode === 'week' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+              <span className="glass-lens-label">Week</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={viewMode === 'month'}
+              aria-pressed={viewMode === 'month'}
+              onClick={() => setViewMode('month')}
+            >
+              {viewMode === 'month' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+              <span className="glass-lens-label">Month</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      {viewMode === 'week' ? (
-        <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
-      ) : (
-        <MonthGrid
-          selected={selected}
-          today={today}
-          events={filteredEventsAll}
-          meals={data.meals}
-          people={data.people}
-          onSelect={onSelect}
-        />
-      )}
-      {waiting.map((event) => {
-        const person = data.people.find((item) => item.id === event.personId)
-        return (
-          <button key={event.id} className="banner" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
-            <strong>{person ? `${person.name}'s ${event.title.toLowerCase()}` : event.title} is not on the calendar yet.</strong>
-            <span>{formatSpan(event)}</span>
-          </button>
-        )
-      })}
-      <div className="section-row">
-        <h2>{formatDayHeading(selected)}</h2>
-        <button className="text-btn" type="button" onClick={() => setDraft(blank(selected))}>Add</button>
-      </div>
-      {dinners.map((meal) => {
-        const when = formatClock(meal.dinnerTime)
-        const recipe = meal.recipeId ? data.recipes.find((r) => r.id === meal.recipeId) ?? null : null
-        return (
-          <button
-            key={meal.id}
-            type="button"
-            className="dinner-pill is-interactive"
-            onClick={() => {
-              if (recipe) setRecipeMeal(meal)
-              else onOpenMeals?.()
-            }}
-          >
-            <DinnerMark />
-            <span className="dinner-pill-copy">
-              <span className="dinner-pill-kicker">
-                {when ? `Dinner at ${when}` : 'Dinner'}
-                {recipe ? ' · Recipe card' : ''}
-              </span>
-              <strong>{meal.title}</strong>
-            </span>
-            <span className="dinner-pill-chevron" aria-hidden="true">
-              <ChevronIcon size={16} />
-            </span>
-          </button>
-        )
-      })}
-      {events.length === 0 && <Empty title="Nothing planned" />}
-      <ul className="events">
-        {events.map((event) => {
-          const person = data.people.find((item) => item.id === event.personId)
-          const isForeign = Boolean(
-            (event.householdId && data.household.id && event.householdId !== data.household.id) ||
-            (event.ownerHouseholdId && data.household.id && event.ownerHouseholdId !== data.household.id)
-          )
-          const fallbackPerson = !person && isForeign
-            ? { id: event.personId ?? 'shared', name: event.personName || 'Family', avatar: 'flower' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
-            : person
-          const displayName = person?.name ?? event.personName ?? (isForeign ? 'Family' : 'Everyone')
-          return (
-            <li key={event.id} className="event-block">
+      <div className="desk-week-grid">
+        <div className="desk-week-calendar stack">
+          {viewMode === 'week' ? (
+            <>
+              <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
+              <div className="desk-week-board card" aria-label="Week at a glance">
+                {days.map((dayIso) => {
+                  const dayEvents = eventsOnDate(filteredEventsAll, dayIso)
+                  const dayDinner = data.meals.find((m) => m.date === dayIso && (!filterPersonId || m.cookIds.length === 0 || m.cookIds.includes(filterPersonId)))
+                  const isSel = dayIso === selected
+                  const isTod = dayIso === today
+                  return (
+                    <button
+                      key={dayIso}
+                      type="button"
+                      className={`desk-week-day-row${isSel ? ' is-selected' : ''}${isTod ? ' is-today' : ''}`}
+                      onClick={() => onSelect(dayIso)}
+                    >
+                      <span className="desk-week-day-badge">
+                        <small>{WEEKDAY_SHORT[weekdayIndex(dayIso)]}</small>
+                        <strong>{Number(dayIso.slice(-2))}</strong>
+                      </span>
+                      <span className="desk-week-day-items">
+                        {dayEvents.length === 0 && !dayDinner ? (
+                          <span className="desk-week-day-empty">Open</span>
+                        ) : (
+                          <>
+                            {dayEvents.slice(0, 3).map((ev) => {
+                              const p = data.people.find((item) => item.id === ev.personId)
+                              return (
+                                <span
+                                  key={ev.id}
+                                  className="desk-week-ev-chip"
+                                  style={{ borderLeftColor: p?.color ?? '#d9bfa8' }}
+                                >
+                                  {ev.startTime && <em>{formatClock(ev.startTime)}</em>}
+                                  <span>{ev.title}</span>
+                                </span>
+                              )
+                            })}
+                            {dayEvents.length > 3 && (
+                              <span className="desk-week-ev-more">+{dayEvents.length - 3} more</span>
+                            )}
+                            {dayDinner && (
+                              <span className="desk-week-dinner-tag">🍽 {dayDinner.title}</span>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          ) : (
+            <MonthGrid
+              selected={selected}
+              today={today}
+              events={filteredEventsAll}
+              meals={data.meals}
+              people={data.people}
+              onSelect={onSelect}
+            />
+          )}
+          {waiting.map((event) => {
+            const person = data.people.find((item) => item.id === event.personId)
+            return (
+              <button key={event.id} className="banner" type="button" onClick={() => setDraft(fromEvent(event, selected))}>
+                <strong>{person ? `${person.name}'s ${event.title.toLowerCase()}` : event.title} is not on the calendar yet.</strong>
+                <span>{formatSpan(event)}</span>
+              </button>
+            )
+          })}
+          <div className="week-links-foot">
+            <button className="text-btn" type="button" onClick={onOpenCarry}>Calendar links ›</button>
+          </div>
+        </div>
+
+        <div className="desk-week-agenda stack">
+          <div className="section-row">
+            <h2>{formatDayHeading(selected)}</h2>
+            <button className="text-btn" type="button" onClick={() => setDraft(blank(selected))}>+ Add</button>
+          </div>
+          {dinners.map((meal) => {
+            const when = formatClock(meal.dinnerTime)
+            const recipe = meal.recipeId ? data.recipes.find((r) => r.id === meal.recipeId) ?? null : null
+            return (
               <button
-                className="event-open"
+                key={meal.id}
                 type="button"
-                style={{ borderLeftColor: fallbackPerson?.color ?? '#d9bfa8' }}
-                onClick={() => setDraft(fromEvent(event, selected))}
+                className="dinner-pill is-interactive"
+                onClick={() => {
+                  if (recipe) setRecipeMeal(meal)
+                  else onOpenMeals?.()
+                }}
               >
-                <PersonMark person={fallbackPerson} size={34} />
-                <div className="event-copy">
-                  <strong>{event.title}</strong>
-                  <span className="event-meta">
-                    {formatSpan(event)} · {displayName}
-                    {event.shareScope === 'global' && ' · 🌐'}
-                    {(event.shareScope === 'household' || event.shareScope === 'multi') && ' · 👥'}
+                <DinnerMark />
+                <span className="dinner-pill-copy">
+                  <span className="dinner-pill-kicker">
+                    {when ? `Dinner at ${when}` : 'Dinner'}
+                    {recipe ? ' · Recipe card' : ''}
                   </span>
-                </div>
-                <span className="event-chevron" aria-hidden="true">
+                  <strong>{meal.title}</strong>
+                </span>
+                <span className="dinner-pill-chevron" aria-hidden="true">
                   <ChevronIcon size={16} />
                 </span>
               </button>
-            </li>
-          )
-        })}
-      </ul>
-      <div className="week-links-foot">
-        <button className="text-btn" type="button" onClick={onOpenCarry}>Calendar links ›</button>
+            )
+          })}
+          {events.length === 0 && <Empty title="Nothing planned" />}
+          <ul className="events">
+            {events.map((event) => {
+              const person = data.people.find((item) => item.id === event.personId)
+              const isForeign = Boolean(
+                (event.householdId && data.household.id && event.householdId !== data.household.id) ||
+                (event.ownerHouseholdId && data.household.id && event.ownerHouseholdId !== data.household.id)
+              )
+              const fallbackPerson = !person && isForeign
+                ? { id: event.personId ?? 'shared', name: event.personName || 'Family', avatar: 'flower' as const, color: '#e07a4c', sortOrder: 999, notify: { reminders: false, notes: false, inbox: false, chores: false } }
+                : person
+              const displayName = person?.name ?? event.personName ?? (isForeign ? 'Family' : 'Everyone')
+              return (
+                <li key={event.id} className="event-block">
+                  <button
+                    className="event-open"
+                    type="button"
+                    style={{ borderLeftColor: fallbackPerson?.color ?? '#d9bfa8' }}
+                    onClick={() => setDraft(fromEvent(event, selected))}
+                  >
+                    <PersonMark person={fallbackPerson} size={34} />
+                    <div className="event-copy">
+                      <strong>{event.title}</strong>
+                      <span className="event-meta">
+                        {formatSpan(event)} · {displayName}
+                        {event.shareScope === 'global' && ' · 🌐'}
+                        {(event.shareScope === 'household' || event.shareScope === 'multi') && ' · 👥'}
+                      </span>
+                    </div>
+                    <span className="event-chevron" aria-hidden="true">
+                      <ChevronIcon size={16} />
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       </div>
       <Sheet open={Boolean(draft)} title={draft && ((draft.householdId && draft.householdId !== data.household.id) || (draft.ownerHouseholdId && draft.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : (!draft?.isNew && draft?.id) ? 'Edit plan' : 'Add a plan'} onClose={closeDraft}>
         {draft && <EventForm key={draft.id ?? `new-${selected}`} initial={draft} selected={selected} onClose={closeDraft} />}

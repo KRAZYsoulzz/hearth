@@ -53,108 +53,116 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   }
 
   return (
-    <div className="stack">
-      <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
-      <div className="seg seg-2" role="radiogroup" data-glass-host aria-label="Meals pane">
-        <HearthGlassLens value={pane} />
-        <button type="button" role="radio" aria-checked={pane === 'dinner'} aria-pressed={pane === 'dinner'} onClick={() => setPane('dinner')}>
-          {pane === 'dinner' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-          <span className="glass-lens-label">Dinners</span>
-        </button>
-        <button type="button" role="radio" aria-checked={pane === 'groceries'} aria-pressed={pane === 'groceries'} onClick={() => setPane('groceries')}>
-          {pane === 'groceries' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-          <span className="glass-lens-label">Groceries{uncheckedGroceries.length > 0 ? ` (${uncheckedGroceries.length})` : ''}</span>
-        </button>
+    <div className="stack meals-root">
+      <div className="desk-meals-top">
+        <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
+        <div className="seg seg-2" role="radiogroup" data-glass-host aria-label="Meals pane">
+          <HearthGlassLens value={pane} />
+          <button type="button" role="radio" aria-checked={pane === 'dinner'} aria-pressed={pane === 'dinner'} onClick={() => setPane('dinner')}>
+            {pane === 'dinner' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+            <span className="glass-lens-label">Dinners</span>
+          </button>
+          <button type="button" role="radio" aria-checked={pane === 'groceries'} aria-pressed={pane === 'groceries'} onClick={() => setPane('groceries')}>
+            {pane === 'groceries' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+            <span className="glass-lens-label">Groceries{uncheckedGroceries.length > 0 ? ` (${uncheckedGroceries.length})` : ''}</span>
+          </button>
+        </div>
       </div>
       {pane === 'dinner' && (
         <>
-          <div className="section-row">
-            <h2>{formatDayHeading(selected)}</h2>
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-              {meals.length === 0 && data.recipes.length > 1 && (
-                <button
-                  className="btn secondary btn-sm"
-                  type="button"
-                  onClick={() => setShowRoulette(true)}
-                >
-                  🎲 Surprise
-                </button>
-              )}
-              <button
-                data-glass-host={meals.length === 0 ? '' : undefined}
-                className={meals.length === 0 ? 'btn btn-sm btn-accent' : 'text-btn'}
-                type="button"
-                onClick={() => setSheetMeal({ date: selected })}
-              >
-                {meals.length === 0 && <HearthGlassLayer variant="cta" />}
-                <span>{meals.length === 0 ? '+ Plan dinner' : '+ Meal'}</span>
-              </button>
-            </div>
-          </div>
-          {meals.length === 0 && <Empty title="No dinner planned" />}
-          {meals.map((meal) => {
-            const link = safeHttpUrl(meal.recipeUrl)
-            const recipe = data.recipes.find((item) => item.id === meal.recipeId)
-            const when = formatClock(meal.dinnerTime)
-            return (
-              <DinnerCard
-                key={meal.id}
-                title={meal.title}
-                when={when}
-                people={data.people}
-                cookIds={meal.cookIds}
-                notes={meal.notes}
-                link={link}
-                actions={
-                  <>
-                    <button className="dinner-action-btn" type="button" onClick={() => setSheetMeal({ date: selected, meal })}>Edit</button>
-                    <button className="dinner-action-btn is-muted" type="button" onClick={() => api.removeMeal(meal.id)}>Remove</button>
-                  </>
-                }
-              >
-                {recipe && (
-                  <div className="dinner-recipe-wrap">
-                    <RecipeCard recipe={recipe} />
-                  </div>
-                )}
-              </DinnerCard>
-            )
-          })}
-
-          {/* 7-day weekly dinner lineup */}
-          <section className="card week-meals-card" aria-label="This week's dinners">
-            <span className="kicker">This week&apos;s dinners</span>
-            <div className="week-meals-list">
-              {days.map((dayIso) => {
-                const dayMeals = data.meals.filter((m) => m.date === dayIso)
-                const isSelected = dayIso === selected
-                const isToday = dayIso === today
-                const label = WEEKDAY_SHORT[weekdayIndex(dayIso)]
-                return (
+          <div className="desk-meals-grid">
+            <div className="desk-meals-primary stack">
+              <div className="section-row">
+                <h2>{formatDayHeading(selected)}</h2>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  {meals.length === 0 && data.recipes.length > 1 && (
+                    <button
+                      className="btn secondary btn-sm"
+                      type="button"
+                      onClick={() => setShowRoulette(true)}
+                    >
+                      🎲 Surprise
+                    </button>
+                  )}
                   <button
-                    key={dayIso}
+                    data-glass-host={meals.length === 0 ? '' : undefined}
+                    className={meals.length === 0 ? 'btn btn-sm btn-accent' : 'text-btn'}
                     type="button"
-                    className={`week-meal-row${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
-                    onClick={() => {
-                      onSelect(dayIso)
-                      if (dayMeals.length === 0) setSheetMeal({ date: dayIso })
-                    }}
+                    onClick={() => setSheetMeal({ date: selected })}
                   >
-                    <span className="week-meal-day">
-                      <strong>{label}</strong>
-                      <span>{Number(dayIso.slice(-2))}</span>
-                    </span>
-                    <span className={`week-meal-title${dayMeals.length === 0 ? ' is-empty' : ''}`}>
-                      {dayMeals.length > 0 ? dayMeals.map((m) => m.title).join(' · ') : 'Open'}
-                    </span>
-                    <span className="week-meal-cue">
-                      {dayMeals.length > 0 ? (formatClock(dayMeals[0].dinnerTime) ?? '') : '+ Plan'}
-                    </span>
+                    {meals.length === 0 && <HearthGlassLayer variant="cta" />}
+                    <span>{meals.length === 0 ? '+ Plan dinner' : '+ Meal'}</span>
                   </button>
+                </div>
+              </div>
+              {meals.length === 0 && <Empty title="No dinner planned" />}
+              {meals.map((meal) => {
+                const link = safeHttpUrl(meal.recipeUrl)
+                const recipe = data.recipes.find((item) => item.id === meal.recipeId)
+                const when = formatClock(meal.dinnerTime)
+                return (
+                  <DinnerCard
+                    key={meal.id}
+                    title={meal.title}
+                    when={when}
+                    people={data.people}
+                    cookIds={meal.cookIds}
+                    notes={meal.notes}
+                    link={link}
+                    actions={
+                      <>
+                        <button className="dinner-action-btn" type="button" onClick={() => setSheetMeal({ date: selected, meal })}>Edit</button>
+                        <button className="dinner-action-btn is-muted" type="button" onClick={() => api.removeMeal(meal.id)}>Remove</button>
+                      </>
+                    }
+                  >
+                    {recipe && (
+                      <div className="dinner-recipe-wrap">
+                        <RecipeCard recipe={recipe} />
+                      </div>
+                    )}
+                  </DinnerCard>
                 )
               })}
             </div>
-          </section>
+
+            {/* 7-day weekly dinner lineup */}
+            <div className="desk-meals-secondary">
+              <section className="card week-meals-card" aria-label="This week's dinners">
+                <span className="kicker">This week&apos;s dinners</span>
+                <div className="week-meals-list">
+                  {days.map((dayIso) => {
+                    const dayMeals = data.meals.filter((m) => m.date === dayIso)
+                    const isSelected = dayIso === selected
+                    const isToday = dayIso === today
+                    const label = WEEKDAY_SHORT[weekdayIndex(dayIso)]
+                    return (
+                      <button
+                        key={dayIso}
+                        type="button"
+                        className={`week-meal-row${isSelected ? ' is-selected' : ''}${isToday ? ' is-today' : ''}`}
+                        onClick={() => {
+                          onSelect(dayIso)
+                          if (dayMeals.length === 0) setSheetMeal({ date: dayIso })
+                        }}
+                      >
+                        <span className="week-meal-day">
+                          <strong>{label}</strong>
+                          <span>{Number(dayIso.slice(-2))}</span>
+                        </span>
+                        <span className={`week-meal-title${dayMeals.length === 0 ? ' is-empty' : ''}`}>
+                          {dayMeals.length > 0 ? dayMeals.map((m) => m.title).join(' · ') : 'Open'}
+                        </span>
+                        <span className="week-meal-cue">
+                          {dayMeals.length > 0 ? (formatClock(dayMeals[0].dinnerTime) ?? '') : '+ Plan'}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </section>
+            </div>
+          </div>
 
           <Sheet
             open={Boolean(sheetMeal)}
@@ -184,58 +192,64 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
       )}
       {pane === 'groceries' && (
         <>
-          <GroceryAdd />
-          {groceries.length > 0 && (
-            <div className="chores-progress-row grocery-progress-bar">
-              <div
-                className="progress-track"
-                role="progressbar"
-                aria-valuenow={doneGroceries.length}
-                aria-valuemin={0}
-                aria-valuemax={groceries.length}
-                aria-label="Grocery shopping progress"
-              >
-                <div
-                  className={`progress-fill${uncheckedGroceries.length === 0 ? ' is-done' : ''}`}
-                  style={{ width: `${Math.round((doneGroceries.length / groceries.length) * 100)}%` }}
-                />
+          <div className="desk-grocery-top">
+            <div className="desk-grocery-add-col stack">
+              <GroceryAdd />
+              {groceries.length > 0 && (
+                <div className="chores-progress-row grocery-progress-bar">
+                  <div
+                    className="progress-track"
+                    role="progressbar"
+                    aria-valuenow={doneGroceries.length}
+                    aria-valuemin={0}
+                    aria-valuemax={groceries.length}
+                    aria-label="Grocery shopping progress"
+                  >
+                    <div
+                      className={`progress-fill${uncheckedGroceries.length === 0 ? ' is-done' : ''}`}
+                      style={{ width: `${Math.round((doneGroceries.length / groceries.length) * 100)}%` }}
+                    />
+                  </div>
+                  <span className="chores-progress-label">
+                    {uncheckedGroceries.length === 0
+                      ? '✓ All in cart'
+                      : `${doneGroceries.length}/${groceries.length} in cart`}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="desk-grocery-staples-col stack">
+              {weekRecipeMeals.length > 0 && (
+                <div className="grocery-tools-row">
+                  <button
+                    type="button"
+                    className="chip grocery-week-chip"
+                    onClick={() => {
+                      setPickingRecipeId(null)
+                      setImportToast(null)
+                      setShowWeekImport(true)
+                    }}
+                  >
+                    🍽️ From this week&apos;s dinners ({weekRecipeMeals.length})
+                  </button>
+                </div>
+              )}
+              <div>
+                <p className="kicker" style={{ marginBottom: '6px' }}>Quick staples</p>
+                <div className="chips" role="group" aria-label="Quick add staples">
+                  {QUICK_STAPLES.map((staple) => (
+                    <button
+                      key={staple}
+                      type="button"
+                      className="chip"
+                      onClick={() => api.addGrocery(staple)}
+                      style={{ padding: '5px 11px', fontSize: '0.84rem' }}
+                    >
+                      + {staple}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <span className="chores-progress-label">
-                {uncheckedGroceries.length === 0
-                  ? '✓ All in cart'
-                  : `${doneGroceries.length}/${groceries.length} in cart`}
-              </span>
-            </div>
-          )}
-          {weekRecipeMeals.length > 0 && (
-            <div className="grocery-tools-row">
-              <button
-                type="button"
-                className="chip grocery-week-chip"
-                onClick={() => {
-                  setPickingRecipeId(null)
-                  setImportToast(null)
-                  setShowWeekImport(true)
-                }}
-              >
-                🍽️ From this week&apos;s dinners ({weekRecipeMeals.length})
-              </button>
-            </div>
-          )}
-          <div>
-            <p className="kicker" style={{ marginBottom: '6px' }}>Quick staples</p>
-            <div className="chips" role="group" aria-label="Quick add staples">
-              {QUICK_STAPLES.map((staple) => (
-                <button
-                  key={staple}
-                  type="button"
-                  className="chip"
-                  onClick={() => api.addGrocery(staple)}
-                  style={{ padding: '5px 11px', fontSize: '0.84rem' }}
-                >
-                  + {staple}
-                </button>
-              ))}
             </div>
           </div>
 
@@ -259,7 +273,7 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
           {groceries.length === 0 && <Empty title="Grocery list is empty" />}
 
           {groupByAisle ? (
-            <div className="stack" style={{ gap: '12px' }}>
+            <div className="stack grocery-aisle-grid" style={{ gap: '12px' }}>
               {AISLE_ORDER.map((aisle) => {
                 const items = byAisle.get(aisle)
                 if (!items || items.length === 0) return null

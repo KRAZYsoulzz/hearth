@@ -75,7 +75,20 @@ function Shell() {
   const [announce, setAnnounce] = useState('')
   const [celebrateCount, setCelebrateCount] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 960px)').matches
+      : false
+  )
   const launchSyncedHouseholdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(min-width: 960px)')
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     todayRef.current = today
@@ -394,153 +407,177 @@ function Shell() {
     )
   }
 
+  const sortedPeople = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
+  const syncLabel = refreshing ? 'Syncing…' : api.mode === 'local' ? 'On this device' : 'Synced'
+
   return (
     <div className={`app${tab === 'us' && !carry ? ' is-chat-layout' : ''}`}>
-      <TabBar tab={tab} badge={badge} onChange={selectTab} onQuickAdd={() => setQuickAddOpen(true)} />
+      <TabBar
+        tab={tab}
+        badge={badge}
+        onChange={selectTab}
+        onQuickAdd={() => setQuickAddOpen(true)}
+        householdName={data.household.name}
+        people={sortedPeople}
+        onOpenFamily={() => selectTab('family')}
+        syncLabel={syncLabel}
+        isLocal={api.mode === 'local'}
+        refreshing={refreshing}
+        onRefresh={() => void handleManualRefresh()}
+        onOpenStyle={() => setStyleOpen(true)}
+        onOpenOptions={() => setOptionsOpen(true)}
+        isCustomStyle={experience !== 'classic'}
+        desktop={isDesktop}
+      />
       <div className="scroll">
-        <HilltopBanner
-          householdId={data.household.id}
-          bannerPhotoPath={data.household.bannerPhotoPath}
-          householdName={data.household.name}
-        />
-        <header className="top">
-          <div className="top-title-group">
-            <p className="brand-line">
-              <span className="brand">Hearth</span>
-              {data.household.name && (
-                <>
-                  <span className="brand-sep" aria-hidden="true">·</span>
-                  <span className="brand-house">{data.household.name}</span>
-                </>
-              )}
-            </p>
-            <h1>{tab === 'today' ? greeting() : TITLES[tab]}</h1>
-          </div>
-          <div className="top-actions">
-            <div className="top-controls">
-              <button
-                type="button"
-                data-glass-host
-                className={`pill sync-pill${api.mode === 'local' ? ' is-local' : ''}${refreshing ? ' is-syncing' : ''}`}
-                onClick={() => void handleManualRefresh()}
-                aria-label={refreshing ? 'Refreshing household data' : 'Refresh household data'}
-                title="Tap to refresh"
-              >
-                <HearthGlassLayer variant="pill" />
-                {refreshing ? (
-                  <svg className="sync-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-                    <polyline points="21 3 21 9 15 9" />
-                  </svg>
-                ) : (
-                  <i className="sync-dot" aria-hidden="true" />
-                )}
-                <span>{refreshing ? 'Syncing…' : api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
-              </button>
-              <button
-                data-glass-host
-                className={`header-icon-btn style-switch-btn${experience !== 'classic' ? ' is-custom' : ''}`}
-                type="button"
-                onClick={() => setStyleOpen(true)}
-                aria-label="Switch app style and layout"
-                title="Switch app style"
-              >
-                <HearthGlassLayer variant="pill" />
-                <PaletteIcon size={17} />
-              </button>
-              <button
-                data-glass-host
-                className="header-icon-btn"
-                type="button"
-                onClick={() => setOptionsOpen(true)}
-                aria-label="Options and settings"
-                title="Options and settings"
-              >
-                <HearthGlassLayer variant="pill" />
-                <GearIcon size={18} />
-              </button>
-            </div>
-            <InstallButton />
-          </div>
-        </header>
-        {api.notice && (
-          <div className="banner">
-            <span>{api.notice}</span>
-            {shouldRetryNotice(api.notice) && <button className="text-btn" type="button" onClick={() => api.retrySync()}>Check again</button>}
-          </div>
-        )}
-        {api.error && (
-          <p className="banner alert" role="alert">
-            {api.error}
-            <button type="button" onClick={() => api.clearError()}>Dismiss</button>
-          </p>
-        )}
-        <div key={carry ? 'carry' : `${tab}-${mealsSubView}`} className="panel panel-view">
-          {carry ? <CarryView onBack={() => selectTab(tab)} onOpenOptions={() => setOptionsOpen(true)} /> : (
-            <>
-              {tab === 'today' && (
-                <TodayView
-                  today={today}
-                  onOpen={selectTab}
-                  onCelebrate={celebrate}
-                  initialComposeReminder={composeReminder}
-                  onComposeHandled={() => setComposeReminder(false)}
-                />
-              )}
-              {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
-              {tab === 'meals' && (
-                <div className="stack">
-                  <div style={{ display: 'flex', justifyContent: 'center', margin: '0 0 10px' }}>
-                    <div className="seg" role="radiogroup" data-glass-host aria-label="Meals section" style={{ gridTemplateColumns: '1fr 1fr', minWidth: '220px' }}>
-                      <HearthGlassLens value={mealsSubView} />
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={mealsSubView === 'plan'}
-                        aria-pressed={mealsSubView === 'plan'}
-                        onClick={() => {
-                          setMealsSubView('plan')
-                          window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#meals`)
-                        }}
-                        style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
-                      >
-                        {mealsSubView === 'plan' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-                        <span className="glass-lens-label">Plan</span>
-                      </button>
-                      <button
-                        type="button"
-                        role="radio"
-                        aria-checked={mealsSubView === 'recipes'}
-                        aria-pressed={mealsSubView === 'recipes'}
-                        onClick={() => {
-                          setMealsSubView('recipes')
-                          window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#recipes`)
-                        }}
-                        style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
-                      >
-                        {mealsSubView === 'recipes' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-                        <span className="glass-lens-label">Recipes</span>
-                      </button>
-                    </div>
-                  </div>
-                  {mealsSubView === 'plan' ? (
-                    <MealsView {...weekProps} />
-                  ) : (
-                    <RecipesView initialRecipeId={recipeIdFromHash} />
-                  )}
-                </div>
-              )}
-              {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} onOpenMeals={() => selectTab('meals', 'plan')} />}
-              {tab === 'us' && (
-                <UsView
-                  active
-                  focusMessageId={focusMessageId}
-                  onFocusHandled={() => setFocusMessageId(null)}
-                  onOpenOptions={() => setOptionsOpen(true)}
-                />
-              )}
-            </>
+        <div className="desk-shell-inner">
+          {!isDesktop && (
+            <HilltopBanner
+              householdId={data.household.id}
+              bannerPhotoPath={data.household.bannerPhotoPath}
+              householdName={data.household.name}
+            />
           )}
+          <header className="top">
+            <div className="top-title-group">
+              <p className="brand-line">
+                <span className="brand">Hearth</span>
+                {data.household.name && (
+                  <>
+                    <span className="brand-sep" aria-hidden="true">·</span>
+                    <span className="brand-house">{data.household.name}</span>
+                  </>
+                )}
+              </p>
+              <h1>{tab === 'today' ? greeting() : TITLES[tab]}</h1>
+            </div>
+            <div className="top-actions">
+              <div className="top-controls">
+                <button
+                  type="button"
+                  data-glass-host
+                  className={`pill sync-pill${api.mode === 'local' ? ' is-local' : ''}${refreshing ? ' is-syncing' : ''}`}
+                  onClick={() => void handleManualRefresh()}
+                  aria-label={refreshing ? 'Refreshing household data' : 'Refresh household data'}
+                  title="Tap to refresh"
+                >
+                  <HearthGlassLayer variant="pill" />
+                  {refreshing ? (
+                    <svg className="sync-spin" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                      <polyline points="21 3 21 9 15 9" />
+                    </svg>
+                  ) : (
+                    <i className="sync-dot" aria-hidden="true" />
+                  )}
+                  <span>{refreshing ? 'Syncing…' : api.mode === 'local' ? 'On this phone' : 'Synced'}</span>
+                </button>
+                <button
+                  data-glass-host
+                  className={`header-icon-btn style-switch-btn${experience !== 'classic' ? ' is-custom' : ''}`}
+                  type="button"
+                  onClick={() => setStyleOpen(true)}
+                  aria-label="Switch app style and layout"
+                  title="Switch app style"
+                >
+                  <HearthGlassLayer variant="pill" />
+                  <PaletteIcon size={17} />
+                </button>
+                <button
+                  data-glass-host
+                  className="header-icon-btn"
+                  type="button"
+                  onClick={() => setOptionsOpen(true)}
+                  aria-label="Options and settings"
+                  title="Options and settings"
+                >
+                  <HearthGlassLayer variant="pill" />
+                  <GearIcon size={18} />
+                </button>
+              </div>
+              <InstallButton />
+            </div>
+          </header>
+          {api.notice && (
+            <div className="banner">
+              <span>{api.notice}</span>
+              {shouldRetryNotice(api.notice) && <button className="text-btn" type="button" onClick={() => api.retrySync()}>Check again</button>}
+            </div>
+          )}
+          {api.error && (
+            <p className="banner alert" role="alert">
+              {api.error}
+              <button type="button" onClick={() => api.clearError()}>Dismiss</button>
+            </p>
+          )}
+          <div key={carry ? 'carry' : `${tab}-${mealsSubView}`} className="panel panel-view">
+            {carry ? <CarryView onBack={() => selectTab(tab)} onOpenOptions={() => setOptionsOpen(true)} /> : (
+              <>
+                {tab === 'today' && (
+                  <TodayView
+                    today={today}
+                    onOpen={selectTab}
+                    onCelebrate={celebrate}
+                    initialComposeReminder={composeReminder}
+                    onComposeHandled={() => setComposeReminder(false)}
+                    desktopBanner={isDesktop}
+                  />
+                )}
+                {tab === 'chores' && <ChoresView {...weekProps} onCelebrate={celebrate} />}
+                {tab === 'meals' && (
+                  <div className="stack">
+                    <div className="meals-subview-bar">
+                      <div className="seg" role="radiogroup" data-glass-host aria-label="Meals section" style={{ gridTemplateColumns: '1fr 1fr', minWidth: '220px' }}>
+                        <HearthGlassLens value={mealsSubView} />
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={mealsSubView === 'plan'}
+                          aria-pressed={mealsSubView === 'plan'}
+                          onClick={() => {
+                            setMealsSubView('plan')
+                            window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#meals`)
+                          }}
+                          style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
+                        >
+                          {mealsSubView === 'plan' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+                          <span className="glass-lens-label">Plan</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={mealsSubView === 'recipes'}
+                          aria-pressed={mealsSubView === 'recipes'}
+                          onClick={() => {
+                            setMealsSubView('recipes')
+                            window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#recipes`)
+                          }}
+                          style={{ minHeight: '36px', padding: '0 16px', fontSize: '0.9rem' }}
+                        >
+                          {mealsSubView === 'recipes' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
+                          <span className="glass-lens-label">Recipes</span>
+                        </button>
+                      </div>
+                    </div>
+                    {mealsSubView === 'plan' ? (
+                      <MealsView {...weekProps} />
+                    ) : (
+                      <RecipesView initialRecipeId={recipeIdFromHash} />
+                    )}
+                  </div>
+                )}
+                {tab === 'week' && <WeekView {...weekProps} onOpenCarry={openCarry} onOpenMeals={() => selectTab('meals', 'plan')} />}
+                {tab === 'us' && (
+                  <UsView
+                    active
+                    focusMessageId={focusMessageId}
+                    onFocusHandled={() => setFocusMessageId(null)}
+                    onOpenOptions={() => setOptionsOpen(true)}
+                  />
+                )}
+              </>
+            )}
+          </div>
         </div>
         {api.undo && typeof document !== 'undefined' && createPortal(
           <div

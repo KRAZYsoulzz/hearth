@@ -93,82 +93,103 @@ export function ChoresView({ weekStart, selected, today, onSelect, onShift, onTo
   const available = data.chores.filter((chore) => !dayItems.some((item) => item.choreId === chore.id))
   const catchUp = selected === addDays(weekStart, 6)
   return (
-    <div className="stack">
-      <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
-      {weekTotal > 0 && (
-        <div className="week-pulse-pill" aria-label={`Weekly chores: ${weekDone} of ${weekTotal} done`}>
-          <svg className="week-pulse-ring" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-            <circle className="week-pulse-track" cx="14" cy="14" r="11" fill="none" strokeWidth="3" />
-            <circle
-              className={`week-pulse-arc${weekDone === weekTotal ? ' is-done' : ''}`}
-              cx="14"
-              cy="14"
-              r="11"
-              fill="none"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeDasharray={ringCircumference}
-              strokeDashoffset={ringOffset}
-              transform="rotate(-90 14 14)"
-            />
-          </svg>
-          <span className="week-pulse-copy">
-            <strong>{weekDone === weekTotal ? 'All weekly chores done!' : `${weekDone} of ${weekTotal} done this week`}</strong>
-          </span>
-          <span className="week-pulse-pct">{weekPct}%</span>
-        </div>
-      )}
-      <div className="section-row">
-        <h2>{formatDayHeading(selected)}</h2>
-        <button className="text-btn" type="button" onClick={() => setOpen(true)}>Repeating chores</button>
+    <div className="stack chores-root">
+      <div className="desk-chores-top">
+        <WeekBar start={weekStart} selected={selected} today={today} marks={marks} onSelect={onSelect} onShift={onShift} onToday={onToday} />
+        {weekTotal > 0 && (
+          <div className="week-pulse-pill" aria-label={`Weekly chores: ${weekDone} of ${weekTotal} done`}>
+            <svg className="week-pulse-ring" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+              <circle className="week-pulse-track" cx="14" cy="14" r="11" fill="none" strokeWidth="3" />
+              <circle
+                className={`week-pulse-arc${weekDone === weekTotal ? ' is-done' : ''}`}
+                cx="14"
+                cy="14"
+                r="11"
+                fill="none"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+                transform="rotate(-90 14 14)"
+              />
+            </svg>
+            <span className="week-pulse-copy">
+              <strong>{weekDone === weekTotal ? 'All weekly chores done!' : `${weekDone} of ${weekTotal} done this week`}</strong>
+            </span>
+            <span className="week-pulse-pct">{weekPct}%</span>
+          </div>
+        )}
       </div>
-      {dayItems.length > 0 && (
-        <div className="chores-progress-row">
-          <div className="progress-track" role="progressbar" aria-valuenow={dayDone} aria-valuemin={0} aria-valuemax={dayItems.length} aria-label="Day chore progress">
-            <div
-              className={`progress-fill${dayDone === dayItems.length ? ' is-done' : ''}`}
-              style={{ width: `${Math.round((dayDone / dayItems.length) * 100)}%` }}
-            />
+      <div className="desk-chores-grid">
+        <div className="desk-chores-primary stack">
+          <div className="section-row">
+            <h2>{formatDayHeading(selected)}</h2>
+            <button className="text-btn" type="button" onClick={() => setOpen(true)}>Repeating chores</button>
           </div>
-          <span className="chores-progress-label">
-            {dayDone === dayItems.length ? '✓ All done' : `${dayDone}/${dayItems.length}`}
-          </span>
+          {dayItems.length > 0 && (
+            <div className="chores-progress-row">
+              <div className="progress-track" role="progressbar" aria-valuenow={dayDone} aria-valuemin={0} aria-valuemax={dayItems.length} aria-label="Day chore progress">
+                <div
+                  className={`progress-fill${dayDone === dayItems.length ? ' is-done' : ''}`}
+                  style={{ width: `${Math.round((dayDone / dayItems.length) * 100)}%` }}
+                />
+              </div>
+              <span className="chores-progress-label">
+                {dayDone === dayItems.length ? '✓ All done' : `${dayDone}/${dayItems.length}`}
+              </span>
+            </div>
+          )}
+          {missingWeekChores(data, weekStart).length > 0 && <button className="btn secondary" type="button" onClick={() => api.planWeek(weekStart)}>Lay out the usual chores</button>}
+          {dayItems.length === 0 && (
+            <Empty title={catchUp ? 'Open for catch-up' : 'No chores planned'} />
+          )}
+          {dayItems.length > 0 && (
+            <div className="chore-grid">
+              {dayItems.map((instance) => {
+                const chore = data.chores.find((item) => item.id === instance.choreId)
+                if (!chore) return null
+                return (
+                  <ChoreCard
+                    key={instance.id}
+                    chore={chore}
+                    instance={instance}
+                    people={data.people}
+                    onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
+                    onStatus={(status) => {
+                      navigator.vibrate?.(8)
+                      api.setInstance(instance.id, { status })
+                      if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
+                    }}
+                    onRemove={() => api.removeInstance(instance.id)}
+                  />
+                )
+              })}
+            </div>
+          )}
+          {available.length > 0 && (
+            <section className="chore-add-section">
+              <h3 className="subhead">Add to this day</h3>
+              <div className="chore-add-list">
+                {available.map((chore) => (
+                  <button
+                    key={chore.id}
+                    className="chip chore-add-pill"
+                    type="button"
+                    onClick={() => api.addInstance(chore.id, selected, chore.assigneeIds)}
+                  >
+                    <span className="chore-add-plus" aria-hidden="true">+</span>
+                    <span className="chore-add-name">{chore.name}</span>
+                    <span className="chore-add-mins">{chore.durationMinutes}m</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
-      )}
-      {missingWeekChores(data, weekStart).length > 0 && <button className="btn secondary" type="button" onClick={() => api.planWeek(weekStart)}>Lay out the usual chores</button>}
-      {dayItems.length === 0 && (
-        <Empty title={catchUp ? 'Open for catch-up' : 'No chores planned'} />
-      )}
-      {dayItems.map((instance) => {
-        const chore = data.chores.find((item) => item.id === instance.choreId)
-        if (!chore) return null
-        return (
-          <ChoreCard
-            key={instance.id}
-            chore={chore}
-            instance={instance}
-            people={data.people}
-            onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
-            onStatus={(status) => {
-              navigator.vibrate?.(8)
-              api.setInstance(instance.id, { status })
-              if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
-            }}
-            onRemove={() => api.removeInstance(instance.id)}
-          />
-        )
-      })}
-      {available.length > 0 && (
-        <>
-          <h3 className="subhead">Add to this day</h3>
-          <div className="chips">
-            {available.map((chore) => (
-              <button key={chore.id} className="chip" type="button" onClick={() => api.addInstance(chore.id, selected, chore.assigneeIds)}>{chore.name}</button>
-            ))}
-          </div>
-        </>
-      )}
-      <HoneyDoSection />
+        <div className="desk-chores-secondary">
+          <HoneyDoSection />
+        </div>
+      </div>
       <Sheet
         open={open}
         title="Repeating chores"
@@ -710,7 +731,7 @@ function AddPartForm({ itemId, onDone }: { itemId: string; onDone: () => void })
   }
 
   return (
-    <form className="card stack" onSubmit={handleSubmit} style={{ background: '#fdfbf7', border: '1px dashed var(--line, #e2d9cd)', padding: '10px', gap: '8px' }}>
+    <form className="card stack honeydo-subform" onSubmit={handleSubmit}>
       <label style={{ fontSize: '0.85rem' }}>Part name
         <input value={partName} onChange={(e) => setPartName(e.target.value)} placeholder="e.g. O-ring #15" required />
       </label>
@@ -753,7 +774,7 @@ function AddLinkForm({ itemId, onDone }: { itemId: string; onDone: () => void })
   }
 
   return (
-    <form className="card stack" onSubmit={handleSubmit} style={{ background: '#fdfbf7', border: '1px dashed var(--line, #e2d9cd)', padding: '10px', gap: '8px' }}>
+    <form className="card stack honeydo-subform" onSubmit={handleSubmit}>
       <label style={{ fontSize: '0.85rem' }}>Title (optional)
         <input value={linkTitle} onChange={(e) => setLinkTitle(e.target.value)} placeholder="e.g. Repair tutorial video" />
       </label>

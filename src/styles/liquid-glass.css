@@ -193,6 +193,7 @@
   position: relative !important;
   inset: auto !important;
   transform: none !important;
+  width: auto !important;
   flex: 1 1 auto;
   min-width: 0;
   display: grid;
@@ -221,6 +222,7 @@
   height: 48px !important;
   margin: 0 !important;
   padding: 0 2px !important;
+  font-size: 11px !important;
   border-radius: 999px !important;
   border: 0 !important;
   background: transparent !important;
@@ -535,3 +537,576 @@
   font-size: 0.78rem;
   color: var(--soft);
 }
+
+/* ---------- 9. Redesigned Recipe Boxes & Dark Mode Classic Cohesion ---------- */
+
+/* Recipe browser tiles: true Liquid Glass cards (replaces flat cream-bordered boxes) */
+:root:not([data-experience]) .recipe-tile,
+:root[data-experience="classic"] .recipe-tile {
+  background: var(--lg-card-bg);
+  backdrop-filter: blur(14px) saturate(1.55);
+  -webkit-backdrop-filter: blur(14px) saturate(1.55);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    var(--lg-card-shadow),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
+  border-radius: 20px;
+  padding: 14px 12px 14px 14px;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+:root:not([data-experience]) .recipe-tile:hover,
+:root[data-experience="classic"] .recipe-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(224, 122, 76, 0.38);
+}
+
+:root:not([data-experience]) .recipe-emoji,
+:root[data-experience="classic"] .recipe-emoji {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(224, 122, 76, 0.12);
+  border: 1px solid rgba(224, 122, 76, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+:root:not([data-experience]) .recipe-pills span,
+:root[data-experience="classic"] .recipe-pills span {
+  background: rgba(90, 62, 44, 0.07);
+  border: 1px solid rgba(90, 62, 44, 0.12);
+  color: var(--soft);
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Embedded recipe peek box inside Dinner card */
+:root:not([data-experience]) .pip-peek,
+:root[data-experience="classic"] .pip-peek {
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(224, 122, 76, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  border-radius: 16px;
+  padding: 11px 13px;
+  color: var(--ink);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+:root:not([data-experience]) .pip-peek:hover,
+:root[data-experience="classic"] .pip-peek:hover {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(224, 122, 76, 0.46);
+}
+
+:root:not([data-experience]) .pip-peek-emoji,
+:root[data-experience="classic"] .pip-peek-emoji {
+  background: rgba(224, 122, 76, 0.13);
+  border: 1px solid rgba(224, 122, 76, 0.2);
+}
+
+:root:not([data-experience]) .pip-peek strong,
+:root[data-experience="classic"] .pip-peek strong {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+:root:not([data-experience]) .pip-peek em,
+:root[data-experience="classic"] .pip-peek em {
+  color: var(--soft);
+  font-weight: 600;
+}
+
+/* Full PipCard & Recipe Reader panels in Liquid Glass Classic */
+:root:not([data-experience]) .pip-card,
+:root[data-experience="classic"] .pip-card {
+  background: var(--lg-card-bg);
+  backdrop-filter: blur(16px) saturate(1.55);
+  -webkit-backdrop-filter: blur(16px) saturate(1.55);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    var(--lg-card-shadow),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
+  border-radius: 22px;
+}
+
+:root:not([data-experience]) .pip-panel,
+:root[data-experience="classic"] .pip-panel,
+:root:not([data-experience]) .recipe-card,
+:root[data-experience="classic"] .recipe-card {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(110, 74, 48, 0.1);
+  box-shadow: none;
+  border-radius: 16px;
+}
+
+:root:not([data-experience]) .pip-emoji-badge,
+:root[data-experience="classic"] .pip-emoji-badge {
+  background: rgba(224, 122, 76, 0.12);
+  border: 1px solid rgba(224, 122, 76, 0.24);
+}
+
+/* Dark Mode Classic: Unified Midnight-Glass Surfaces (eliminates muddy brown fallbacks) */
+:root:not([data-experience])[data-theme="dark"] .recipe-tile,
+:root[data-experience="classic"][data-theme="dark"] .recipe-tile {
+  background: rgba(18, 24, 40, 0.68);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+:root:not([data-experience])[data-theme="dark"] .recipe-tile:hover,
+:root[data-experience="classic"][data-theme="dark"] .recipe-tile:hover {
+  background: rgba(26, 34, 56, 0.8);
+  border-color: rgba(235, 133, 86, 0.45);
+}
+
+:root:not([data-experience])[data-theme="dark"] .recipe-emoji,
+:root[data-experience="classic"][data-theme="dark"] .recipe-emoji,
+:root:not([data-experience])[data-theme="dark"] .pip-emoji-badge,
+:root[data-experience="classic"][data-theme="dark"] .pip-emoji-badge,
+:root:not([data-experience])[data-theme="dark"] .pip-peek-emoji,
+:root[data-experience="classic"][data-theme="dark"] .pip-peek-emoji {
+  background: rgba(235, 133, 86, 0.14);
+  border-color: rgba(235, 133, 86, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .recipe-pills span,
+:root[data-experience="classic"][data-theme="dark"] .recipe-pills span,
+:root:not([data-experience])[data-theme="dark"] .pip-nutrition-item,
+:root[data-experience="classic"][data-theme="dark"] .pip-nutrition-item,
+:root:not([data-experience])[data-theme="dark"] .chore-time-pill,
+:root[data-experience="classic"][data-theme="dark"] .chore-time-pill,
+:root:not([data-experience])[data-theme="dark"] .grocery-count,
+:root[data-experience="classic"][data-theme="dark"] .grocery-count,
+:root:not([data-experience])[data-theme="dark"] .honeydo-badge,
+:root[data-experience="classic"][data-theme="dark"] .honeydo-badge {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.11);
+  color: #b7c2d6;
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-peek,
+:root[data-experience="classic"][data-theme="dark"] .pip-peek {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-peek:hover,
+:root[data-experience="classic"][data-theme="dark"] .pip-peek:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(235, 133, 86, 0.42);
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-peek strong,
+:root[data-experience="classic"][data-theme="dark"] .pip-peek strong {
+  color: #f3f6fc;
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-peek em,
+:root[data-experience="classic"][data-theme="dark"] .pip-peek em {
+  color: #9ba8c0;
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-peek-chevron,
+:root[data-experience="classic"][data-theme="dark"] .pip-peek-chevron {
+  color: #eb8556;
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-card,
+:root[data-experience="classic"][data-theme="dark"] .pip-card {
+  background: rgba(16, 22, 38, 0.78);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-panel,
+:root[data-experience="classic"][data-theme="dark"] .pip-panel,
+:root:not([data-experience])[data-theme="dark"] .pip-nutrition-row,
+:root[data-experience="classic"][data-theme="dark"] .pip-nutrition-row,
+:root:not([data-experience])[data-theme="dark"] .pip-picker-card,
+:root[data-experience="classic"][data-theme="dark"] .pip-picker-card,
+:root:not([data-experience])[data-theme="dark"] .recipe-card,
+:root[data-experience="classic"][data-theme="dark"] .recipe-card,
+:root:not([data-experience])[data-theme="dark"] .dinner-note,
+:root[data-experience="classic"][data-theme="dark"] .dinner-note {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-sub,
+:root[data-experience="classic"][data-theme="dark"] .pip-sub {
+  color: #f0a780;
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-chip,
+:root[data-experience="classic"][data-theme="dark"] .pip-chip,
+:root:not([data-experience])[data-theme="dark"] .dinner-time-badge,
+:root[data-experience="classic"][data-theme="dark"] .dinner-time-badge {
+  background: rgba(235, 133, 86, 0.15);
+  border-color: rgba(235, 133, 86, 0.3);
+  color: #f4b692;
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-n,
+:root[data-experience="classic"][data-theme="dark"] .pip-n,
+:root:not([data-experience])[data-theme="dark"] .pip-scale-btn,
+:root[data-experience="classic"][data-theme="dark"] .pip-scale-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #d3dceb;
+}
+
+:root:not([data-experience])[data-theme="dark"] .pip-scale-btn[aria-pressed="true"],
+:root[data-experience="classic"][data-theme="dark"] .pip-scale-btn[aria-pressed="true"] {
+  background: #eb8556;
+  border-color: #eb8556;
+  color: #120d0a;
+}
+
+:root:not([data-experience])[data-theme="dark"] .recipe-heart,
+:root[data-experience="classic"][data-theme="dark"] .recipe-heart {
+  color: #9aa7bf;
+}
+
+:root:not([data-experience])[data-theme="dark"] .recipe-heart.is-on,
+:root[data-experience="classic"][data-theme="dark"] .recipe-heart.is-on {
+  color: #f47264;
+  background: rgba(244, 114, 100, 0.15);
+}
+
+/* Harmonize Dark Mode Classic Chore, Dinner, Weather, Glance & Sheet surfaces */
+:root:not([data-experience])[data-theme="dark"] .chore-card.is-doing,
+:root[data-experience="classic"][data-theme="dark"] .chore-card.is-doing {
+  background: linear-gradient(180deg, rgba(28, 32, 48, 0.78) 0%, rgba(44, 34, 28, 0.72) 100%);
+  border-color: rgba(245, 178, 86, 0.34);
+}
+
+:root:not([data-experience])[data-theme="dark"] .chore-card.is-done,
+:root[data-experience="classic"][data-theme="dark"] .chore-card.is-done,
+:root:not([data-experience])[data-theme="dark"] .glance-tile.is-complete,
+:root[data-experience="classic"][data-theme="dark"] .glance-tile.is-complete {
+  background: linear-gradient(180deg, rgba(20, 34, 38, 0.74) 0%, rgba(22, 46, 40, 0.68) 100%);
+  border-color: rgba(92, 204, 134, 0.32);
+}
+
+:root:not([data-experience])[data-theme="dark"] .chore-who-btn,
+:root[data-experience="classic"][data-theme="dark"] .chore-who-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .chore-who-btn:hover,
+:root[data-experience="classic"][data-theme="dark"] .chore-who-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+:root:not([data-experience])[data-theme="dark"] .dinner-card,
+:root[data-experience="classic"][data-theme="dark"] .dinner-card,
+:root:not([data-experience])[data-theme="dark"] .glance-tile.is-warm,
+:root[data-experience="classic"][data-theme="dark"] .glance-tile.is-warm {
+  background: linear-gradient(180deg, rgba(26, 28, 46, 0.74) 0%, rgba(36, 26, 36, 0.68) 100%);
+  border-color: rgba(235, 133, 86, 0.3);
+}
+
+:root:not([data-experience])[data-theme="dark"] .weather-card,
+:root[data-experience="classic"][data-theme="dark"] .weather-card {
+  background: linear-gradient(135deg, rgba(20, 26, 44, 0.74) 0%, rgba(18, 32, 50, 0.7) 100%);
+  border-color: rgba(148, 197, 255, 0.2);
+}
+
+:root:not([data-experience])[data-theme="dark"] .up-next-pill,
+:root[data-experience="classic"][data-theme="dark"] .up-next-pill {
+  background: linear-gradient(135deg, rgba(30, 28, 46, 0.78) 0%, rgba(46, 30, 34, 0.72) 100%);
+  border-color: rgba(235, 133, 86, 0.36);
+}
+
+:root:not([data-experience])[data-theme="dark"] .sheet,
+:root[data-experience="classic"][data-theme="dark"] .sheet,
+:root:not([data-experience])[data-theme="dark"] .sheet-head,
+:root[data-experience="classic"][data-theme="dark"] .sheet-head {
+  background: rgba(16, 21, 36, 0.94);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+:root:not([data-experience])[data-theme="dark"] .sheet-close-btn,
+:root[data-experience="classic"][data-theme="dark"] .sheet-close-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e6edf7;
+}
+
+:root:not([data-experience])[data-theme="dark"] input,
+:root[data-experience="classic"][data-theme="dark"] input,
+:root:not([data-experience])[data-theme="dark"] textarea,
+:root[data-experience="classic"][data-theme="dark"] textarea,
+:root:not([data-experience])[data-theme="dark"] select,
+:root[data-experience="classic"][data-theme="dark"] select {
+  background: rgba(12, 16, 28, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+:root:not([data-experience])[data-theme="dark"] .thread,
+:root[data-experience="classic"][data-theme="dark"] .thread,
+:root:not([data-experience])[data-theme="dark"] .thread-empty,
+:root[data-experience="classic"][data-theme="dark"] .thread-empty {
+  background: rgba(11, 15, 26, 0.56);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+:root:not([data-experience])[data-theme="dark"] .thread-day-divider span,
+:root[data-experience="classic"][data-theme="dark"] .thread-day-divider span {
+  background: rgba(24, 30, 48, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:root:not([data-experience])[data-theme="dark"] .bubble.person,
+:root[data-experience="classic"][data-theme="dark"] .bubble.person {
+  background: rgba(30, 38, 60, 0.78);
+}
+
+:root:not([data-experience])[data-theme="dark"] .bubble.pip,
+:root[data-experience="classic"][data-theme="dark"] .bubble.pip {
+  background: linear-gradient(180deg, rgba(44, 32, 42, 0.8) 0%, rgba(32, 26, 40, 0.78) 100%);
+  border-color: rgba(235, 133, 86, 0.3);
+}
+
+/* ---------- 10. Refined Chore Pills, Chips, Week Pulse & Secondary Controls ---------- */
+
+.chore-add-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.chore-add-section .subhead {
+  margin: 0;
+}
+
+.chore-add-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.honeydo-subform {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px dashed var(--line);
+  padding: 10px;
+  gap: 8px;
+}
+
+:root[data-theme="dark"] .honeydo-subform {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Frosted Liquid Glass week-pulse-pill (matches WeekBar beside it) */
+:root:not([data-experience]) .week-pulse-pill,
+:root[data-experience="classic"] .week-pulse-pill {
+  background: var(--lg-card-bg);
+  backdrop-filter: blur(14px) saturate(1.55);
+  -webkit-backdrop-filter: blur(14px) saturate(1.55);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    var(--lg-card-shadow),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
+}
+
+:root:not([data-experience]) .week-pulse-track,
+:root[data-experience="classic"] .week-pulse-track {
+  stroke: rgba(116, 78, 52, 0.14);
+}
+
+:root:not([data-experience])[data-theme="dark"] .week-pulse-track,
+:root[data-experience="classic"][data-theme="dark"] .week-pulse-track {
+  stroke: rgba(255, 255, 255, 0.13);
+}
+
+:root:not([data-experience])[data-theme="dark"] .progress-track,
+:root[data-experience="classic"][data-theme="dark"] .progress-track {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Sleek Liquid Glass Chips across Classic (Light & Dark) */
+:root:not([data-experience]) .chip,
+:root[data-experience="classic"] .chip {
+  min-height: 34px;
+  padding: 5px 13px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(12px) saturate(1.45);
+  -webkit-backdrop-filter: blur(12px) saturate(1.45);
+  border: 1px solid rgba(116, 78, 52, 0.14);
+  box-shadow:
+    0 2px 8px rgba(45, 58, 92, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+:root:not([data-experience]) .chip:hover,
+:root[data-experience="classic"] .chip:hover {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(224, 122, 76, 0.42);
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 14px rgba(45, 58, 92, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+:root:not([data-experience]) .chip:active,
+:root[data-experience="classic"] .chip:active {
+  transform: scale(0.97);
+}
+
+:root:not([data-experience]) .chip[aria-pressed="true"],
+:root[data-experience="classic"] .chip[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(224, 122, 76, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Dedicated Chore Quick-Add Pills ("Add to this day") */
+.chip.chore-add-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 5px 10px 5px 7px;
+  border-radius: 13px;
+}
+
+.chore-add-plus {
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1;
+  background: rgba(224, 122, 76, 0.13);
+  color: var(--accent);
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.chip.chore-add-pill:hover .chore-add-plus {
+  background: var(--accent);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.chore-add-name {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.chore-add-mins {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(116, 78, 52, 0.08);
+  color: var(--soft);
+  margin-left: 1px;
+}
+
+/* Dark Mode Classic: Cool Midnight-Glass Chips, Chore Pills & Secondary Controls */
+:root:not([data-experience])[data-theme="dark"] .chip,
+:root[data-experience="classic"][data-theme="dark"] .chip {
+  background: rgba(22, 29, 48, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: #e9effa;
+}
+
+:root:not([data-experience])[data-theme="dark"] .chip:hover,
+:root[data-experience="classic"][data-theme="dark"] .chip:hover {
+  background: rgba(32, 41, 66, 0.86);
+  border-color: rgba(235, 133, 86, 0.48);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+:root:not([data-experience])[data-theme="dark"] .chip[aria-pressed="true"],
+:root[data-experience="classic"][data-theme="dark"] .chip[aria-pressed="true"] {
+  background: #eb8556;
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #120d0a;
+  box-shadow: 0 4px 14px rgba(235, 133, 86, 0.32);
+}
+
+:root:not([data-experience])[data-theme="dark"] .chore-add-plus,
+:root[data-experience="classic"][data-theme="dark"] .chore-add-plus {
+  background: rgba(235, 133, 86, 0.16);
+  color: #f3a27a;
+}
+
+:root:not([data-experience])[data-theme="dark"] .chip.chore-add-pill:hover .chore-add-plus,
+:root[data-experience="classic"][data-theme="dark"] .chip.chore-add-pill:hover .chore-add-plus {
+  background: #eb8556;
+  color: #120d0a;
+}
+
+:root:not([data-experience])[data-theme="dark"] .chore-add-mins,
+:root[data-experience="classic"][data-theme="dark"] .chore-add-mins {
+  background: rgba(255, 255, 255, 0.07);
+  color: #9ba8c0;
+}
+
+/* Harmonize remaining pill/secondary controls on Chores & other tabs in Dark Mode Classic */
+:root:not([data-experience])[data-theme="dark"] .btn.secondary,
+:root[data-experience="classic"][data-theme="dark"] .btn.secondary,
+:root:not([data-experience])[data-theme="dark"] .nav-circle-btn,
+:root[data-experience="classic"][data-theme="dark"] .nav-circle-btn,
+:root:not([data-experience])[data-theme="dark"] .icon-btn,
+:root[data-experience="classic"][data-theme="dark"] .icon-btn,
+:root:not([data-experience])[data-theme="dark"] .person-filter-pill,
+:root[data-experience="classic"][data-theme="dark"] .person-filter-pill,
+:root:not([data-experience])[data-theme="dark"] .composer-speaker-pill,
+:root[data-experience="classic"][data-theme="dark"] .composer-speaker-pill,
+:root:not([data-experience])[data-theme="dark"] .pip-awake-pill,
+:root[data-experience="classic"][data-theme="dark"] .pip-awake-pill,
+:root:not([data-experience])[data-theme="dark"] .dinner-link-pill,
+:root[data-experience="classic"][data-theme="dark"] .dinner-link-pill {
+  background: rgba(22, 29, 48, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  color: #e9effa;
+}
+
+:root:not([data-experience])[data-theme="dark"] .btn.secondary:hover,
+:root[data-experience="classic"][data-theme="dark"] .btn.secondary:hover,
+:root:not([data-experience])[data-theme="dark"] .nav-circle-btn:hover,
+:root[data-experience="classic"][data-theme="dark"] .nav-circle-btn:hover {
+  background: rgba(34, 44, 70, 0.84);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+:root:not([data-experience])[data-theme="dark"] .chore-assignee-pill,
+:root[data-experience="classic"][data-theme="dark"] .chore-assignee-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #eef3fc;
+}
+
+:root:not([data-experience])[data-theme="dark"] .chore-assignee-pill.is-unassigned,
+:root[data-experience="classic"][data-theme="dark"] .chore-assignee-pill.is-unassigned {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #9ba8c0;
+}
+

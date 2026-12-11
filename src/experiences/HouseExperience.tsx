@@ -55,7 +55,6 @@ export function HouseExperience(p: WorldProps) {
     if (p.tab === 'us') return 'parlor'
     return 'home'
   })
-  const [filterPersonId, setFilterPersonId] = useState<string | null>(null)
   const [weather, setWeather] = useState<WeatherResult | null>(null)
   const [mailboxOpen, setMailboxOpen] = useState(false)
   const [rouletteOpen, setRouletteOpen] = useState(false)
@@ -94,10 +93,7 @@ export function HouseExperience(p: WorldProps) {
   const isNight = mood === 'night' || isDarkTheme
   const isEvening = !isNight && mood === 'evening'
 
-  const allTodayChores = dueChoresOn(data, p.today).instances
-  const todayChores = filterPersonId
-    ? allTodayChores.filter((i) => i.assigneeIds.includes(filterPersonId))
-    : allTodayChores
+  const todayChores = dueChoresOn(data, p.today).instances
   const choresDone = todayChores.filter((i) => i.status === 'done').length
   const choresPct = todayChores.length > 0 ? Math.round((choresDone / todayChores.length) * 100) : 100
   const openChores = todayChores.filter((i) => i.status !== 'done')
@@ -231,30 +227,7 @@ export function HouseExperience(p: WorldProps) {
               </button>
             </section>
 
-            {/* 3. Family Presence Crest Filter Bar */}
-            <div className="manor-crest-bar" role="group" aria-label="Filter by family member">
-              <button
-                type="button"
-                className={`manor-family-pill${filterPersonId === null ? ' is-on' : ''}`}
-                onClick={() => { playSoftTap(); setFilterPersonId(null) }}
-              >
-                <span className="manor-family-all">✦</span>
-                <span>All</span>
-              </button>
-              {people.map((person) => (
-                <button
-                  key={person.id}
-                  type="button"
-                  className={`manor-family-pill${filterPersonId === person.id ? ' is-on' : ''}`}
-                  onClick={() => { playSoftTap(); setFilterPersonId((cur) => (cur === person.id ? null : person.id)) }}
-                >
-                  <PersonMark person={person} size={24} />
-                  <span>{person.name}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* 4. 2x2 Full-Bleed Painted Room Portal Cards */}
+            {/* 3. 2x2 Full-Bleed Painted Room Portal Cards */}
             <section className="manor-portal-grid" aria-label="Manor rooms">
               <button type="button" className="manor-portal is-kitchen" onClick={() => goRoom('kitchen')}>
                 <img src={ROOM_ART.kitchen} alt="" className="manor-portal-art" />

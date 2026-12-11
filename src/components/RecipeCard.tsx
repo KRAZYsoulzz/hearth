@@ -60,7 +60,7 @@ export function IngredientGroceryPicker({
 
   const allSelected = selected.size === recipe.ingredients.length
   return (
-    <div className="card stack" style={{ padding: '12px', gap: '8px', background: '#fffdfa' }}>
+    <div className="card stack pip-picker-card" style={{ padding: '12px', gap: '8px' }}>
       <div className="section-row" style={{ margin: 0 }}>
         <strong style={{ fontSize: '0.9rem' }}>
           Pick ingredients{scale !== 1 ? ` (${scale}×)` : ''}

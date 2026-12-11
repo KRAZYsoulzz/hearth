@@ -6,9 +6,10 @@ import { filterHiddenEvents } from '../lib/hiddenEvents.ts'
 import { computeUpNext, currentMinutesInZone } from '../lib/upNext.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import type { ChoreInstance, Data, Meal, NavTab, Reminder, Repeat } from '../types.ts'
-import { ChevronIcon, ChoreCard, DinnerCard, Empty, PersonChips, PersonFilterBar, Sheet } from './bits.tsx'
+import { ChevronIcon, ChoreCard, DinnerCard, Empty, PersonChips, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
 import { FormattedNote } from './FormattedNote.tsx'
+import { hasActiveBanner, HilltopBanner } from './HilltopBanner.tsx'
 import { WeatherCard } from './WeatherCard.tsx'
 import { RecipeSheet } from './RecipeCard.tsx'
 import { blank, EventForm, fromEvent, type Draft } from './WeekView.tsx'
@@ -32,45 +33,25 @@ function defaultDueLocal(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-const PERSON_FILTER_KEY = 'hearth.personFilter'
-
-function readSavedPersonFilter(): string | null {
-  try {
-    if (typeof localStorage === 'undefined') return null
-    return localStorage.getItem(PERSON_FILTER_KEY) || null
-  } catch {
-    return null
-  }
-}
-
-function savePersonFilter(id: string | null) {
-  try {
-    if (typeof localStorage === 'undefined') return
-    if (id) localStorage.setItem(PERSON_FILTER_KEY, id)
-    else localStorage.removeItem(PERSON_FILTER_KEY)
-  } catch {
-    // ignore
-  }
-}
-
 export function TodayView({
   today,
   onOpen,
   onCelebrate,
   initialComposeReminder = false,
   onComposeHandled,
+  desktopBanner = false,
 }: {
   today: string
   onOpen: (tab: NavTab) => void
   onCelebrate: (name: string) => void
   initialComposeReminder?: boolean
   onComposeHandled?: () => void
+  desktopBanner?: boolean
 }) {
   const api = useHousehold()
   const data = api.data
   const [recipeMeal, setRecipeMeal] = useState<Meal | null>(null)
   const [draftEvent, setDraftEvent] = useState<Draft | null>(null)
-  const [rawFilterPersonId, setRawFilterPersonId] = useState<string | null>(readSavedPersonFilter)
   const [addingReminder, setAddingReminder] = useState(initialComposeReminder)
   const [remBody, setRemBody] = useState('')
   const [remDue, setRemDue] = useState(() => defaultDueLocal())
@@ -90,52 +71,23 @@ export function TodayView({
     }
   }, [initialComposeReminder, onComposeHandled])
 
-  const setFilterPersonId = (id: string | null) => {
-    setRawFilterPersonId(id)
-    savePersonFilter(id)
-  }
-
   if (!data) return null
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
-  const activePerson = rawFilterPersonId ? people.find((p) => p.id === rawFilterPersonId) ?? null : null
-  const filterPersonId = activePerson?.id ?? null
 
   const notes = visibleNotes(data.notes, today)
   const { instances: allChores } = dueChoresOn(data, today)
-  const chores = choresForToday(data, today, filterPersonId)
-  // With a person filter, unassigned chores show in their own "Anyone" section.
-  const unassignedChores = filterPersonId
-    ? allChores.filter((item) => item.assigneeIds.length === 0)
-    : []
+  const chores = choresForToday(data, today)
   const done = chores.filter((item) => item.status === 'done').length
-  const unassignedDone = unassignedChores.filter((item) => item.status === 'done').length
 
   const yesterday = addDays(today, -1)
   const todayChoreIds = new Set(allChores.map((item) => item.choreId))
-  const allCarriedChores = data.instances.filter(
+  const carriedChores = data.instances.filter(
     (item) => item.date === yesterday && item.status !== 'done' && !todayChoreIds.has(item.choreId)
   )
-  const carriedChores = filterPersonId
-    ? allCarriedChores.filter((item) => item.assigneeIds.includes(filterPersonId))
-    : allCarriedChores
-  const carriedUnassignedChores = filterPersonId
-    ? allCarriedChores.filter((item) => item.assigneeIds.length === 0)
-    : []
 
-  const allMeals = data.meals.filter((meal) => meal.date === today)
-  const meals = filterPersonId
-    ? allMeals.filter((meal) => meal.cookIds.length === 0 || meal.cookIds.includes(filterPersonId))
-    : allMeals
-
-  const allEvents = filterHiddenEvents(eventsOnDate(data.events, today))
-  const events = filterPersonId
-    ? allEvents.filter((event) => !event.personId || event.personId === filterPersonId)
-    : allEvents
-
-  const allReminders = dueReminders(data.reminders, today, data.household.timezone)
-  const reminders = filterPersonId
-    ? allReminders.filter((rem) => !rem.personId || rem.personId === filterPersonId)
-    : allReminders
+  const meals = data.meals.filter((meal) => meal.date === today)
+  const events = filterHiddenEvents(eventsOnDate(data.events, today))
+  const reminders = dueReminders(data.reminders, today, data.household.timezone)
 
   const upNext = computeUpNext({
     events,
@@ -170,103 +122,119 @@ export function TodayView({
     })
   }
 
+  const showHeroBanner = desktopBanner && hasActiveBanner(data.household.id, data.household.bannerPhotoPath)
+
   return (
-    <div className="stack">
-      <PersonFilterBar
-        people={people}
-        value={filterPersonId}
-        onChange={setFilterPersonId}
-        subtitle="schedule & tasks"
-      />
-      <p className="date-line">{formatLong(today)}</p>
-      {upNext && (
-        <button
-          type="button"
-          className={`up-next-pill${upNext.urgent ? ' is-urgent' : ''}`}
-          onClick={() => {
-            if (upNext.meal && upNext.recipe) {
-              setRecipeMeal(upNext.meal)
-            } else if (upNext.kind === 'event') {
-              document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            } else {
-              document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }
-          }}
-        >
-          <span className="up-next-icon" aria-hidden="true">
-            {upNext.kind === 'cook' ? '🍳' : upNext.kind === 'dinner' ? '🍽️' : '⏰'}
-          </span>
-          <span className="up-next-copy">
-            <strong>{upNext.label}</strong>
-            {upNext.detail && <span>{upNext.detail}</span>}
-          </span>
-          <ChevronIcon size={15} />
-        </button>
-      )}
-      <div className="today-glance" role="navigation" aria-label="Today at a glance">
-        <button
-          type="button"
-          className={`glance-tile${chores.length > 0 && done === chores.length ? ' is-complete' : ''}`}
-          onClick={() => document.getElementById('today-chores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        >
-          <span className="glance-kicker">Chores</span>
-          <strong className="glance-value">
-            {chores.length === 0 ? 'All clear' : done === chores.length ? '✓ All done' : `${done} of ${chores.length}`}
-          </strong>
-        </button>
-        <button
-          type="button"
-          className={`glance-tile${meals.length > 0 ? ' is-warm' : ''}`}
-          onClick={() => document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        >
-          <span className="glance-kicker">Dinner</span>
-          <strong className="glance-value">
-            {meals[0]?.title ?? 'Not set'}
-          </strong>
-        </button>
-        <button
-          type="button"
-          className="glance-tile"
-          onClick={() => document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        >
-          <span className="glance-kicker">Plans</span>
-          <strong className="glance-value">
-            {events.length === 0 ? 'Open day' : `${events.length} ${events.length === 1 ? 'plan' : 'plans'}`}
-          </strong>
-        </button>
+    <div className="stack today-root">
+      <div className="desk-today-toolbar">
+        <p className="date-line">{formatLong(today)}</p>
       </div>
-      <WeatherCard
-        householdId={data.household.id}
-        locationKey={`${data.household.locationName ?? ''}|${data.household.latitude ?? ''}|${data.household.longitude ?? ''}|${data.household.timezone ?? ''}`}
-      />
-      {notes.length > 0 && (
-        <section className="stack">
-          <h2>From {data.household.assistantName || 'House Pip'}</h2>
-          {notes.map((note) => (
-            <article key={note.id} className={`note note-${note.noteType}`}>
-              <div className="note-head">
-                <div className="note-author-badge">
-                  <Face avatar="pip" color="#e8895a" size={22} />
-                  <span className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</span>
-                </div>
-                <button className="chore-inline-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
-              </div>
-              <h3>{note.title}</h3>
-              <FormattedNote body={note.body} title={note.title} />
-            </article>
-          ))}
-        </section>
-      )}
-      <section className={reminders.length === 0 && !addingReminder ? 'today-compact-row' : 'stack'}>
-        <div className="section-row">
-          <h2>Reminders</h2>
+
+      <div className={`desk-today-hero${showHeroBanner ? ' has-banner' : ''}`}>
+        {showHeroBanner && (
+          <div className="desk-today-banner-slot">
+            <HilltopBanner
+              householdId={data.household.id}
+              bannerPhotoPath={data.household.bannerPhotoPath}
+              householdName={data.household.name}
+              className="is-desktop-hero"
+            />
+          </div>
+        )}
+        <div className="desk-today-briefing">
+          {upNext && (
+            <button
+              type="button"
+              className={`up-next-pill${upNext.urgent ? ' is-urgent' : ''}`}
+              onClick={() => {
+                if (upNext.meal && upNext.recipe) {
+                  setRecipeMeal(upNext.meal)
+                } else if (upNext.kind === 'event') {
+                  document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                } else {
+                  document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+              }}
+            >
+              <span className="up-next-icon" aria-hidden="true">
+                {upNext.kind === 'cook' ? '🍳' : upNext.kind === 'dinner' ? '🍽️' : '⏰'}
+              </span>
+              <span className="up-next-copy">
+                <strong>{upNext.label}</strong>
+                {upNext.detail && <span>{upNext.detail}</span>}
+              </span>
+              <ChevronIcon size={15} />
+            </button>
+          )}
+          <div className="today-glance" role="navigation" aria-label="Today at a glance">
+            <button
+              type="button"
+              className={`glance-tile${chores.length > 0 && done === chores.length ? ' is-complete' : ''}`}
+              onClick={() => document.getElementById('today-chores')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              <span className="glance-kicker">Chores</span>
+              <strong className="glance-value">
+                {chores.length === 0 ? 'All clear' : done === chores.length ? '✓ All done' : `${done} of ${chores.length}`}
+              </strong>
+            </button>
+            <button
+              type="button"
+              className={`glance-tile${meals.length > 0 ? ' is-warm' : ''}`}
+              onClick={() => document.getElementById('today-dinner')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              <span className="glance-kicker">Dinner</span>
+              <strong className="glance-value">
+                {meals[0]?.title ?? 'Not set'}
+              </strong>
+            </button>
+            <button
+              type="button"
+              className="glance-tile"
+              onClick={() => document.getElementById('today-plans')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            >
+              <span className="glance-kicker">Plans</span>
+              <strong className="glance-value">
+                {events.length === 0 ? 'Open day' : `${events.length} ${events.length === 1 ? 'plan' : 'plans'}`}
+              </strong>
+            </button>
+          </div>
+          <WeatherCard
+            householdId={data.household.id}
+            locationKey={`${data.household.locationName ?? ''}|${data.household.latitude ?? ''}|${data.household.longitude ?? ''}|${data.household.timezone ?? ''}`}
+          />
+        </div>
+      </div>
+
+      <div className="desk-today-grid">
+        <div className="desk-today-primary">
+          {notes.length > 0 && (
+            <section className="stack">
+              <h2>From {data.household.assistantName || 'House Pip'}</h2>
+              {notes.map((note) => (
+                <article key={note.id} className={`note note-${note.noteType}`}>
+                  <div className="note-head">
+                    <div className="note-author-badge">
+                      <Face avatar="pip" color="#e8895a" size={22} />
+                      <span className="kicker">{note.noteType === 'debrief' ? 'Morning note' : note.noteType === 'conflict' ? 'Heads up' : 'Note'}</span>
+                    </div>
+                    <button className="chore-inline-btn" type="button" onClick={() => api.dismissNote(note.id)}>Dismiss</button>
+                  </div>
+                  <h3>{note.title}</h3>
+                  <FormattedNote body={note.body} title={note.title} />
+                </article>
+              ))}
+            </section>
+          )}
+          <section className={`today-reminders-section ${reminders.length === 0 && !addingReminder ? 'today-compact-row' : 'stack'}`}>
+            <div className="section-row">
+              <h2>Reminders</h2>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <button
               className="text-btn"
               type="button"
               onClick={() => {
                 setRemDue(defaultDueLocal())
-                setRemPersonId(filterPersonId)
+                setRemPersonId(null)
                 setAddingReminder((v) => !v)
               }}
             >
@@ -421,69 +389,9 @@ export function TodayView({
           </div>
         )}
         {chores.length === 0 && carriedChores.length === 0 && <Empty title="No chores today" />}
-        {chores.map((instance) => {
-          const chore = data.chores.find((item) => item.id === instance.choreId)
-          if (!chore) return null
-          return (
-            <ChoreCard
-              key={instance.id}
-              chore={chore}
-              instance={instance}
-              people={data.people}
-              onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
-              onStatus={(status) => {
-                navigator.vibrate?.(8)
-                api.setInstance(instance.id, { status })
-                if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
-              }}
-            />
-          )
-        })}
-        {filterPersonId && (unassignedChores.length > 0 || carriedUnassignedChores.length > 0) && (
-          <div className="stack" style={{ marginTop: '16px' }}>
-            <div className="section-row">
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--text-sub, #666)' }}>Anyone</h3>
-              <span>{unassignedChores.length === 0 ? '' : `${unassignedDone} of ${unassignedChores.length}`}</span>
-            </div>
-            {carriedUnassignedChores.length > 0 && (
-              <div className="card carried-card">
-                <p className="kicker">Carried over from yesterday (Anyone)</p>
-                <div className="carried-list">
-                  {carriedUnassignedChores.map((inst) => {
-                    const chore = data.chores.find((c) => c.id === inst.choreId)
-                    if (!chore) return null
-                    return (
-                      <div key={inst.id} className="carried-row">
-                        <div className="carried-copy">
-                          <strong>{chore.name}</strong>
-                          <span className="meta">{chore.durationMinutes} min</span>
-                        </div>
-                        <div className="carried-actions">
-                          <button
-                            className="chip carried-btn"
-                            type="button"
-                            onClick={() => handleMoveChoreToToday(inst.id, inst.choreId, inst.assigneeIds)}
-                          >
-                            Move to Today
-                          </button>
-                          <button
-                            className="chip carried-btn carried-btn-done"
-                            type="button"
-                            onClick={() => {
-                              api.setInstance(inst.id, { status: 'done' })
-                              onCelebrate(chore.name)
-                            }}
-                          >
-                            ✓ Done
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-            {unassignedChores.map((instance) => {
+        {chores.length > 0 && (
+          <div className="chore-grid">
+            {chores.map((instance) => {
               const chore = data.chores.find((item) => item.id === instance.choreId)
               if (!chore) return null
               return (
@@ -494,6 +402,7 @@ export function TodayView({
                   people={data.people}
                   onAssign={(assigneeIds) => api.setInstance(instance.id, { assigneeIds })}
                   onStatus={(status) => {
+                    navigator.vibrate?.(8)
                     api.setInstance(instance.id, { status })
                     if (status === 'done' && instance.status !== 'done') onCelebrate(chore.name)
                   }}
@@ -502,8 +411,10 @@ export function TodayView({
             })}
           </div>
         )}
-      </section>
-      <section className="stack" id="today-dinner">
+        </section>
+        </div>
+        <div className="desk-today-secondary">
+          <section className="stack" id="today-dinner">
         <div className="section-row">
           <h2>Dinner</h2>
           <button className="text-btn" type="button" onClick={() => onOpen('meals')}>Plan</button>
@@ -583,7 +494,9 @@ export function TodayView({
             )
           })}
         </ul>
-      </section>
+        </section>
+        </div>
+      </div>
       <Sheet open={Boolean(draftEvent)} title={draftEvent && ((draftEvent.householdId && draftEvent.householdId !== data.household.id) || (draftEvent.ownerHouseholdId && draftEvent.ownerHouseholdId !== data.household.id)) ? 'Shared plan' : (!draftEvent?.isNew && draftEvent?.id) ? 'Edit plan' : 'Add a plan'} onClose={() => setDraftEvent(null)}>
         {draftEvent && <EventForm key={draftEvent.id ?? `new-${today}`} initial={draftEvent} selected={today} onClose={() => setDraftEvent(null)} />}
       </Sheet>

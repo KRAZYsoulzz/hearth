@@ -65,14 +65,18 @@ export function RecipesView({ initialRecipeId }: { initialRecipeId?: string | nu
           </button>
         </div>
       </div>
-      <label className="sr-only" htmlFor="recipe-search">Search recipes</label>
-      <input id="recipe-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search recipes…" />
-      <div className="filters" role="group" aria-label="Filter recipes">
-        <FilterChip label="All" pressed={filter === 'all'} onClick={() => { setFilter('all'); setProtein(null) }} />
-        <FilterChip label="Dinners" pressed={filter === 'dinner'} onClick={() => { setFilter('dinner'); setProtein(null) }} />
-        <FilterChip label="Treats" pressed={filter === 'treat'} onClick={() => { setFilter('treat'); setProtein(null) }} />
-        <FilterChip label="Protein" pressed={filter === 'protein'} onClick={() => setFilter('protein')} />
-        <FilterChip label="Favorites" pressed={filter === 'favorite'} onClick={() => { setFilter('favorite'); setProtein(null) }} />
+      <div className="desk-recipes-toolbar">
+        <div className="desk-recipes-search">
+          <label className="sr-only" htmlFor="recipe-search">Search recipes</label>
+          <input id="recipe-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search recipes…" />
+        </div>
+        <div className="filters" role="group" aria-label="Filter recipes">
+          <FilterChip label="All" pressed={filter === 'all'} onClick={() => { setFilter('all'); setProtein(null) }} />
+          <FilterChip label="Dinners" pressed={filter === 'dinner'} onClick={() => { setFilter('dinner'); setProtein(null) }} />
+          <FilterChip label="Treats" pressed={filter === 'treat'} onClick={() => { setFilter('treat'); setProtein(null) }} />
+          <FilterChip label="Protein" pressed={filter === 'protein'} onClick={() => setFilter('protein')} />
+          <FilterChip label="Favorites" pressed={filter === 'favorite'} onClick={() => { setFilter('favorite'); setProtein(null) }} />
+        </div>
       </div>
       {filter === 'protein' && proteins.length > 0 && (
         <div className="filters" role="group" aria-label="Protein">
