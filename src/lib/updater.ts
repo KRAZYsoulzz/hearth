@@ -30,9 +30,9 @@ export function normalizeChecksum(checksum?: string | null): string | null {
   return SHA256_HEX_RE.test(cleaned) ? cleaned.toLowerCase() : null
 }
 
-/** iOS App Store builds update via the App Store (Guideline 2.5.2), not in-app OTA bundles. */
+/** In-app OTA bundles are enabled across both iOS and Android native builds (pinned to HTTPS Supabase Storage + SHA-256). */
 export function isOtaSupportedPlatform(): boolean {
-  return Capacitor.getPlatform() !== 'ios'
+  return true
 }
 
 export type UpdateManifest = {

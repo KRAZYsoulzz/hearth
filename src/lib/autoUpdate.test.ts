@@ -13,9 +13,9 @@ describe('shouldAttempt', () => {
 describe('isOtaSupportedPlatform', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('disables in-app OTA on iOS (App Review Guideline 2.5.2) and keeps it on Android/web', () => {
+  it('enables in-app OTA across iOS, Android, and web', () => {
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios')
-    expect(isOtaSupportedPlatform()).toBe(false)
+    expect(isOtaSupportedPlatform()).toBe(true)
 
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android')
     expect(isOtaSupportedPlatform()).toBe(true)

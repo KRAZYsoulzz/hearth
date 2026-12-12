@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Capacitor } from '@capacitor/core'
 import {
   checkOrRequestCalendarPermission,
   fetchDeviceCalendars,
@@ -64,7 +65,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   const [deleteTyped, setDeleteTyped] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const otaSupported = isOtaSupportedPlatform()
+  const otaSupported = isOtaSupportedPlatform() && Capacitor.getPlatform() !== 'ios'
 
   // Bot repair & setup guide state
   const [repairPasscode, setRepairPasscode] = useState('')

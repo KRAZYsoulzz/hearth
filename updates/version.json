@@ -1,7 +1,7 @@
 {
-  "version": "2.5.2",
-  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.5.2",
-  "releaseNotes": "Hearth v2.5.2 - Cooking drawer & active recipe timers, desktop responsive layout, and Play Store security hardening.",
+  "version": "2.5.5",
+  "bundleUrl": "https://esptevwgjgfvwdxwesgs.supabase.co/storage/v1/object/public/app-updates/dist.zip?v=2.5.5",
+  "releaseNotes": "Hearth v2.5.5 - Crisp mobile announcement modal, built-in AI assistant & meal profiles, multi-household Kroger & Instacart, and iOS OTAs.",
   "minNativeVersion": "1.0.1",
   "releasedAt": "2026-12-11",
   "checksum": "9ab2293b9f313858f8fbc740a2ae6cdb30b7219711e93e455647b32e01d9a8a3"

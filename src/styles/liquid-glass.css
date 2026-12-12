@@ -18,7 +18,7 @@
   --lg-card-rim-bot: rgba(255, 255, 255, 0.34);
   --lg-card-shadow: 0 10px 28px rgba(45, 58, 92, 0.08), 0 1px 2px rgba(45, 58, 92, 0.05);
   --lg-pill-bg: rgba(255, 255, 255, 0.72);
-  --lg-sheet-bg: rgba(255, 255, 255, 0.80);
+  --lg-sheet-bg: rgba(255, 255, 255, 0.90);
   --lg-dock-bg: rgba(255, 255, 255, 0.72);
   --lg-seg-bg: rgba(255, 255, 255, 0.60);
   --lg-lens-pill-bg: rgba(255, 255, 255, 0.94);
@@ -44,7 +44,7 @@
   --lg-card-rim-bot: rgba(255, 255, 255, 0.08);
   --lg-card-shadow: 0 12px 34px rgba(0, 0, 0, 0.46), 0 0 1px rgba(255, 255, 255, 0.14);
   --lg-pill-bg: rgba(22, 27, 44, 0.70);
-  --lg-sheet-bg: rgba(18, 22, 36, 0.80);
+  --lg-sheet-bg: rgba(16, 20, 34, 0.90);
   --lg-dock-bg: rgba(18, 22, 36, 0.72);
   --lg-seg-bg: rgba(18, 22, 36, 0.64);
   --lg-lens-pill-bg: #252d46;
@@ -1115,17 +1115,22 @@
 :root:not([data-experience]) .feat-modal-back,
 :root[data-experience="classic"] .feat-modal-back {
   z-index: 210;
-  background: rgba(12, 16, 30, 0.34);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(10, 14, 26, 0.54);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-modal-back,
+:root[data-experience="classic"][data-theme="dark"] .feat-modal-back {
+  background: rgba(4, 7, 16, 0.72);
 }
 
 :root:not([data-experience]) .feat-modal,
 :root[data-experience="classic"] .feat-modal {
   border-radius: 28px;
-  background: var(--lg-sheet-bg);
-  backdrop-filter: blur(26px) saturate(1.75);
-  -webkit-backdrop-filter: blur(26px) saturate(1.75);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(28px) saturate(1.75);
+  -webkit-backdrop-filter: blur(28px) saturate(1.75);
   border: 1px solid var(--lg-card-border);
   box-shadow:
     0 24px 56px rgba(15, 22, 44, 0.24),
@@ -1149,7 +1154,7 @@
   padding: 11px 13px;
   border-radius: 18px;
   border: 1px solid var(--lg-card-border);
-  background: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.82);
   box-shadow:
     0 3px 10px rgba(32, 42, 72, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
@@ -1166,7 +1171,7 @@
 :root:not([data-experience]) .feat-profile-box,
 :root[data-experience="classic"] .feat-profile-box {
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.58);
+  background: rgba(242, 250, 247, 0.90);
   border: 1px solid rgba(47, 111, 98, 0.26);
   box-shadow:
     0 4px 12px rgba(32, 42, 72, 0.06),
@@ -1204,7 +1209,7 @@
 /* Dark Mode Classic: Unified Midnight-Glass surfaces for Announcement, Meal Profiles & Chat Photos */
 :root:not([data-experience])[data-theme="dark"] .feat-modal,
 :root[data-experience="classic"][data-theme="dark"] .feat-modal {
-  background: rgba(16, 21, 36, 0.84);
+  background: rgba(14, 19, 34, 0.95);
   border-color: rgba(255, 255, 255, 0.16);
   box-shadow:
     0 28px 64px rgba(0, 0, 0, 0.56),
@@ -1212,10 +1217,19 @@
     inset 0 -1px 0 rgba(255, 255, 255, 0.06);
 }
 
+:root:not([data-experience])[data-theme="dark"] .feat-modal-lead,
+:root[data-experience="classic"][data-theme="dark"] .feat-modal-lead,
+:root:not([data-experience])[data-theme="dark"] .feat-copy p,
+:root[data-experience="classic"][data-theme="dark"] .feat-copy p,
+:root:not([data-experience])[data-theme="dark"] .feat-profile-copy p,
+:root[data-experience="classic"][data-theme="dark"] .feat-profile-copy p {
+  color: #cfd9eb;
+}
+
 :root:not([data-experience])[data-theme="dark"] .feat-row,
 :root[data-experience="classic"][data-theme="dark"] .feat-row {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(28, 36, 58, 0.82);
+  border-color: rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -1228,7 +1242,7 @@
 
 :root:not([data-experience])[data-theme="dark"] .feat-profile-box,
 :root[data-experience="classic"][data-theme="dark"] .feat-profile-box {
-  background: linear-gradient(135deg, rgba(20, 34, 42, 0.72) 0%, rgba(22, 42, 40, 0.64) 100%);
+  background: linear-gradient(135deg, rgba(20, 38, 46, 0.92) 0%, rgba(22, 46, 42, 0.88) 100%);
   border-color: rgba(109, 184, 122, 0.28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
