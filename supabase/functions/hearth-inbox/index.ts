@@ -151,6 +151,18 @@ async function processLiveMessage(
 ): Promise<void> {
   const startedAt = Date.now();
 
+  // When the built-in assistant is enabled, the frontend calls /.netlify/functions/assistant directly.
+  // Skip claiming/replying here so households never receive duplicate replies in Us chat.
+  const hhToggle = await supabase
+    .from('households')
+    .select('built_in_assistant')
+    .eq('id', householdId)
+    .maybeSingle();
+  if (!hhToggle.error && hhToggle.data?.built_in_assistant === true) {
+    console.log(`[hearth-inbox] skipping msg=${messageId} for ${householdId} (built_in_assistant enabled)`);
+    return;
+  }
+
   // Atomically claim the message ('new' -> 'seen') so duplicate webhooks never double-reply.
   const { data: claimed, error: claimErr } = await supabase
     .from('messages')

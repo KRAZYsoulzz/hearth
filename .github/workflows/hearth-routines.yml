@@ -2,26 +2,26 @@ name: Hearth Cloud Routines
 
 on:
   schedule:
-    # Daily Family Summary (~7:00 AM CST = 13:00 UTC)
-    - cron: '0 13 * * *'
-    # Sunday Grocery Last Call (Sun 9:00 AM CST = 15:00 UTC)
-    - cron: '0 15 * * 0'
-    # Cook-Night Heads-Up (Daily 3:00 PM CST = 21:00 UTC; silent if no meal planned)
-    - cron: '0 21 * * *'
-    # Sunday Week Summary (Sun 6:00 PM CST = Mon 00:00 UTC)
-    - cron: '0 0 * * 1'
+    # Runs hourly so every household receives daily (7 AM), grocery last call (Sun 9 AM),
+    # cook-night (3 PM), and weekly (Sun 6 PM) updates in its own local timezone.
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       mode:
         description: 'Routine mode to run'
         required: true
-        default: 'daily'
+        default: 'auto_hourly'
         type: choice
         options:
+          - auto_hourly
           - daily
           - weekly
           - cook_night
           - grocery_last_call
+      household_id:
+        description: 'Optional target household UUID (leave blank for all enabled households)'
+        required: false
+        default: ''
       dry_run:
         description: 'Dry run (no DB writes)'
         required: false
@@ -32,26 +32,32 @@ jobs:
   run-routine:
     runs-on: ubuntu-latest
     steps:
-      - name: Determine routine mode
+      - name: Build payload
         id: pick
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          INPUT_HH: ${{ github.event.inputs.household_id }}
+          INPUT_DRY: ${{ github.event.inputs.dry_run }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
-            echo "dry_run=${{ inputs.dry_run }}" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            MODE="${INPUT_MODE:-auto_hourly}"
+            DRY="${INPUT_DRY:-false}"
+            if [ -n "$INPUT_HH" ] && [ "$MODE" != "auto_hourly" ]; then
+              PAYLOAD="{\"household_id\":\"$INPUT_HH\",\"mode\":\"$MODE\",\"dry_run\":$DRY}"
+            elif [ "$MODE" = "auto_hourly" ]; then
+              PAYLOAD="{\"mode\":\"auto_hourly\",\"dry_run\":$DRY}"
+            else
+              PAYLOAD="{\"mode\":\"$MODE\",\"all_households\":true,\"dry_run\":$DRY}"
+            fi
           else
-            case "${{ github.event.schedule }}" in
-              "0 13 * * *") echo "mode=daily" >> "$GITHUB_OUTPUT" ;;
-              "0 15 * * 0") echo "mode=grocery_last_call" >> "$GITHUB_OUTPUT" ;;
-              "0 21 * * *") echo "mode=cook_night" >> "$GITHUB_OUTPUT" ;;
-              "0 0 * * 1")  echo "mode=weekly" >> "$GITHUB_OUTPUT" ;;
-              *)            echo "mode=daily" >> "$GITHUB_OUTPUT" ;;
-            esac
-            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+            PAYLOAD='{"mode":"auto_hourly","dry_run":false}'
           fi
+          echo "payload=$PAYLOAD" >> "$GITHUB_OUTPUT"
 
       - name: Call hearth-summary Edge Function
         run: |
           curl --fail-with-body -sS -X POST "https://esptevwgjgfvwdxwesgs.supabase.co/functions/v1/hearth-summary" \
             -H "Authorization: Bearer ${{ secrets.HEARTH_INBOX_WEBHOOK_SECRET }}" \
             -H "Content-Type: application/json" \
-            -d "{\"household_id\":\"f81ab9b2-0de0-4451-afc1-ce767859de41\",\"mode\":\"${{ steps.pick.outputs.mode }}\",\"dry_run\":${{ steps.pick.outputs.dry_run }}}"
+            -d '${{ steps.pick.outputs.payload }}'

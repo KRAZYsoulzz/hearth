@@ -337,7 +337,61 @@ async function runHouseholdSync({
     itemsWithCandidates.push(...results);
   }
 
-  const choices = await pickBestKrogerProducts(geminiKey, itemsWithCandidates);
+  let resolvedAssistantLabel = assistantLabel || '';
+  let householdName = 'Hearth family';
+  let assistantMemory = '';
+  const hhRes = await supabase
+    .from('households')
+    .select('name, assistant_name, assistant_memory')
+    .eq('id', householdId)
+    .maybeSingle();
+  if (hhRes.data) {
+    householdName = hhRes.data.name || householdName;
+    resolvedAssistantLabel = resolvedAssistantLabel || hhRes.data.assistant_name || '';
+    assistantMemory = hhRes.data.assistant_memory || '';
+  } else {
+    const hhFallback = await supabase
+      .from('households')
+      .select('name, assistant_name')
+      .eq('id', householdId)
+      .maybeSingle();
+    householdName = hhFallback.data?.name || householdName;
+    resolvedAssistantLabel = resolvedAssistantLabel || hhFallback.data?.assistant_name || '';
+  }
+
+  let foodProfilesSummary = '';
+  if (householdId !== DEFAULT_HOUSEHOLD_ID) {
+    const peopleRes = await supabase
+      .from('people')
+      .select('name, food_profile')
+      .eq('household_id', householdId)
+      .order('sort_order', { ascending: true });
+    if (!peopleRes.error && peopleRes.data) {
+      foodProfilesSummary = peopleRes.data
+        .map((p: { name: string; food_profile?: Record<string, unknown> | null }) => {
+          const fp = p.food_profile;
+          if (!fp || typeof fp !== 'object') return '';
+          const bits: string[] = [];
+          const allergies = Array.isArray(fp.allergies) ? fp.allergies.filter((a) => String(a).toLowerCase() !== 'none') : [];
+          if (allergies.length) bits.push(`HARD NOS: ${allergies.join(', ')}`);
+          if (Array.isArray(fp.dietStyle) && fp.dietStyle.length) bits.push(`Diet: ${fp.dietStyle.join(', ')}`);
+          if (Array.isArray(fp.dislikes) && fp.dislikes.length) bits.push(`Dislikes: ${fp.dislikes.join(', ')}`);
+          if (Array.isArray(fp.loves) && fp.loves.length) bits.push(`Loves: ${fp.loves.join(', ')}`);
+          if (typeof fp.pullNote === 'string' && fp.pullNote.trim()) bits.push(`Notes: ${fp.pullNote.trim()}`);
+          return bits.length ? `- ${p.name}: ${bits.join(' | ')}` : '';
+        })
+        .filter(Boolean)
+        .join('\n');
+    }
+  }
+
+  const choices = await pickBestKrogerProducts(geminiKey, itemsWithCandidates, {
+    householdId,
+    householdName,
+    locationName,
+    assistantMemory,
+    foodProfilesSummary,
+  });
   const candidateLookup = new Map<string, KrogerCandidate>();
   for (const row of itemsWithCandidates) {
     for (const c of row.candidates) candidateLookup.set(`${row.grocery_item_id}:${c.upc}`, c);
@@ -427,19 +481,16 @@ async function runHouseholdSync({
       }
     }
     if (estTotal > 0) {
-      const budgetNote = estTotal > WEEKLY_BUDGET ? ` ⚠️ over the $${WEEKLY_BUDGET} budget` : ` (budget $${WEEKLY_BUDGET})`;
+      const budgetNote =
+        householdId === DEFAULT_HOUSEHOLD_ID
+          ? estTotal > WEEKLY_BUDGET
+            ? ` ⚠️ over the $${WEEKLY_BUDGET} budget`
+            : ` (budget $${WEEKLY_BUDGET})`
+          : '';
       lines.push(`Est. synced cart total: ~$${estTotal.toFixed(2)}${budgetNote}.`);
     }
 
-    let sender = assistantLabel || '';
-    if (!sender) {
-      const hhRes = await supabase
-        .from('households')
-        .select('assistant_name')
-        .eq('id', householdId)
-        .maybeSingle();
-      sender = hhRes.data?.assistant_name || 'House Pip';
-    }
+    const sender = resolvedAssistantLabel || 'House Pip';
 
     await supabase.from('messages').insert({
       household_id: householdId,

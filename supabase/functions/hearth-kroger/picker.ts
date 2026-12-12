@@ -51,31 +51,60 @@ function extractOutputText(data: { output_text?: string; steps?: Array<{ type?: 
   return '';
 }
 
+export interface KrogerPickerContext {
+  householdId?: string;
+  householdName?: string;
+  locationName?: string;
+  assistantMemory?: string;
+  foodProfilesSummary?: string;
+}
+
+const HILLTOP_HOUSEHOLD_ID = 'f81ab9b2-0de0-4451-afc1-ce767859de41';
+
 export async function pickBestKrogerProducts(
   geminiKey: string,
   itemsWithCandidates: Array<{
     grocery_item_id: string;
     requested_name: string;
     candidates: KrogerCandidate[];
-  }>
+  }>,
+  context?: KrogerPickerContext
 ): Promise<GroceryChoice[]> {
-  const systemInstruction = [
-    'You are the Kroger pickup shopper for the Ewalt family (Hilltop Hearth, Kroger Rufe Snow).',
-    'For each requested grocery item, choose the single best UPC from its candidate list, or set matched=false if none fit or all suitable options are TEMPORARILY_OUT_OF_STOCK.',
-    '',
-    'STRICT FAMILY SHOPPING RULES:',
-    '- CHEESE: NEVER pick pre-shredded cheese! Always pick BLOCK cheese (Kroger Colby Jack block unless another cheese like parmesan or mozzarella is requested).',
-    '- LETTUCE: Pick shredded iceberg lettuce (not spring mix or romaine unless requested).',
-    '- PASTA: Prefer Barilla Protein+ pasta when available.',
-    '- BUTTER: Salted butter STICKS (not unsalted, not tub/spread unless asked).',
-    '- MILK: 2% milk (unless another type is asked).',
-    '- BROTH: Always BONE broth (chicken or beef bone broth), never regular broth.',
-    '- MEAT / CHICKEN: Always RAW meat/chicken unless explicitly requested pre-cooked or rotisserie! Never substitute pre-cooked chicken strips for raw chicken breasts/thighs.',
-    '- SPICE / SEASONING: Mild/sweet paprika (never hot), MILD taco seasoning, Montreal STEAK seasoning (not Montreal Chicken). No peppers, nothing spicy.',
-    '- BRANDS LIKED: Kroger store brand for value, Kraft Chipotle Aioli, 90/10 ground beef, petite gold potatoes, Mission burrito tortillas, BWW Garlic Parmesan sauce, Chobani 20g protein drinks, Oikos Pro yogurt.',
-    '- VALUE & QUANTITY: Respect quantities in requested_name (e.g. "2x milk" or "3 lbs chicken" -> set quantity appropriately based on package size). Prefer good value/promo items and HIGH stock.',
-    '- NEVER invent a UPC. Only pick a UPC present in that item\'s candidates list.',
-  ].join('\n');
+  const isHilltop = !context?.householdId || context.householdId === HILLTOP_HOUSEHOLD_ID;
+  const householdLabel = context?.householdName || 'Hearth family';
+  const storeLabel = context?.locationName || 'Kroger Pickup';
+
+  const systemInstruction = isHilltop
+    ? [
+        'You are the Kroger pickup shopper for the Ewalt family (Hilltop Hearth, Kroger Rufe Snow).',
+        'For each requested grocery item, choose the single best UPC from its candidate list, or set matched=false if none fit or all suitable options are TEMPORARILY_OUT_OF_STOCK.',
+        '',
+        'STRICT FAMILY SHOPPING RULES:',
+        '- CHEESE: NEVER pick pre-shredded cheese! Always pick BLOCK cheese (Kroger Colby Jack block unless another cheese like parmesan or mozzarella is requested).',
+        '- LETTUCE: Pick shredded iceberg lettuce (not spring mix or romaine unless requested).',
+        '- PASTA: Prefer Barilla Protein+ pasta when available.',
+        '- BUTTER: Salted butter STICKS (not unsalted, not tub/spread unless asked).',
+        '- MILK: 2% milk (unless another type is asked).',
+        '- BROTH: Always BONE broth (chicken or beef bone broth), never regular broth.',
+        '- MEAT / CHICKEN: Always RAW meat/chicken unless explicitly requested pre-cooked or rotisserie! Never substitute pre-cooked chicken strips for raw chicken breasts/thighs.',
+        '- SPICE / SEASONING: Mild/sweet paprika (never hot), MILD taco seasoning, Montreal STEAK seasoning (not Montreal Chicken). No peppers, nothing spicy.',
+        '- BRANDS LIKED: Kroger store brand for value, Kraft Chipotle Aioli, 90/10 ground beef, petite gold potatoes, Mission burrito tortillas, BWW Garlic Parmesan sauce, Chobani 20g protein drinks, Oikos Pro yogurt.',
+        '- VALUE & QUANTITY: Respect quantities in requested_name (e.g. "2x milk" or "3 lbs chicken" -> set quantity appropriately based on package size). Prefer good value/promo items and HIGH stock.',
+        '- NEVER invent a UPC. Only pick a UPC present in that item\'s candidates list.',
+      ].join('\n')
+    : [
+        `You are the Kroger pickup shopper for "${householdLabel}" (${storeLabel}).`,
+        'For each requested grocery item, choose the single best UPC from its candidate list, or set matched=false if none fit or all suitable options are TEMPORARILY_OUT_OF_STOCK.',
+        context?.foodProfilesSummary ? `\nFAMILY FOOD PROFILES (respect allergies/hard nos & spice tolerance strictly):\n${context.foodProfilesSummary}` : '',
+        context?.assistantMemory ? `\nSAVED HOUSEHOLD PREFERENCES:\n${context.assistantMemory}` : '',
+        '',
+        'SHOPPING RULES:',
+        '- Respect allergies, dietary restrictions, dislikes, and quantities in requested_name (e.g. "2x milk" -> quantity based on package size).',
+        '- Prefer good value/promo store brands and HIGH stock curbside pickup items.',
+        '- NEVER invent a UPC. Only pick a UPC present in that item\'s candidates list.',
+      ]
+        .filter(Boolean)
+        .join('\n');
 
   const payload = JSON.stringify({ items: itemsWithCandidates });
 

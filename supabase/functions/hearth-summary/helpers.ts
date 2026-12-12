@@ -30,6 +30,12 @@ export interface EventRow {
   exception_dates: string[] | null;
 }
 
+export interface PersonFoodProfileRow {
+  id: string;
+  name: string;
+  food_profile?: Record<string, unknown> | null;
+}
+
 export interface WeatherResult {
   available: boolean;
   summary: string;
@@ -63,15 +69,81 @@ function describeWmo(code: unknown): { condition: string; emoji: string } {
   return { condition: 'Unsettled', emoji: '🌡️' };
 }
 
+export function localClock(timezone: string): { dateIso: string; hour: number; dow: number } {
+  const tz = timezone || 'America/Chicago';
+  const now = new Date();
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+      weekday: 'short',
+    }).formatToParts(now);
+  } catch {
+    parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+      weekday: 'short',
+    }).formatToParts(now);
+  }
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  const dateIso = `${get('year')}-${get('month')}-${get('day')}`;
+  const hourNum = Number(get('hour'));
+  const hour = Number.isFinite(hourNum) ? hourNum % 24 : 0;
+  const dow = Math.max(0, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday')));
+  return { dateIso, hour, dow };
+}
+
 export function localDateISO(timezone: string, offsetDays = 0): string {
+  const tz = timezone || 'America/Chicago';
   const d = new Date(Date.now() + offsetDays * 86_400_000);
-  const fmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return fmt.format(d);
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Chicago',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(d);
+  }
+}
+
+export function formatFoodProfiles(people: PersonFoodProfileRow[]): string {
+  if (!Array.isArray(people) || people.length === 0) return '';
+  const lines: string[] = [];
+  for (const person of people) {
+    const p = person.food_profile;
+    if (!p || typeof p !== 'object' || Object.keys(p).length === 0) continue;
+    const parts: string[] = [];
+    if (typeof p.role === 'string' && p.role) parts.push(`Role: ${p.role}`);
+    if (Array.isArray(p.dietStyle) && p.dietStyle.length) parts.push(`Diet: ${p.dietStyle.join(', ')}`);
+    if (Array.isArray(p.healthGoals) && p.healthGoals.length) parts.push(`Health goals: ${p.healthGoals.join(', ')}`);
+    const allergies = Array.isArray(p.allergies)
+      ? p.allergies.filter((a) => String(a).toLowerCase() !== 'none')
+      : [];
+    if (allergies.length) parts.push(`HARD NOS / ALLERGIES: ${allergies.join(', ')}`);
+    if (Array.isArray(p.dislikes) && p.dislikes.length) parts.push(`Dislikes: ${p.dislikes.join(', ')}`);
+    if (Array.isArray(p.loves) && p.loves.length) parts.push(`Loves: ${p.loves.join(', ')}`);
+    if (typeof p.spiceLevel === 'string' && p.spiceLevel) parts.push(`Spice: ${p.spiceLevel}`);
+    if (Array.isArray(p.quirks) && p.quirks.length) parts.push(`Quirks: ${p.quirks.join(', ')}`);
+    if (typeof p.pullNote === 'string' && p.pullNote.trim()) parts.push(`Pull/prep note: ${p.pullNote.trim()}`);
+    if (parts.length > 0) lines.push(`- ${person.name}: ${parts.join(' | ')}`);
+  }
+  return lines.join('\n');
 }
 
 export function weekdayIndex(iso: string): number {
@@ -149,12 +221,16 @@ export function dueChoresOnDate(
   return out;
 }
 
-export function eventsOnDate(events: EventRow[], isoDate: string): EventRow[] {
+export function eventsOnDate(
+  events: EventRow[],
+  isoDate: string,
+  options?: { hideUbc?: boolean }
+): EventRow[] {
   const dow = weekdayIndex(isoDate);
+  const hideUbc = Boolean(options?.hideUbc);
   return events
     .filter((ev) => {
-      // Standing Hilltop rule: never show UBC events in summaries
-      if (/\bUBC\b/i.test(ev.title || '')) return false;
+      if (hideUbc && /\bUBC\b/i.test(ev.title || '')) return false;
       if (Array.isArray(ev.exception_dates) && ev.exception_dates.includes(isoDate)) return false;
       if (Array.isArray(ev.days_of_week) && ev.days_of_week.length > 0) {
         if (!ev.days_of_week.includes(dow)) return false;

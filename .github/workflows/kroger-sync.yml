@@ -11,9 +11,9 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger hearth-kroger sync
+      - name: Trigger hearth-kroger multi-household sync
         run: |
           curl --fail-with-body -sS -X POST "https://esptevwgjgfvwdxwesgs.supabase.co/functions/v1/hearth-kroger" \
             -H "Authorization: Bearer ${{ secrets.HEARTH_INBOX_WEBHOOK_SECRET }}" \
             -H "Content-Type: application/json" \
-            -d '{"household_id":"f81ab9b2-0de0-4451-afc1-ce767859de41"}'
+            -d '{"action":"sync_all"}'
