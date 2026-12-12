@@ -849,9 +849,9 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px solid var(--line, #eee)' }}>
               <div>
-                <strong style={{ fontSize: '0.88rem', display: 'block' }}>Grocery Carts</strong>
+                <strong style={{ fontSize: '0.88rem', display: 'block' }}>Kroger Pickup</strong>
                 <span className="meta" style={{ fontSize: '0.8rem' }}>
-                  Link Kroger Pickup or quick-shop other stores
+                  Connect a Kroger-family store for one-tap cart sync
                 </span>
               </div>
               <button
@@ -859,7 +859,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                 className="btn secondary btn-sm"
                 onClick={() => setCartSheetOpen(true)}
               >
-                Kroger &amp; Stores
+                Kroger Pickup
               </button>
             </div>
 

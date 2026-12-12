@@ -1,46 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  buildStoreSearchUrl,
   disconnectKroger,
   fetchKrogerStatus,
-  formatGroceryListForCopy,
   getKrogerConnectUrl,
-  OTHER_STORES,
   resolveKrogerOrigin,
   searchKrogerStores,
   syncKrogerCart,
   type KrogerStatus,
   type KrogerStore,
   type KrogerSyncResult,
-  type OtherStoreId,
 } from '../lib/groceryCart.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
 import { Sheet } from './bits.tsx'
-import { HearthGlassLayer, HearthGlassLens } from './HearthGlass.tsx'
-
-type CartProvider = 'kroger' | 'other'
-const PROVIDER_STORAGE_KEY = 'hearth_cart_provider_v1'
-const STORE_STORAGE_KEY = 'hearth_other_store_v1'
-
-function loadSavedProvider(): CartProvider {
-  try {
-    const saved = localStorage.getItem(PROVIDER_STORAGE_KEY)
-    if (saved === 'other' || saved === 'kroger') return saved
-  } catch {
-    // ignore storage errors
-  }
-  return 'kroger'
-}
-
-function loadSavedOtherStore(): OtherStoreId {
-  try {
-    const saved = localStorage.getItem(STORE_STORAGE_KEY) as OtherStoreId | null
-    if (saved && OTHER_STORES.some((s) => s.id === saved)) return saved
-  } catch {
-    // ignore storage errors
-  }
-  return 'walmart'
-}
+import { HearthGlassLayer } from './HearthGlass.tsx'
 
 export function GroceryCartSheet({
   open,
@@ -54,10 +26,6 @@ export function GroceryCartSheet({
   const household = data?.household
   const openGroceries = (data?.groceries ?? []).filter((g) => !g.done)
   const openCount = openGroceries.length
-
-  const [provider, setProvider] = useState<CartProvider>(loadSavedProvider)
-  const [otherStore, setOtherStore] = useState<OtherStoreId>(loadSavedOtherStore)
-  const [listCopied, setListCopied] = useState(false)
 
   // Kroger state
   const [krogerStatus, setKrogerStatus] = useState<KrogerStatus | null>(null)
@@ -94,7 +62,6 @@ export function GroceryCartSheet({
 
   function handleClose() {
     setKrogerSyncResult(null)
-    setListCopied(false)
     setKrogerError(null)
     onClose()
   }
@@ -134,24 +101,6 @@ export function GroceryCartSheet({
     }
   }, [open, api.mode, connectUrl, refreshKrogerStatus])
 
-  function switchProvider(next: CartProvider) {
-    setProvider(next)
-    try {
-      localStorage.setItem(PROVIDER_STORAGE_KEY, next)
-    } catch {
-      // ignore
-    }
-  }
-
-  function pickOtherStore(next: OtherStoreId) {
-    setOtherStore(next)
-    try {
-      localStorage.setItem(STORE_STORAGE_KEY, next)
-    } catch {
-      // ignore
-    }
-  }
-
   async function handleSearchStores(e: React.FormEvent) {
     e.preventDefault()
     if (!household?.id) return
@@ -172,7 +121,7 @@ export function GroceryCartSheet({
       } else {
         setStores(res.locations ?? [])
         if ((res.locations ?? []).length === 0) {
-          setKrogerError(`No Kroger-family stores found near ${cleanZip}. Try the Other Stores tab instead.`)
+          setKrogerError(`No Kroger-family stores found near ${cleanZip}.`)
         }
       }
     } finally {
@@ -236,24 +185,12 @@ export function GroceryCartSheet({
     }
   }
 
-  function handleCopyList() {
-    if (!household || openCount === 0) return
-    const text = formatGroceryListForCopy(
-      openGroceries.map((g) => g.name),
-      household.name,
-    )
-    void navigator.clipboard.writeText(text)
-    setListCopied(true)
-    setTimeout(() => setListCopied(false), 2200)
-  }
-
   if (!data || !household) return null
 
   const isConnected = Boolean(krogerStatus?.connected) && !changingStore
-  const activeStoreOption = OTHER_STORES.find((s) => s.id === otherStore) ?? OTHER_STORES[0]
 
   return (
-    <Sheet open={open} title="Send Groceries to Cart" onClose={handleClose}>
+    <Sheet open={open} title="Kroger Pickup Cart" onClose={handleClose}>
       <div className="stack cart-sheet-stack">
         <div className="cart-summary-bar">
           <div>
@@ -263,37 +200,12 @@ export function GroceryCartSheet({
                 : `${openCount} ${openCount === 1 ? 'item' : 'items'} ready to shop`}
             </strong>
             <p className="meta" style={{ margin: '2px 0 0' }}>
-              Sync straight to a Kroger-family Pickup cart, or quick-shop Walmart, Target, Instacart &amp; more.
+              Sync your list straight to a Kroger-family Pickup cart.
             </p>
           </div>
         </div>
 
-        <div className="seg seg-2" role="radiogroup" data-glass-host aria-label="Grocery cart provider">
-          <HearthGlassLens value={provider} />
-          <button
-            type="button"
-            role="radio"
-            aria-checked={provider === 'kroger'}
-            aria-pressed={provider === 'kroger'}
-            onClick={() => switchProvider('kroger')}
-          >
-            {provider === 'kroger' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-            <span className="glass-lens-label">Kroger Pickup</span>
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={provider === 'other'}
-            aria-pressed={provider === 'other'}
-            onClick={() => switchProvider('other')}
-          >
-            {provider === 'other' && <span data-glass-highlight className="glass-lens-pill" aria-hidden="true" />}
-            <span className="glass-lens-label">Other Stores</span>
-          </button>
-        </div>
-
-        {provider === 'kroger' && (
-          <div className="stack cart-provider-panel">
+        <div className="stack cart-provider-panel">
             <p className="meta" style={{ margin: 0 }}>
               Direct cart sync for Kroger, King Soopers, Fred Meyer, Ralphs, Harris Teeter, Fry&apos;s, Smith&apos;s, QFC &amp; Mariano&apos;s.
             </p>
@@ -302,7 +214,7 @@ export function GroceryCartSheet({
               <div className="cart-notice">
                 <strong>Synced household required</strong>
                 <p className="meta" style={{ margin: '3px 0 0' }}>
-                  Kroger Pickup connects to your family&apos;s synced Hearth account. Switch to Other Stores or sign in to a synced household.
+                  Kroger Pickup connects to your family&apos;s synced Hearth account. Sign in to a synced household to connect.
                 </p>
               </div>
             ) : krogerLoading && !krogerStatus ? (
@@ -478,73 +390,6 @@ export function GroceryCartSheet({
 
             {krogerError && <p className="error" style={{ margin: 0, fontSize: '0.84rem' }}>{krogerError}</p>}
           </div>
-        )}
-
-        {provider === 'other' && (
-          <div className="stack cart-provider-panel">
-            <p className="meta" style={{ margin: 0 }}>
-              Shop any store right now — copy your full list or tap each item to open it directly in {activeStoreOption.name}.
-            </p>
-
-            <div className="chips" role="radiogroup" aria-label="Choose grocery store">
-              {OTHER_STORES.map((store) => (
-                <button
-                  key={store.id}
-                  type="button"
-                  role="radio"
-                  className="chip"
-                  aria-checked={otherStore === store.id}
-                  aria-pressed={otherStore === store.id}
-                  onClick={() => pickOtherStore(store.id)}
-                >
-                  {store.name}
-                </button>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              data-glass-host
-              className="btn btn-sm btn-accent cart-cta-btn"
-              disabled={openCount === 0}
-              onClick={handleCopyList}
-            >
-              <HearthGlassLayer variant="cta" optics={{ tintColor: '#e07a4c' }} />
-              <span>
-                {listCopied
-                  ? `Copied ${openCount} ${openCount === 1 ? 'item' : 'items'}!`
-                  : openCount === 0
-                    ? 'Add groceries first'
-                    : `Copy full list (${openCount} ${openCount === 1 ? 'item' : 'items'})`}
-              </span>
-            </button>
-
-            {openCount > 0 && (
-              <div className="cart-quickshop-list" aria-label={`Quick shop items on ${activeStoreOption.name}`}>
-                {openGroceries.map((item) => (
-                  <div key={item.id} className="cart-quickshop-row">
-                    <label className="cart-quickshop-check">
-                      <input
-                        type="checkbox"
-                        checked={item.done}
-                        onChange={() => api.toggleGrocery(item.id)}
-                      />
-                      <span>{item.name}</span>
-                    </label>
-                    <a
-                      href={buildStoreSearchUrl(otherStore, item.name)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="cart-quickshop-link"
-                    >
-                      {activeStoreOption.name}
-                    </a>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </Sheet>
   )

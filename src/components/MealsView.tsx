@@ -269,8 +269,8 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                   <HearthGlassLayer variant="cta" optics={{ tintColor: '#e07a4c' }} />
                   <span>
                     {uncheckedGroceries.length > 0
-                      ? `Send to Cart (${uncheckedGroceries.length})`
-                      : 'Kroger & Store Carts'}
+                      ? `Send to Kroger (${uncheckedGroceries.length})`
+                      : 'Kroger Pickup'}
                   </span>
                 </button>
                 {weekRecipeMeals.length > 0 && (
