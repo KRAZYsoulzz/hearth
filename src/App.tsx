@@ -27,9 +27,17 @@ import { HouseExperience } from './experiences/HouseExperience.tsx'
 import { PocketExperience } from './experiences/PocketExperience.tsx'
 import { SystemExperience } from './experiences/SystemExperience.tsx'
 import { OptionsSheet } from './components/OptionsSheet.tsx'
+import { AssistantAnnouncementModal } from './components/AssistantAnnouncementModal.tsx'
+import { MealOnboardingSheet } from './components/MealOnboardingSheet.tsx'
 import { HilltopBanner } from './components/HilltopBanner.tsx'
 import { GearIcon, Sheet } from './components/bits.tsx'
 import { HearthGlassLayer, HearthGlassLens, HearthGlassStyles } from './components/HearthGlass.tsx'
+import {
+  dismissAssistantAnnouncement,
+  getMissingFoodProfilePeople,
+  shouldShowAssistantAnnouncement,
+  snoozeAssistantAnnouncement,
+} from './lib/assistantAnnouncement.ts'
 import { getCalendarSettings, isNativeCalendarSupported, syncDeviceCalendar } from './lib/calendarSync.ts'
 import { setupNativePushListeners, thisPhoneEndpoint } from './lib/push.ts'
 
@@ -75,6 +83,10 @@ function Shell() {
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [styleOpen, setStyleOpen] = useState(false)
   const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [mealOnboardOpen, setMealOnboardOpen] = useState(false)
+  const [mealOnboardInitialPersonId, setMealOnboardInitialPersonId] = useState<string | null>(null)
+  const [announcementClosedForSession, setAnnouncementClosedForSession] = useState(false)
+  const [announcementTick, setAnnouncementTick] = useState(0)
   const [weekStart, setWeekStart] = useState(() => sundayOnOrBefore(today))
   const [selected, setSelected] = useState(today)
   const [announce, setAnnounce] = useState('')
@@ -260,6 +272,10 @@ function Shell() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     const sub = CapApp.addListener('backButton', () => {
+      if (mealOnboardOpen) {
+        setMealOnboardOpen(false)
+        return
+      }
       if (optionsOpen) {
         setOptionsOpen(false)
         return
@@ -282,7 +298,7 @@ function Shell() {
     return () => {
       void sub.then((handle) => handle.remove())
     }
-  }, [carry, optionsOpen, tab])
+  }, [carry, mealOnboardOpen, optionsOpen, tab])
 
   function selectTab(next: NavTab, subView?: MealsSubView) {
     setFocusMessageId(null)
@@ -397,6 +413,56 @@ function Shell() {
     onFocusHandled: () => setFocusMessageId(null),
   }
 
+  const missingFoodPeople = getMissingFoodProfilePeople(data.people)
+  const announcementOpen =
+    !announcementClosedForSession &&
+    !optionsOpen &&
+    !styleOpen &&
+    !quickAddOpen &&
+    !mealOnboardOpen &&
+    announcementTick >= 0 &&
+    shouldShowAssistantAnnouncement(data.household.id, data.people, today)
+
+  const handleOpenProfilesFromAnnouncement = () => {
+    setAnnouncementClosedForSession(true)
+    setMealOnboardInitialPersonId(missingFoodPeople[0]?.id ?? null)
+    setMealOnboardOpen(true)
+  }
+
+  const handleRemindTomorrow = () => {
+    snoozeAssistantAnnouncement(data.household.id, today)
+    setAnnouncementClosedForSession(true)
+    setAnnouncementTick((n) => n + 1)
+  }
+
+  const handleDontShowAgain = () => {
+    dismissAssistantAnnouncement(data.household.id)
+    setAnnouncementClosedForSession(true)
+    setAnnouncementTick((n) => n + 1)
+  }
+
+  const announcementOverlays = (
+    <>
+      <AssistantAnnouncementModal
+        open={announcementOpen}
+        householdName={data.household.name}
+        assistantName={data.household.assistantName || 'House Pip'}
+        honeyDoLabel={data.household.honeyDoLabel || 'Honey-Do List'}
+        missingPeople={missingFoodPeople}
+        totalPeople={data.people.length}
+        onStartProfiles={handleOpenProfilesFromAnnouncement}
+        onRemindTomorrow={handleRemindTomorrow}
+        onDontShowAgain={handleDontShowAgain}
+        onDismissSession={() => setAnnouncementClosedForSession(true)}
+      />
+      <MealOnboardingSheet
+        open={mealOnboardOpen}
+        onClose={() => setMealOnboardOpen(false)}
+        initialPersonId={mealOnboardInitialPersonId}
+      />
+    </>
+  )
+
   if (experience !== 'classic' && !carry) {
     return (
       <>
@@ -407,6 +473,7 @@ function Shell() {
         <p className="sr-only" aria-live="polite">{announce}{api.status ? ` ${api.status}` : ''}</p>
         <ExperienceSheet open={styleOpen} onClose={() => setStyleOpen(false)} />
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />
+        {announcementOverlays}
         <ConfettiRain trigger={celebrateCount} />
       </>
     )
@@ -695,6 +762,7 @@ function Shell() {
         </Sheet>
         <ExperienceSheet open={styleOpen} onClose={() => setStyleOpen(false)} />
         <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} />
+        {announcementOverlays}
         <ConfettiRain trigger={celebrateCount} />
       </div>
     </div>

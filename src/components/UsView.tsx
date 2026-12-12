@@ -3,11 +3,14 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { AVATAR_LABELS, COLORS, PICKER_AVATARS, type AvatarId, type Message } from '../types.ts'
 import { useHousehold } from '../state/HouseholdContext.tsx'
-import { fetchOtherHouseholds } from '../lib/supabase.ts'
+import { cachedHouseholdMediaUrl, fetchOtherHouseholds, householdMediaUrl } from '../lib/supabase.ts'
+import { askBuiltInAssistant } from '../lib/assistant.ts'
+import { isFoodProfileComplete, summarizePersonFoodProfile } from '../lib/foodProfiles.ts'
 import { getPersonSyncPref, setPersonSyncPref } from '../lib/storage.ts'
 import { addDays, householdDateISO, parseISODate, resolveTimeZone } from '../dates.ts'
 import { FamilySharePicker, Sheet } from './bits.tsx'
 import { Face, PersonMark } from './Face.tsx'
+import { MealOnboardingSheet } from './MealOnboardingSheet.tsx'
 
 function formatMessageTime(iso: string, timeZone?: string | null): string {
   const date = new Date(iso)
@@ -53,6 +56,13 @@ export function UsView({
       : null
   ))
   const [text, setText] = useState('')
+  const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null)
+  const [pendingPhotoPreview, setPendingPhotoPreview] = useState<string | null>(null)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [assistantBusy, setAssistantBusy] = useState(false)
+  const [chatNotice, setChatNotice] = useState<string | null>(null)
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
   const threadRef = useRef<HTMLDivElement>(null)
   const [highlightId, setHighlightId] = useState<string | null>(() => (
     focusMessageId && messages.some((m) => m.id === focusMessageId) ? focusMessageId : null
@@ -60,12 +70,21 @@ export function UsView({
   const highlightTimerRef = useRef<number | null>(null)
   const lastReloadAttemptRef = useRef<string | null>(null)
 
-  // Family member modal sheets
+  // Family member & meal onboarding modal sheets
   const [editingPersonId, setEditingPersonId] = useState<string | null>(null)
   const [addingPerson, setAddingPerson] = useState(false)
+  const [mealOnboardOpen, setMealOnboardOpen] = useState(false)
+  const [mealOnboardPersonId, setMealOnboardPersonId] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState<string>(COLORS[1])
   const [newAvatar, setNewAvatar] = useState<AvatarId>('man')
+
+  // Clean up object URL for staged photo preview
+  useEffect(() => {
+    return () => {
+      if (pendingPhotoPreview) URL.revokeObjectURL(pendingPhotoPreview)
+    }
+  }, [pendingPhotoPreview])
 
   // Mark assistant messages seen when active tab
   useEffect(() => {
@@ -74,7 +93,7 @@ export function UsView({
 
   // Scroll to newest message when opening Us or receiving/sending a message
   useEffect(() => {
-    if (!active || focusMessageId || messages.length === 0) return
+    if (!active || focusMessageId || (messages.length === 0 && !assistantBusy)) return
     const scrollToBottom = () => {
       const el = threadRef.current
       if (!el) return
@@ -87,7 +106,7 @@ export function UsView({
       if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
       clearTimeout(timer)
     }
-  }, [active, messages.length, focusMessageId])
+  }, [active, messages.length, focusMessageId, assistantBusy])
 
   // Deep-link message focus
   useEffect(() => {
@@ -187,8 +206,10 @@ export function UsView({
 
   const people = [...data.people].sort((a, b) => a.sortOrder - b.sortOrder)
   const chosen = speaker && people.some((person) => person.id === speaker) ? speaker : people[0]?.id ?? null
+  const chosenPerson = people.find((p) => p.id === chosen) ?? null
   const selectedPerson = editingPersonId ? people.find((p) => p.id === editingPersonId) ?? null : null
   const assistantName = data.household.assistantName || 'House Pip'
+  const builtInEnabled = data.household.builtInAssistant !== false
   const isOffline = api.mode === 'local' || Boolean(api.notice)
   const householdTz = data.household.timezone
   const todayIso = householdDateISO(undefined, householdTz)
@@ -205,6 +226,160 @@ export function UsView({
         label: formatDayDivider(dayIso, todayIso),
         items: [message],
       })
+    }
+  }
+
+  function clearStagedPhoto() {
+    if (pendingPhotoPreview) URL.revokeObjectURL(pendingPhotoPreview)
+    setPendingPhotoFile(null)
+    setPendingPhotoPreview(null)
+  }
+
+  function handleSelectPhoto(file: File) {
+    setChatNotice(null)
+    if (file.size > 5 * 1024 * 1024) {
+      setChatNotice('Photos need to be 5 MB or smaller.')
+      return
+    }
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+    if (file.type && !allowed.includes(file.type)) {
+      setChatNotice('Use a JPEG, PNG, WEBP, or GIF photo.')
+      return
+    }
+    if (pendingPhotoPreview) URL.revokeObjectURL(pendingPhotoPreview)
+    setPendingPhotoFile(file)
+    setPendingPhotoPreview(URL.createObjectURL(file))
+  }
+
+  async function handleSend(event: React.FormEvent) {
+    event.preventDefault()
+    if (!chosen || (!text.trim() && !pendingPhotoFile) || uploadingPhoto) return
+    setChatNotice(null)
+    navigator.vibrate?.(8)
+
+    const outgoingText = text.trim() || (pendingPhotoFile ? 'Turn this into a recipe card if it is a recipe!' : '')
+    const photoFile = pendingPhotoFile
+    setText('')
+    clearStagedPhoto()
+
+    let uploadedPhotoPath: string | null = null
+    if (photoFile && api.uploadChatPhoto) {
+      setUploadingPhoto(true)
+      try {
+        uploadedPhotoPath = await api.uploadChatPhoto(photoFile)
+      } catch (err) {
+        setChatNotice(err instanceof Error ? err.message : 'Could not upload photo.')
+        setUploadingPhoto(false)
+        return
+      }
+      setUploadingPhoto(false)
+    }
+
+    const sendErr = api.sendMessage(chosen, outgoingText, 'house_pip', uploadedPhotoPath)
+    if (sendErr) {
+      setChatNotice(sendErr)
+      return
+    }
+
+    if (!builtInEnabled) return
+
+    // Grab the newly added message id if present on latest state
+    const latestData = apiRef.current.data ?? data
+    if (!latestData) return
+    const latestMsg = [...latestData.messages].reverse().find(
+      (m) => m.authorKind === 'person' && m.body === outgoingText,
+    )
+
+    setAssistantBusy(true)
+    try {
+      const result = await askBuiltInAssistant({
+        mode: api.mode,
+        data: latestData,
+        messageId: latestMsg?.id,
+        body: outgoingText,
+        authorLabel: chosenPerson?.name ?? 'Family',
+        photoPath: uploadedPhotoPath,
+        photoFile,
+      })
+
+      if (!result.ok) {
+        setChatNotice(result.error || `${assistantName} couldn't reply right now.`)
+      } else if (!result.skipped) {
+        if (result.persisted) {
+          if (api.reload) await api.reload()
+        } else {
+          // Local mode: apply returned actions and assistant reply locally
+          for (const action of result.actions ?? []) {
+            if (action.type === 'add_groceries' && Array.isArray(action.items)) {
+              for (const item of action.items) api.addGrocery(item)
+            } else if (action.type === 'save_recipe' && action.recipe) {
+              const rec = action.recipe
+              api.saveRecipe({
+                title: rec.title,
+                subtitle: rec.subtitle ?? '',
+                emoji: rec.emoji ?? '🍽️',
+                kind: rec.kind === 'treat' ? 'treat' : 'dinner',
+                servings: rec.servings ?? 4,
+                servingsLabel: rec.servingsLabel ?? '',
+                prepMinutes: rec.prepMinutes ?? null,
+                cookMinutes: rec.cookMinutes ?? null,
+                timingLabel: rec.timingLabel ?? '',
+                proteinNote: rec.proteinNote ?? '',
+                ingredients: rec.ingredients ?? [],
+                steps: Array.isArray(rec.steps) ? rec.steps.join('\n') : String(rec.steps ?? ''),
+                footer: rec.footer ?? `Made with love by ${assistantName} 🧡`,
+                sourceUrl: '',
+                photoPath: '',
+                calories: rec.calories ?? null,
+                proteinG: rec.proteinG ?? null,
+                carbsG: rec.carbsG ?? null,
+                fatG: rec.fatG ?? null,
+                fiberG: rec.fiberG ?? null,
+                sugarG: rec.sugarG ?? null,
+                sodiumMg: rec.sodiumMg ?? null,
+              })
+            } else if (action.type === 'plan_meal' && action.meal) {
+              api.saveMeal({
+                date: action.meal.date,
+                title: action.meal.title,
+                notes: action.meal.notes ?? '',
+                recipeUrl: '',
+                dinnerTime: action.meal.dinnerTime ?? null,
+              })
+            } else if (action.type === 'add_reminder' && action.reminder) {
+              api.saveReminder({
+                body: action.reminder.body,
+                dueAt: action.reminder.dueAt,
+                personId: null,
+                repeat: action.reminder.repeat ?? 'none',
+              })
+            } else if (action.type === 'add_honey_do' && action.honeyDo) {
+              api.addHoneyDoItem(action.honeyDo.title, chosen)
+            } else if (action.type === 'add_chore' && action.chore) {
+              api.addChore({
+                name: action.chore.name,
+                timesPerWeek: action.chore.timesPerWeek ?? 1,
+                durationMinutes: action.chore.durationMinutes ?? 15,
+                daysOfWeek: action.chore.daysOfWeek ?? null,
+              })
+            }
+          }
+          if (result.memoryUpdate) {
+            const existing = latestData.household.assistantMemory?.trim() ?? ''
+            if (!existing.toLowerCase().includes(result.memoryUpdate.toLowerCase())) {
+              const nextMem = existing ? `${existing}\n- ${result.memoryUpdate}` : `- ${result.memoryUpdate}`
+              api.updateHouseholdSettings({ assistantMemory: nextMem })
+            }
+          }
+          if (result.reply && api.appendAssistantReply) {
+            api.appendAssistantReply(result.reply, latestMsg?.id, assistantName)
+          }
+        }
+      }
+    } catch (err) {
+      setChatNotice(err instanceof Error ? err.message : `${assistantName} couldn't reach the server right now.`)
+    } finally {
+      setAssistantBusy(false)
     }
   }
 
@@ -273,10 +448,15 @@ export function UsView({
           </span>
         </div>
 
-        {messages.length === 0 ? (
+        {messages.length === 0 && !assistantBusy ? (
           <div className="thread-empty us-thread-empty">
             <Face avatar="pip" color="#e8895a" size={44} bob />
             <strong>The board is quiet</strong>
+            {builtInEnabled && (
+              <p className="meta" style={{ margin: '4px 0 0', textAlign: 'center', maxWidth: '280px' }}>
+                Ask {assistantName} to plan dinners, add groceries, or snap a recipe photo to make a card.
+              </p>
+            )}
           </div>
         ) : (
           <div
@@ -322,6 +502,9 @@ export function UsView({
                             {formatMessageTime(message.createdAt, householdTz)}
                           </time>
                         </div>
+                        {message.photoPath && (
+                          <ChatPhoto path={message.photoPath} onOpen={setLightboxUrl} />
+                        )}
                         <p className="bubble-body">{message.body}</p>
                         {!pip && (
                           <div className="bubble-meta">
@@ -341,6 +524,21 @@ export function UsView({
                 })}
               </div>
             ))}
+            {assistantBusy && (
+              <article className="bubble-row is-pip" aria-live="polite">
+                <div className="bubble-avatar">
+                  <Face avatar="pip" color="#e8895a" size={28} bob />
+                </div>
+                <div className="bubble pip chat-thinking-bubble">
+                  <span className="chat-thinking-label">{assistantName} is working on it</span>
+                  <span className="chat-thinking-dots" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              </article>
+            )}
           </div>
         )}
         {isOffline && (
@@ -355,26 +553,69 @@ export function UsView({
             </button>
           </div>
         )}
+        {chatNotice && (
+          <div className="chat-notice-bar" role="status">
+            <span>{chatNotice}</span>
+            <button type="button" className="text-btn" onClick={() => setChatNotice(null)}>Dismiss</button>
+          </div>
+        )}
 
-        {/* 3. Pinned 1-Row Chat Composer */}
+        {/* 3. Pinned Chat Composer with Photo Attachment */}
         <form
           className="composer us-composer-dock"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!chosen || !text.trim()) return
-            navigator.vibrate?.(8)
-            api.sendMessage(chosen, text.trim(), 'house_pip')
-            setText('')
-          }}
+          onSubmit={(event) => void handleSend(event)}
         >
+          {pendingPhotoPreview && (
+            <div className="composer-photo-strip">
+              <img src={pendingPhotoPreview} alt="Attached preview" className="composer-photo-thumb" />
+              <div className="composer-photo-info">
+                <strong>Photo ready</strong>
+                <span className="meta">Snap a recipe card, fridge, or part — add a note or send!</span>
+              </div>
+              <button
+                type="button"
+                className="composer-photo-remove"
+                onClick={clearStagedPhoto}
+                aria-label="Remove attached photo"
+              >
+                ×
+              </button>
+            </div>
+          )}
           <div className="composer-row">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              style={{ display: 'none' }}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) handleSelectPhoto(file)
+              }}
+            />
+            <button
+              type="button"
+              className="composer-photo-btn"
+              disabled={!chosen || uploadingPhoto}
+              onClick={() => photoInputRef.current?.click()}
+              aria-label="Attach photo"
+              title="Attach recipe or household photo"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </button>
             <input
               value={text}
               onChange={(event) => setText(event.target.value)}
               placeholder={
                 !chosen
                   ? 'Add a family member first'
-                  : `Message ${assistantName}…`
+                  : pendingPhotoFile
+                    ? 'Add a note (optional)…'
+                    : `Message ${assistantName}…`
               }
               aria-label="Message"
               className="composer-input"
@@ -382,13 +623,39 @@ export function UsView({
             <button
               className="btn composer-send"
               type="submit"
-              disabled={!chosen || !text.trim()}
+              disabled={!chosen || (!text.trim() && !pendingPhotoFile) || uploadingPhoto}
             >
-              Send
+              {uploadingPhoto ? '…' : 'Send'}
             </button>
           </div>
         </form>
       </section>
+
+      {/* Lightbox for viewing attached chat photo */}
+      {lightboxUrl && (
+        <div
+          className="chat-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Attached photo"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            className="chat-lightbox-close"
+            onClick={() => setLightboxUrl(null)}
+            aria-label="Close photo"
+          >
+            ×
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="Chat attachment"
+            className="chat-lightbox-img"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
 
       {/* Slide-up Sheet: Edit Family Member */}
       <Sheet
@@ -401,9 +668,21 @@ export function UsView({
             key={selectedPerson.id}
             id={selectedPerson.id}
             onClose={() => setEditingPersonId(null)}
+            onOpenMealProfile={(pid) => {
+              setEditingPersonId(null)
+              setMealOnboardPersonId(pid)
+              setMealOnboardOpen(true)
+            }}
           />
         )}
       </Sheet>
+
+      {/* Slide-up Sheet: Family Meal Onboarding Questionnaire */}
+      <MealOnboardingSheet
+        open={mealOnboardOpen}
+        initialPersonId={mealOnboardPersonId}
+        onClose={() => setMealOnboardOpen(false)}
+      />
 
       {/* Slide-up Sheet: Add Family Member */}
       <Sheet
@@ -463,13 +742,50 @@ export function UsView({
   )
 }
 
+function ChatPhoto({ path, onOpen }: { path: string; onOpen: (url: string) => void }) {
+  const cached = cachedHouseholdMediaUrl(path)
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null)
+  const url = cached ?? resolvedUrl
+
+  useEffect(() => {
+    if (cached) return
+    let active = true
+    void householdMediaUrl(path).then((next) => {
+      if (active && next) setResolvedUrl(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [path, cached])
+
+  if (!url) return null
+  return (
+    <button
+      type="button"
+      className="bubble-photo-btn"
+      onClick={() => onOpen(url)}
+      aria-label="View attached photo"
+    >
+      <img src={url} alt="Attached in chat" className="bubble-photo-img" loading="lazy" />
+    </button>
+  )
+}
+
 function nextStatus(status: 'new' | 'seen' | 'handled'): 'new' | 'seen' | 'handled' {
   if (status === 'new') return 'seen'
   if (status === 'seen') return 'handled'
   return 'new'
 }
 
-function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
+function PersonEditor({
+  id,
+  onClose,
+  onOpenMealProfile,
+}: {
+  id: string
+  onClose: () => void
+  onOpenMealProfile: (personId: string) => void
+}) {
   const api = useHousehold()
   const person = api.data?.people.find((item) => item.id === id)
   const myHouseholdId = api.data?.household.id
@@ -487,6 +803,9 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
   }, [myHouseholdId])
 
   if (!person) return null
+
+  const hasMealProfile = isFoodProfileComplete(person.foodProfile)
+  const mealSummary = summarizePersonFoodProfile(person)
 
   function commitName() {
     if (name.trim() && name.trim() !== person?.name) {
@@ -551,6 +870,29 @@ function PersonEditor({ id, onClose }: { id: string; onClose: () => void }) {
           }}
         />
       </label>
+
+      {/* Meal & Taste Profile Card */}
+      <div className="card stack" style={{ padding: '12px 14px', background: '#fffdfa', border: '1px solid var(--line)', boxShadow: 'none', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+          <span className="kicker" style={{ margin: 0 }}>Meal &amp; Taste Profile</span>
+          <span className="meta" style={{ fontSize: '0.78rem' }}>
+            {hasMealProfile ? '✓ Saved' : 'Not set yet'}
+          </span>
+        </div>
+        <p className="meta" style={{ margin: 0, fontSize: '0.84rem' }}>
+          {mealSummary
+            ? mealSummary.replace(/^- \*\*[^*]+\*\*:\s*/, '')
+            : 'Likes, dislikes, allergies, health goals & eating quirks for recipe cards and meal planning.'}
+        </p>
+        <button
+          type="button"
+          className="btn secondary btn-sm"
+          style={{ alignSelf: 'flex-start' }}
+          onClick={() => onOpenMealProfile(person.id)}
+        >
+          {hasMealProfile ? `Edit ${person.name}'s meal profile` : `Set up ${person.name}'s meal profile`}
+        </button>
+      </div>
 
       <div className="stack" style={{ gap: '8px' }}>
         <span className="kicker">Avatar</span>

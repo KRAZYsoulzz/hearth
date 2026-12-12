@@ -9,6 +9,7 @@ import {
   addHoneyDoItem,
   addInstance,
   addPerson,
+  appendAssistantReply,
   clearDoneHoneyDoItems,
   createCalendarFeed,
   clearDoneGroceries,
@@ -65,8 +66,8 @@ import {
 } from '../lib/mutate.ts'
 import { subscribeThisPhone, thisPhoneEndpoint, unsubscribeThisPhone } from '../lib/push.ts'
 import { clearStoredHousehold, resetLocal, saveLocal } from '../lib/storage.ts'
-import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, isUniqueConflict, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadHouseholdAvatar, uploadHouseholdBanner, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
-import type { AvatarId, CalendarFeed, Chore, Data, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
+import { applyChange, beginBoot, fetchAll, friendly, isCurrentBoot, isUniqueConflict, NOTICES, onSchemaChange, schemaGeneration, shouldRetryNotice, subscribe, supabase, uploadChatPhoto, uploadHouseholdAvatar, uploadHouseholdBanner, uploadRecipePhoto, type Boot } from '../lib/supabase.ts'
+import type { AvatarId, CalendarFeed, Chore, Data, FoodProfile, MessageAddressee, MessageStatus, NotifyPrefs, ShareScope, Status } from '../types.ts'
 
 type State = {
   ready: boolean
@@ -96,9 +97,10 @@ export type Api = State & {
   updateHouseholdSettings: (patch: HouseholdSettingsPatch) => void
   restoreLocal: () => void
   addPerson: (input: { name: string; color: string; avatar: AvatarId }) => void
-  updatePerson: (id: string, patch: Partial<{ name: string; color: string; avatar: AvatarId; avatarPhotoPath: string | null }>) => void
+  updatePerson: (id: string, patch: Partial<{ name: string; color: string; avatar: AvatarId; avatarPhotoPath: string | null; foodProfile: FoodProfile | null }>) => void
   uploadPersonAvatar?: (personId: string, file: File) => Promise<string>
   uploadBannerPhoto?: (file: File) => Promise<string>
+  uploadChatPhoto?: (file: File) => Promise<string>
   removePerson: (id: string) => void
   addChore: (input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null; assigneeIds?: string[] }) => void
   updateChore: (id: string, input: { name: string; timesPerWeek?: number; durationMinutes: number; daysOfWeek?: number[] | null; assigneeIds?: string[] }) => void
@@ -134,7 +136,8 @@ export type Api = State & {
   removeRecipe: (id: string) => void
   addIngredientsToGroceries: (recipeId: string, scale?: number, selectedIndices?: number[]) => void
   uploadRecipePhoto: (recipeId: string, file: File) => Promise<string>
-  sendMessage: (personId: string, text: string, addressee?: MessageAddressee) => string | undefined
+  sendMessage: (personId: string, text: string, addressee?: MessageAddressee, photoPath?: string | null) => string | undefined
+  appendAssistantReply?: (body: string, handledMessageId?: string | null, authorLabel?: string) => string | undefined
   setMessageStatus: (id: string, status: MessageStatus) => void
   markPipSeen: () => void
   dismissNote: (id: string) => void
@@ -583,6 +586,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           }
           const mediaPaths = [
             ...(current.people ?? []).map((p) => p.avatarPhotoPath),
+            ...(current.messages ?? []).map((m) => m.photoPath),
             current.household.bannerPhotoPath,
           ].filter((p): p is string => typeof p === 'string' && p.startsWith(`${householdId}/`))
           if (mediaPaths.length > 0) {
@@ -665,6 +669,22 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
             })()
         commit((data) => updateHouseholdSettings(data, { bannerPhotoPath: path }))
         return path
+      } catch (error) {
+        setState((prev) => ({ ...prev, error: friendly(error) }))
+        throw error
+      }
+    },
+    uploadChatPhoto: async (file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        const message = 'Photos need to be 5 MB or smaller.'
+        setState((prev) => ({ ...prev, error: message }))
+        throw new Error(message)
+      }
+      try {
+        if (modeRef.current === 'local') return await readPhoto(file)
+        const householdId = dataRef.current?.household.id
+        if (!householdId) throw new Error('Open the hearth first.')
+        return await uploadChatPhoto(householdId, file)
       } catch (error) {
         setState((prev) => ({ ...prev, error: friendly(error) }))
         throw error
@@ -762,7 +782,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         throw error
       }
     },
-    sendMessage: (personId, text, addressee) => commit((data) => sendMessage(data, personId, text, addressee)),
+    sendMessage: (personId, text, addressee, photoPath) => commit((data) => sendMessage(data, personId, text, addressee, photoPath)),
+    appendAssistantReply: (body, handledMessageId, authorLabel) => commit((data) => appendAssistantReply(data, body, handledMessageId, authorLabel)),
     setMessageStatus: (id, next) => commit((data) => setMessageStatus(data, id, next)),
     markPipSeen: () => commit((data) => markPipSeen(data)),
     dismissNote: (id) => commit((data) => dismissNote(data, id)),

@@ -7,6 +7,7 @@ import {
   findRufeSnowLocation,
   getClientCredentialsToken,
   refreshAccessToken,
+  searchKrogerLocations,
   searchPickupProducts,
   type KrogerCandidate,
 } from './kroger.ts';
@@ -14,10 +15,63 @@ import { pickBestKrogerProducts } from './picker.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEFAULT_HOUSEHOLD_ID = 'f81ab9b2-0de0-4451-afc1-ce767859de41';
+const DEFAULT_ANON_KEY = 'sb_publishable_j7d7CLZxW9KOezSpcoIbKg_kczS6szT';
 const WEEKLY_BUDGET = 125;
 
 function getSharedSecret(): string {
   return Deno.env.get('KROGER_SYNC_SECRET') || Deno.env.get('HEARTH_INBOX_WEBHOOK_SECRET') || '';
+}
+
+function getStateSecret(): string {
+  return getSharedSecret() || Deno.env.get('KROGER_CLIENT_SECRET') || '';
+}
+
+function resolveAllowedOrigin(req: Request): string {
+  const origin = req.headers.get('origin') ?? '';
+  if (!origin) return 'https://hilltophearth.netlify.app';
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    const extraOrigins = [Deno.env.get('APP_URL'), Deno.env.get('HEARTH_APP_URL')]
+      .filter(Boolean)
+      .map((u) => {
+        try {
+          return new URL(String(u)).origin;
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean);
+    if (
+      extraOrigins.includes(parsed.origin) ||
+      host === 'hilltophearth.netlify.app' ||
+      host.endsWith('--hilltophearth.netlify.app') ||
+      host === 'localhost' ||
+      host === '127.0.0.1'
+    ) {
+      return origin;
+    }
+  } catch {
+    // ignore malformed origin
+  }
+  return 'https://hilltophearth.netlify.app';
+}
+
+function corsHeaders(req: Request): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': resolveAllowedOrigin(req),
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, apikey',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    Vary: 'Origin',
+  };
+}
+
+function jsonResponse(req: Request, status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: corsHeaders(req),
+  });
 }
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -30,16 +84,50 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function isAuthorized(req: Request, queryToken?: string | null): boolean {
+function extractBearer(req: Request): string {
+  return (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+}
+
+function isSharedSecretAuthorized(req: Request, queryToken?: string | null): boolean {
   const secret = getSharedSecret();
   if (!secret) return false;
-  const headerToken = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
-  const token = headerToken || (queryToken ?? '').trim();
+  const token = extractBearer(req) || (queryToken ?? '').trim();
   return Boolean(token && timingSafeEqual(token, secret));
 }
 
-async function signState(householdId: string, secret: string): Promise<string> {
-  const payload = `${householdId}.${Date.now()}`;
+async function verifyMemberHousehold(
+  supabaseUrl: string,
+  anonKey: string,
+  userJwt: string,
+  householdId: string
+): Promise<{ id: string; assistant_name?: string | null } | null> {
+  if (!userJwt || !UUID_RE.test(householdId)) return null;
+  const userClient = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${userJwt}` } },
+  });
+  const { data, error } = await userClient
+    .from('households')
+    .select('id, assistant_name')
+    .eq('id', householdId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data;
+}
+
+function toBase64Url(input: string): string {
+  return btoa(unescape(encodeURIComponent(input)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+}
+
+function fromBase64Url(input: string): string {
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
+  return decodeURIComponent(escape(atob(padded)));
+}
+
+async function hmacHex(payload: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),
@@ -48,31 +136,65 @@ async function signState(householdId: string, secret: string): Promise<string> {
     ['sign']
   );
   const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
-  const sig = Array.from(new Uint8Array(sigBuf))
+  return Array.from(new Uint8Array(sigBuf))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
-  return `${payload}.${sig}`;
 }
 
-async function verifyState(state: string, secret: string): Promise<string | null> {
+interface OAuthStatePayload {
+  householdId: string;
+  locationId?: string;
+  locationName?: string;
+  ts: number;
+}
+
+async function signStatePayload(
+  data: Omit<OAuthStatePayload, 'ts'>,
+  secret: string
+): Promise<string> {
+  const encoded = toBase64Url(
+    JSON.stringify({
+      householdId: data.householdId,
+      locationId: data.locationId || undefined,
+      locationName: data.locationName ? data.locationName.slice(0, 120) : undefined,
+      ts: Date.now(),
+    })
+  );
+  const sig = await hmacHex(`v2.${encoded}`, secret);
+  return `v2.${encoded}.${sig}`;
+}
+
+async function verifyState(state: string, secret: string): Promise<OAuthStatePayload | null> {
+  if (!secret || !state) return null;
   const parts = state.split('.');
+  if (parts.length === 3 && parts[0] === 'v2') {
+    const [, encoded, sig] = parts;
+    const expectedSig = await hmacHex(`v2.${encoded}`, secret);
+    if (!timingSafeEqual(sig, expectedSig)) return null;
+    try {
+      const parsed = JSON.parse(fromBase64Url(encoded)) as Partial<OAuthStatePayload>;
+      if (!parsed.householdId || !UUID_RE.test(parsed.householdId)) return null;
+      const ts = Number(parsed.ts);
+      if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > 15 * 60_000) return null;
+      return {
+        householdId: parsed.householdId,
+        locationId: typeof parsed.locationId === 'string' ? parsed.locationId.trim().slice(0, 32) : undefined,
+        locationName: typeof parsed.locationName === 'string' ? parsed.locationName.trim().slice(0, 120) : undefined,
+        ts,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  // Legacy format: `${householdId}.${ts}.${sig}`
   if (parts.length !== 3) return null;
   const [householdId, tsStr, sig] = parts;
   if (!UUID_RE.test(householdId)) return null;
   const ts = Number(tsStr);
   if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > 15 * 60_000) return null;
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  const expectedBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${householdId}.${tsStr}`));
-  const expectedSig = Array.from(new Uint8Array(expectedBuf))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-  return timingSafeEqual(sig, expectedSig) ? householdId : null;
+  const expectedSig = await hmacHex(`${householdId}.${tsStr}`, secret);
+  return timingSafeEqual(sig, expectedSig) ? { householdId, ts } : null;
 }
 
 function escapeHtml(raw: string): string {
@@ -84,15 +206,18 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function htmlPage(title: string, body: string, status = 200): Response {
+function htmlPage(title: string, body: string, status = 200, notifySuccess = false): Response {
   const safeTitle = escapeHtml(title);
   const safeBody = escapeHtml(body);
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:460px;margin:48px auto;padding:24px;background:#faf7f2;color:#222;line-height:1.5}h1{font-size:1.35rem;margin-bottom:8px}p{color:#444}</style></head><body><h1>${safeTitle}</h1><p>${safeBody}</p></body></html>`;
+  const closeScript = notifySuccess
+    ? `<script>try{if(window.opener){window.opener.postMessage({type:'HEARTH_KROGER_CONNECTED'},'*');setTimeout(function(){window.close();},600);}}catch(e){}</script>`
+    : '';
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title><style>body{font-family:system-ui,-apple-system,sans-serif;max-width:460px;margin:48px auto;padding:24px;background:#faf7f2;color:#222;line-height:1.5}h1{font-size:1.35rem;margin-bottom:8px}p{color:#444}</style></head><body><h1>${safeTitle}</h1><p>${safeBody}</p>${closeScript}</body></html>`;
   return new Response(html, {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'",
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
       'Referrer-Policy': 'no-referrer',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
@@ -100,9 +225,255 @@ function htmlPage(title: string, body: string, status = 200): Response {
   });
 }
 
+async function runHouseholdSync({
+  supabase,
+  householdId,
+  krogerClientId,
+  krogerClientSecret,
+  geminiKey,
+  dryRun,
+  postSummary,
+  testItems,
+  assistantLabel,
+}: {
+  supabase: ReturnType<typeof createClient>;
+  householdId: string;
+  krogerClientId: string;
+  krogerClientSecret: string;
+  geminiKey: string;
+  dryRun: boolean;
+  postSummary: boolean;
+  testItems?: string[];
+  assistantLabel?: string;
+}) {
+  const { data: conn, error: connErr } = await supabase
+    .from('kroger_connections')
+    .select('household_id, location_id, location_name, refresh_token, access_token, access_token_expires_at')
+    .eq('household_id', householdId)
+    .maybeSingle();
+
+  if (connErr) throw new Error(connErr.message);
+
+  let customerAccessToken = '';
+  let locationId = conn?.location_id || '';
+  let locationName = conn?.location_name || '';
+
+  const catalogToken = await getClientCredentialsToken(krogerClientId, krogerClientSecret);
+  if (!locationId) {
+    const loc = await findRufeSnowLocation(catalogToken, '76248', 'rufe snow');
+    locationId = loc.locationId;
+    locationName = loc.name;
+  }
+
+  if (!dryRun) {
+    if (!conn) {
+      return {
+        status: 400,
+        body: { ok: false, code: 'not_connected', error: 'Kroger is not linked for this household yet.' },
+      };
+    }
+    const expiresMs = conn.access_token_expires_at ? Date.parse(conn.access_token_expires_at) : 0;
+    if (conn.access_token && expiresMs > Date.now() + 60_000) {
+      customerAccessToken = conn.access_token;
+    } else {
+      const refreshed = await refreshAccessToken(krogerClientId, krogerClientSecret, conn.refresh_token);
+      customerAccessToken = refreshed.access_token;
+      const newExpires = new Date(Date.now() + Math.max(60, refreshed.expires_in - 60) * 1000).toISOString();
+      await supabase
+        .from('kroger_connections')
+        .update({
+          access_token: refreshed.access_token,
+          refresh_token: refreshed.refresh_token || conn.refresh_token,
+          access_token_expires_at: newExpires,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('household_id', householdId);
+    }
+  }
+
+  let pendingItems: Array<{ id: string; name: string }> = [];
+  if (dryRun && Array.isArray(testItems) && testItems.length > 0) {
+    pendingItems = testItems.map((name, idx) => ({ id: `test-${idx + 1}`, name }));
+  } else {
+    const [itemsRes, syncedRes] = await Promise.all([
+      supabase
+        .from('grocery_items')
+        .select('id, name')
+        .eq('household_id', householdId)
+        .eq('done', false)
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('kroger_synced_items')
+        .select('grocery_item_id')
+        .eq('household_id', householdId),
+    ]);
+    if (itemsRes.error) throw new Error(itemsRes.error.message);
+    if (syncedRes.error) throw new Error(syncedRes.error.message);
+    const syncedSet = new Set((syncedRes.data ?? []).map((r) => r.grocery_item_id));
+    pendingItems = (itemsRes.data ?? []).filter((it) => !syncedSet.has(it.id));
+  }
+
+  if (pendingItems.length === 0) {
+    return {
+      status: 200,
+      body: { ok: true, synced: 0, skipped: 0, location: locationName, message: 'All open grocery items are already in your Kroger cart.' },
+    };
+  }
+
+  const itemsWithCandidates: Array<{
+    grocery_item_id: string;
+    requested_name: string;
+    candidates: KrogerCandidate[];
+  }> = [];
+  for (let i = 0; i < pendingItems.length; i += 5) {
+    const batch = pendingItems.slice(i, i + 5);
+    const results = await Promise.all(
+      batch.map(async (it) => ({
+        grocery_item_id: it.id,
+        requested_name: it.name,
+        candidates: await searchPickupProducts(catalogToken, locationId, it.name, 8),
+      }))
+    );
+    itemsWithCandidates.push(...results);
+  }
+
+  const choices = await pickBestKrogerProducts(geminiKey, itemsWithCandidates);
+  const candidateLookup = new Map<string, KrogerCandidate>();
+  for (const row of itemsWithCandidates) {
+    for (const c of row.candidates) candidateLookup.set(`${row.grocery_item_id}:${c.upc}`, c);
+  }
+
+  const matched: Array<{
+    grocery_item_id: string;
+    requested_name: string;
+    upc: string;
+    matched_name: string;
+    quantity: number;
+    unit_price: number | null;
+  }> = [];
+  const unmatched: Array<{ requested_name: string; reason: string }> = [];
+
+  for (const c of choices) {
+    if (c.matched && c.upc) {
+      const cand = candidateLookup.get(`${c.grocery_item_id}:${c.upc}`);
+      if (cand) {
+        matched.push({
+          grocery_item_id: c.grocery_item_id,
+          requested_name: c.requested_name,
+          upc: cand.upc,
+          matched_name: [cand.description, cand.size].filter(Boolean).join(' · '),
+          quantity: c.quantity,
+          unit_price: cand.promoPrice ?? cand.regularPrice,
+        });
+        continue;
+      }
+    }
+    unmatched.push({
+      requested_name: c.requested_name,
+      reason: c.reason || 'No in-stock pickup match found',
+    });
+  }
+
+  if (dryRun) {
+    return {
+      status: 200,
+      body: { ok: true, dry_run: true, location: locationName, matched, unmatched },
+    };
+  }
+
+  if (matched.length > 0) {
+    await addItemsToKrogerCart(
+      customerAccessToken,
+      matched.map((m) => ({ upc: m.upc, quantity: m.quantity }))
+    );
+
+    const { error: trackErr } = await supabase.from('kroger_synced_items').upsert(
+      matched.map((m) => ({
+        household_id: householdId,
+        grocery_item_id: m.grocery_item_id,
+        upc: m.upc,
+        matched_name: m.matched_name,
+        quantity: m.quantity,
+        unit_price: m.unit_price,
+      })),
+      { onConflict: 'household_id,grocery_item_id' }
+    );
+    if (trackErr) console.error('[hearth-kroger] failed to record synced items:', trackErr.message);
+  }
+
+  const { data: allSynced } = await supabase
+    .from('kroger_synced_items')
+    .select('quantity, unit_price')
+    .eq('household_id', householdId);
+  const estTotal = (allSynced ?? []).reduce(
+    (sum, r) => sum + Number(r.quantity || 1) * Number(r.unit_price || 0),
+    0
+  );
+
+  if (postSummary && (matched.length > 0 || unmatched.length > 0)) {
+    const storeShort = locationName || 'Kroger';
+    const lines: string[] = [];
+    if (matched.length > 0) {
+      lines.push(`Added ${matched.length} item${matched.length === 1 ? '' : 's'} to the ${storeShort} pickup cart 🛒:`);
+      for (const m of matched) {
+        const priceStr = m.unit_price != null ? ` ($${(m.unit_price * m.quantity).toFixed(2)})` : '';
+        lines.push(`- ${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.matched_name}${priceStr}`);
+      }
+    }
+    if (unmatched.length > 0) {
+      lines.push('Needs a quick look (not added):');
+      for (const u of unmatched) {
+        lines.push(`- ${u.requested_name} — ${u.reason}`);
+      }
+    }
+    if (estTotal > 0) {
+      const budgetNote = estTotal > WEEKLY_BUDGET ? ` ⚠️ over the $${WEEKLY_BUDGET} budget` : ` (budget $${WEEKLY_BUDGET})`;
+      lines.push(`Est. synced cart total: ~$${estTotal.toFixed(2)}${budgetNote}.`);
+    }
+
+    let sender = assistantLabel || '';
+    if (!sender) {
+      const hhRes = await supabase
+        .from('households')
+        .select('assistant_name')
+        .eq('id', householdId)
+        .maybeSingle();
+      sender = hhRes.data?.assistant_name || 'House Pip';
+    }
+
+    await supabase.from('messages').insert({
+      household_id: householdId,
+      author_kind: 'assistant',
+      person_id: null,
+      author_label: sender,
+      body: lines.join('\n').slice(0, 2000),
+      status: 'handled',
+      addressee: 'house_pip',
+    });
+  }
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      synced: matched.length,
+      skipped: unmatched.length,
+      est_total: Number(estTotal.toFixed(2)),
+      location: locationName,
+      matched,
+      unmatched,
+    },
+  };
+}
+
 Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
+  }
+
   const url = new URL(req.url);
   const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || DEFAULT_ANON_KEY;
   const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   const krogerClientId = Deno.env.get('KROGER_CLIENT_ID') || '';
   const krogerClientSecret = Deno.env.get('KROGER_CLIENT_SECRET') || '';
@@ -111,9 +482,9 @@ Deno.serve(async (req: Request) => {
   const redirectUri = `${supabaseUrl}/functions/v1/hearth-kroger?action=callback`;
   const supabase = createClient(supabaseUrl, serviceKey);
 
-  // 1) OAuth start: GET ?action=connect&household_id=...&token=...
+  // 1) Legacy GET OAuth start: GET ?action=connect&household_id=...&token=...
   if (req.method === 'GET' && url.searchParams.get('action') === 'connect') {
-    if (!isAuthorized(req, url.searchParams.get('token'))) {
+    if (!isSharedSecretAuthorized(req, url.searchParams.get('token'))) {
       return htmlPage('Unauthorized', 'Missing or invalid token.', 401);
     }
     if (!krogerClientId || !krogerClientSecret) {
@@ -123,7 +494,14 @@ Deno.serve(async (req: Request) => {
     if (!UUID_RE.test(householdId)) {
       return htmlPage('Invalid Household', 'Valid household_id is required.', 400);
     }
-    const state = await signState(householdId, getSharedSecret());
+    const state = await signStatePayload(
+      {
+        householdId,
+        locationId: url.searchParams.get('location_id') || undefined,
+        locationName: url.searchParams.get('location_name') || undefined,
+      },
+      getStateSecret()
+    );
     const authorizeUrl = buildAuthorizeUrl(krogerClientId, redirectUri, state);
     return new Response(null, {
       status: 302,
@@ -146,24 +524,30 @@ Deno.serve(async (req: Request) => {
     if (!code || !state) {
       return htmlPage('Invalid Callback', 'Missing OAuth code or state.', 400);
     }
-    const householdId = await verifyState(state, getSharedSecret());
-    if (!householdId) {
-      return htmlPage('Expired Link', 'That sign-in link expired or is invalid. Ask Antigravity for a fresh link.', 400);
+    const stateData = await verifyState(state, getStateSecret());
+    if (!stateData) {
+      return htmlPage('Expired Link', 'That sign-in link expired or is invalid. Return to Hearth and tap Connect Kroger again.', 400);
     }
     try {
       const tokens = await exchangeAuthCode(krogerClientId, krogerClientSecret, redirectUri, code);
       if (!tokens.refresh_token) {
         throw new Error('Kroger did not return a refresh_token');
       }
-      const catalogToken = await getClientCredentialsToken(krogerClientId, krogerClientSecret);
-      const loc = await findRufeSnowLocation(catalogToken, '76248', 'rufe snow');
+      let locationId = stateData.locationId || '';
+      let locationName = stateData.locationName || '';
+      if (!locationId) {
+        const catalogToken = await getClientCredentialsToken(krogerClientId, krogerClientSecret);
+        const loc = await findRufeSnowLocation(catalogToken, '76248', 'rufe snow');
+        locationId = loc.locationId;
+        locationName = loc.name;
+      }
       const expiresAt = new Date(Date.now() + Math.max(60, tokens.expires_in - 60) * 1000).toISOString();
 
       const { error } = await supabase.from('kroger_connections').upsert(
         {
-          household_id: householdId,
-          location_id: loc.locationId,
-          location_name: loc.name,
+          household_id: stateData.householdId,
+          location_id: locationId,
+          location_name: locationName,
           refresh_token: tokens.refresh_token,
           access_token: tokens.access_token,
           access_token_expires_at: expiresAt,
@@ -175,7 +559,9 @@ Deno.serve(async (req: Request) => {
 
       return htmlPage(
         'Kroger Connected! 🛒',
-        `Hearth is now linked to ${loc.name} for Pickup cart sync. You can close this tab.`
+        `Hearth is now linked to ${locationName || 'your Kroger store'} for Pickup cart sync. You can close this window and return to Hearth.`,
+        200,
+        true
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -184,263 +570,162 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // 3) Cart sync: POST /functions/v1/hearth-kroger
+  // 3) Authenticated POST actions (user JWT or cron shared secret)
   if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
-      status: 405,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  if (!isAuthorized(req)) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  if (!krogerClientId || !krogerClientSecret) {
-    return new Response(JSON.stringify({ error: 'KROGER_CLIENT_ID / KROGER_CLIENT_SECRET not configured' }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse(req, 405, { ok: false, error: 'Method Not Allowed' });
   }
 
   const body = (await req.json().catch(() => ({}))) as {
+    action?: string;
     household_id?: string;
+    zip_code?: string;
+    location_id?: string;
+    location_name?: string;
     dry_run?: boolean;
     post_summary?: boolean;
     test_items?: string[];
   };
-  const householdId = body.household_id || DEFAULT_HOUSEHOLD_ID;
-  const dryRun = Boolean(body.dry_run);
-  const postSummary = body.post_summary !== false;
 
+  const action = String(body.action ?? 'sync').trim().toLowerCase();
+  const isCron = isSharedSecretAuthorized(req);
+
+  // Cron-only multi-household sync: POST { action: 'sync_all' }
+  if (action === 'sync_all') {
+    if (!isCron) {
+      return jsonResponse(req, 401, { ok: false, error: 'Unauthorized' });
+    }
+    if (!krogerClientId || !krogerClientSecret) {
+      return jsonResponse(req, 503, { ok: false, code: 'missing_kroger_keys', error: 'Kroger credentials not configured on server.' });
+    }
+    const { data: rows, error } = await supabase.from('kroger_connections').select('household_id');
+    if (error) return jsonResponse(req, 500, { ok: false, error: error.message });
+    const results = [];
+    for (const row of rows ?? []) {
+      try {
+        const res = await runHouseholdSync({
+          supabase,
+          householdId: row.household_id,
+          krogerClientId,
+          krogerClientSecret,
+          geminiKey,
+          dryRun: Boolean(body.dry_run),
+          postSummary: body.post_summary !== false,
+        });
+        results.push({ household_id: row.household_id, ...res.body });
+      } catch (err) {
+        results.push({
+          household_id: row.household_id,
+          ok: false,
+          error: err instanceof Error ? err.message : 'Sync failed',
+        });
+      }
+    }
+    return jsonResponse(req, 200, { ok: true, count: results.length, results });
+  }
+
+  const householdId = String(body.household_id || (isCron ? DEFAULT_HOUSEHOLD_ID : '')).trim();
   if (!UUID_RE.test(householdId)) {
-    return new Response(JSON.stringify({ error: 'Invalid household_id' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
+    return jsonResponse(req, 400, { ok: false, error: 'Valid household_id is required.' });
+  }
+
+  let assistantLabel: string | undefined;
+  if (!isCron) {
+    const member = await verifyMemberHousehold(supabaseUrl, anonKey, extractBearer(req), householdId);
+    if (!member) {
+      return jsonResponse(req, 403, { ok: false, error: 'Sign in as a member of this household to manage Kroger sync.' });
+    }
+    assistantLabel = member.assistant_name || undefined;
+  }
+
+  // Action: status (never returns OAuth tokens)
+  if (action === 'status') {
+    const [connRes, countRes] = await Promise.all([
+      supabase
+        .from('kroger_connections')
+        .select('location_id, location_name, connected_at, updated_at')
+        .eq('household_id', householdId)
+        .maybeSingle(),
+      supabase
+        .from('kroger_synced_items')
+        .select('id', { count: 'exact', head: true })
+        .eq('household_id', householdId),
+    ]);
+    if (connRes.error) {
+      return jsonResponse(req, 500, { ok: false, error: 'Could not check Kroger connection.' });
+    }
+    return jsonResponse(req, 200, {
+      ok: true,
+      configured: Boolean(krogerClientId && krogerClientSecret),
+      connected: Boolean(connRes.data),
+      locationId: connRes.data?.location_id ?? null,
+      locationName: connRes.data?.location_name ?? null,
+      connectedAt: connRes.data?.connected_at ?? null,
+      syncedCount: countRes.count ?? 0,
     });
   }
 
-  try {
-    // Load Kroger connection (optional in dry_run if test_items provided)
-    const { data: conn, error: connErr } = await supabase
-      .from('kroger_connections')
-      .select('household_id, location_id, location_name, refresh_token, access_token, access_token_expires_at')
-      .eq('household_id', householdId)
-      .maybeSingle();
+  // Action: disconnect
+  if (action === 'disconnect') {
+    await Promise.all([
+      supabase.from('kroger_synced_items').delete().eq('household_id', householdId),
+      supabase.from('kroger_connections').delete().eq('household_id', householdId),
+    ]);
+    return jsonResponse(req, 200, { ok: true, connected: false });
+  }
 
-    if (connErr) throw new Error(connErr.message);
+  if (!krogerClientId || !krogerClientSecret) {
+    return jsonResponse(req, 503, {
+      ok: false,
+      code: 'missing_kroger_keys',
+      error: 'Kroger API credentials are not configured in Supabase Secrets yet.',
+    });
+  }
 
-    let customerAccessToken = '';
-    let locationId = conn?.location_id || '';
-    let locationName = conn?.location_name || '';
+  // Action: locations (search stores near ZIP)
+  if (action === 'locations') {
+    try {
+      const catalogToken = await getClientCredentialsToken(krogerClientId, krogerClientSecret);
+      const locations = await searchKrogerLocations(catalogToken, String(body.zip_code ?? ''), 10);
+      return jsonResponse(req, 200, { ok: true, locations });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not search Kroger stores.';
+      return jsonResponse(req, 400, { ok: false, error: msg });
+    }
+  }
 
-    const catalogToken = await getClientCredentialsToken(krogerClientId, krogerClientSecret);
+  // Action: connect_url (returns Kroger OAuth URL directly for popup / browser launch)
+  if (action === 'connect_url') {
+    const locationId = String(body.location_id ?? '').trim().slice(0, 32);
+    const locationName = String(body.location_name ?? '').trim().slice(0, 120);
     if (!locationId) {
-      const loc = await findRufeSnowLocation(catalogToken, '76248', 'rufe snow');
-      locationId = loc.locationId;
-      locationName = loc.name;
+      return jsonResponse(req, 400, { ok: false, error: 'Pick your local store first.' });
     }
-
-    if (!dryRun) {
-      if (!conn) {
-        return new Response(
-          JSON.stringify({ error: 'Kroger not connected yet. Open the connect link first.' }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-      const expiresMs = conn.access_token_expires_at ? Date.parse(conn.access_token_expires_at) : 0;
-      if (conn.access_token && expiresMs > Date.now() + 60_000) {
-        customerAccessToken = conn.access_token;
-      } else {
-        const refreshed = await refreshAccessToken(krogerClientId, krogerClientSecret, conn.refresh_token);
-        customerAccessToken = refreshed.access_token;
-        const newExpires = new Date(Date.now() + Math.max(60, refreshed.expires_in - 60) * 1000).toISOString();
-        await supabase
-          .from('kroger_connections')
-          .update({
-            access_token: refreshed.access_token,
-            refresh_token: refreshed.refresh_token || conn.refresh_token,
-            access_token_expires_at: newExpires,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('household_id', householdId);
-      }
+    const secret = getStateSecret();
+    if (!secret) {
+      return jsonResponse(req, 500, { ok: false, error: 'OAuth state secret not configured.' });
     }
+    const state = await signStatePayload({ householdId, locationId, locationName }, secret);
+    const authorizeUrl = buildAuthorizeUrl(krogerClientId, redirectUri, state);
+    return jsonResponse(req, 200, { ok: true, url: authorizeUrl });
+  }
 
-    // Load unsynced open grocery items (or test_items in dry_run)
-    let pendingItems: Array<{ id: string; name: string }> = [];
-    if (dryRun && Array.isArray(body.test_items) && body.test_items.length > 0) {
-      pendingItems = body.test_items.map((name, idx) => ({ id: `test-${idx + 1}`, name }));
-    } else {
-      const [itemsRes, syncedRes] = await Promise.all([
-        supabase
-          .from('grocery_items')
-          .select('id, name')
-          .eq('household_id', householdId)
-          .eq('done', false)
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('kroger_synced_items')
-          .select('grocery_item_id')
-          .eq('household_id', householdId),
-      ]);
-      if (itemsRes.error) throw new Error(itemsRes.error.message);
-      if (syncedRes.error) throw new Error(syncedRes.error.message);
-      const syncedSet = new Set((syncedRes.data ?? []).map((r) => r.grocery_item_id));
-      pendingItems = (itemsRes.data ?? []).filter((it) => !syncedSet.has(it.id));
-    }
-
-    if (pendingItems.length === 0) {
-      return new Response(
-        JSON.stringify({ synced: 0, skipped: 0, location: locationName, message: 'No new grocery items' }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Search Kroger pickup catalog in parallel (batches of 5 to stay polite on rate limits)
-    const itemsWithCandidates: Array<{
-      grocery_item_id: string;
-      requested_name: string;
-      candidates: KrogerCandidate[];
-    }> = [];
-    for (let i = 0; i < pendingItems.length; i += 5) {
-      const batch = pendingItems.slice(i, i + 5);
-      const results = await Promise.all(
-        batch.map(async (it) => ({
-          grocery_item_id: it.id,
-          requested_name: it.name,
-          candidates: await searchPickupProducts(catalogToken, locationId, it.name, 8),
-        }))
-      );
-      itemsWithCandidates.push(...results);
-    }
-
-    const choices = await pickBestKrogerProducts(geminiKey, itemsWithCandidates);
-    const candidateLookup = new Map<string, KrogerCandidate>();
-    for (const row of itemsWithCandidates) {
-      for (const c of row.candidates) candidateLookup.set(`${row.grocery_item_id}:${c.upc}`, c);
-    }
-
-    const matched: Array<{
-      grocery_item_id: string;
-      requested_name: string;
-      upc: string;
-      matched_name: string;
-      quantity: number;
-      unit_price: number | null;
-    }> = [];
-    const unmatched: Array<{ requested_name: string; reason: string }> = [];
-
-    for (const c of choices) {
-      if (c.matched && c.upc) {
-        const cand = candidateLookup.get(`${c.grocery_item_id}:${c.upc}`);
-        if (cand) {
-          matched.push({
-            grocery_item_id: c.grocery_item_id,
-            requested_name: c.requested_name,
-            upc: cand.upc,
-            matched_name: [cand.description, cand.size].filter(Boolean).join(' · '),
-            quantity: c.quantity,
-            unit_price: cand.promoPrice ?? cand.regularPrice,
-          });
-          continue;
-        }
-      }
-      unmatched.push({
-        requested_name: c.requested_name,
-        reason: c.reason || 'No in-stock pickup match found',
-      });
-    }
-
-    if (dryRun) {
-      return new Response(
-        JSON.stringify({ dry_run: true, location: locationName, matched, unmatched }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // Add matched items to Alexa's Kroger pickup cart
-    if (matched.length > 0) {
-      await addItemsToKrogerCart(
-        customerAccessToken,
-        matched.map((m) => ({ upc: m.upc, quantity: m.quantity }))
-      );
-
-      const { error: trackErr } = await supabase.from('kroger_synced_items').upsert(
-        matched.map((m) => ({
-          household_id: householdId,
-          grocery_item_id: m.grocery_item_id,
-          upc: m.upc,
-          matched_name: m.matched_name,
-          quantity: m.quantity,
-          unit_price: m.unit_price,
-        })),
-        { onConflict: 'household_id,grocery_item_id' }
-      );
-      if (trackErr) console.error('[hearth-kroger] failed to record synced items:', trackErr.message);
-    }
-
-    // Estimate running synced cart total for budget awareness
-    const { data: allSynced } = await supabase
-      .from('kroger_synced_items')
-      .select('quantity, unit_price')
-      .eq('household_id', householdId);
-    const estTotal = (allSynced ?? []).reduce(
-      (sum, r) => sum + Number(r.quantity || 1) * Number(r.unit_price || 0),
-      0
-    );
-
-    if (postSummary && (matched.length > 0 || unmatched.length > 0)) {
-      const lines: string[] = [];
-      if (matched.length > 0) {
-        lines.push(`Added ${matched.length} item${matched.length === 1 ? '' : 's'} to the Kroger Rufe Snow pickup cart 🛒:`);
-        for (const m of matched) {
-          const priceStr = m.unit_price != null ? ` ($${(m.unit_price * m.quantity).toFixed(2)})` : '';
-          lines.push(`- ${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.matched_name}${priceStr}`);
-        }
-      }
-      if (unmatched.length > 0) {
-        lines.push(`Needs a quick look (not added):`);
-        for (const u of unmatched) {
-          lines.push(`- ${u.requested_name} — ${u.reason}`);
-        }
-      }
-      if (estTotal > 0) {
-        const budgetNote = estTotal > WEEKLY_BUDGET ? ` ⚠️ over the $${WEEKLY_BUDGET} budget` : ` (budget $${WEEKLY_BUDGET})`;
-        lines.push(`Est. synced cart total: ~$${estTotal.toFixed(2)}${budgetNote}.`);
-      }
-
-      await supabase.from('messages').insert({
-        household_id: householdId,
-        author_kind: 'assistant',
-        person_id: null,
-        author_label: 'Chef Pip',
-        body: lines.join('\n').slice(0, 2000),
-        status: 'handled',
-        addressee: 'house_pip',
-      });
-    }
-
-    return new Response(
-      JSON.stringify({
-        synced: matched.length,
-        skipped: unmatched.length,
-        est_total: Number(estTotal.toFixed(2)),
-        location: locationName,
-        matched,
-        unmatched,
-      }),
-      { status: 200, headers: { 'Content-Type': 'application/json' } }
-    );
+  // Default action: sync
+  try {
+    const res = await runHouseholdSync({
+      supabase,
+      householdId,
+      krogerClientId,
+      krogerClientSecret,
+      geminiKey,
+      dryRun: Boolean(body.dry_run),
+      postSummary: body.post_summary !== false,
+      testItems: body.test_items,
+      assistantLabel,
+    });
+    return jsonResponse(req, res.status, res.body);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[hearth-kroger] sync error:', msg);
-    return new Response(JSON.stringify({ error: msg }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    });
+    return jsonResponse(req, 500, { ok: false, error: 'Could not sync items to your Kroger cart right now.' });
   }
 });

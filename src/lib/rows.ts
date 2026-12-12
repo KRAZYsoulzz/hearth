@@ -6,6 +6,7 @@ import type {
   CalendarEvent,
   Chore,
   ChoreInstance,
+  FoodProfile,
   GroceryItem,
   HoneyDoDetail,
   HoneyDoDetailAddedByType,
@@ -64,7 +65,27 @@ function asTextList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
 }
 
-export function mapPerson(row: { id: string; name: string; color: string; avatar: string; avatar_photo_path?: string | null; sort_order: number; notify_reminders?: boolean | null; notify_notes?: boolean | null; notify_inbox?: boolean | null; notify_chores?: boolean | null }): Person {
+function asFoodProfile(value: unknown): FoodProfile | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const raw = value as Record<string, unknown>
+  if (Object.keys(raw).length === 0) return null
+  const role = raw.role === 'adult' || raw.role === 'teen' || raw.role === 'kid' || raw.role === 'toddler' ? raw.role : ''
+  const spiceLevel = raw.spiceLevel === 'none' || raw.spiceLevel === 'mild' || raw.spiceLevel === 'medium' || raw.spiceLevel === 'spicy' ? raw.spiceLevel : ''
+  return {
+    role,
+    dietStyle: asTextList(raw.dietStyle),
+    healthGoals: asTextList(raw.healthGoals),
+    allergies: asTextList(raw.allergies),
+    dislikes: asTextList(raw.dislikes),
+    loves: asTextList(raw.loves),
+    spiceLevel,
+    quirks: asTextList(raw.quirks),
+    pullNote: typeof raw.pullNote === 'string' ? raw.pullNote.trim() : '',
+    completedAt: typeof raw.completedAt === 'string' && raw.completedAt ? raw.completedAt : null,
+  }
+}
+
+export function mapPerson(row: { id: string; name: string; color: string; avatar: string; avatar_photo_path?: string | null; food_profile?: unknown; sort_order: number; notify_reminders?: boolean | null; notify_notes?: boolean | null; notify_inbox?: boolean | null; notify_chores?: boolean | null }): Person {
   const avatar: AvatarId = isAvatar(row.avatar) ? row.avatar : 'sprout'
   return {
     id: row.id,
@@ -72,6 +93,7 @@ export function mapPerson(row: { id: string; name: string; color: string; avatar
     color: row.color,
     avatar,
     avatarPhotoPath: row.avatar_photo_path ?? null,
+    foodProfile: asFoodProfile(row.food_profile),
     sortOrder: row.sort_order,
     notify: {
       reminders: row.notify_reminders ?? DEFAULT_NOTIFY.reminders,
@@ -270,6 +292,7 @@ export function mapMessage(row: {
   person_id: string | null
   author_label: string
   body: string
+  photo_path?: string | null
   status: string
   addressee?: string | null
   created_at: string
@@ -280,6 +303,7 @@ export function mapMessage(row: {
     personId: row.person_id,
     authorLabel: row.author_label,
     body: row.body,
+    photoPath: row.photo_path ?? null,
     status: row.status === 'seen' || row.status === 'handled' ? row.status : 'new',
     addressee: row.addressee === 'pip' ? 'pip' : 'house_pip',
     createdAt: row.created_at,
@@ -455,6 +479,7 @@ export function messageToRow(message: Message, householdId: string) {
     person_id: message.personId,
     author_label: message.authorLabel,
     body: message.body,
+    photo_path: message.photoPath && !message.photoPath.startsWith('data:') ? message.photoPath : null,
     status: message.status,
     addressee: message.addressee ?? 'house_pip',
     created_at: message.createdAt,

@@ -7,8 +7,11 @@ import type { GroceryItem, Meal } from '../types.ts'
 import { DinnerCard, Empty, PersonMultiChips, Sheet } from './bits.tsx'
 import { HearthGlassLayer, HearthGlassLens } from './HearthGlass.tsx'
 import { DinnerRouletteSheet } from './DinnerRouletteSheet.tsx'
+import { GroceryCartSheet } from './GroceryCartSheet.tsx'
+import { MealOnboardingSheet } from './MealOnboardingSheet.tsx'
 import { IngredientGroceryPicker, RecipeCard } from './RecipeCard.tsx'
 import { WeekBar, type DayMark } from './WeekBar.tsx'
+import { isFoodProfileComplete } from '../lib/foodProfiles.ts'
 
 export function MealsView({ weekStart, selected, today, onSelect, onShift, onToday }: { weekStart: string; selected: string; today: string; onSelect: (iso: string) => void; onShift: (dir: -1 | 1) => void; onToday: () => void }) {
   const api = useHousehold()
@@ -16,11 +19,16 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
   const [pane, setPane] = useState<'dinner' | 'groceries'>('dinner')
   const [sheetMeal, setSheetMeal] = useState<{ date: string; meal?: Meal } | null>(null)
   const [showRoulette, setShowRoulette] = useState(false)
+  const [showMealOnboarding, setShowMealOnboarding] = useState(false)
+  const [showCartSheet, setShowCartSheet] = useState(false)
   const [showWeekImport, setShowWeekImport] = useState(false)
   const [pickingRecipeId, setPickingRecipeId] = useState<string | null>(null)
   const [importToast, setImportToast] = useState<string | null>(null)
   const [groupByAisle, setGroupByAisle] = useState(true)
   if (!data) return null
+  const completedProfiles = data.people.filter((p) => isFoodProfileComplete(p.foodProfile)).length
+  const needsMealOnboarding = data.people.length > 0 && completedProfiles < data.people.length
+  const assistantName = data.household.assistantName || 'House Pip'
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const marks: Record<string, DayMark> = {}
   for (const day of days) {
@@ -127,7 +135,35 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
             </div>
 
             {/* 7-day weekly dinner lineup */}
-            <div className="desk-meals-secondary">
+            <div className="desk-meals-secondary stack" style={{ gap: '12px' }}>
+              {data.people.length > 0 && (
+                <section className="card meal-profiles-cta" aria-label="Family meal profiles">
+                  <div className="meal-profiles-cta-copy">
+                    <span className="kicker" style={{ margin: 0 }}>
+                      {needsMealOnboarding ? 'Meal Onboarding' : 'Family Taste Map'}
+                    </span>
+                    <strong>
+                      {needsMealOnboarding
+                        ? `Teach ${assistantName} what everyone eats`
+                        : `${completedProfiles} of ${data.people.length} taste profiles ready`}
+                    </strong>
+                    <p className="meta" style={{ margin: '2px 0 0' }}>
+                      {needsMealOnboarding
+                        ? 'Quick tap-through for allergies, likes, dislikes, health goals & quirks.'
+                        : 'Used automatically for recipe cards, meal plans & portion pulls.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className={needsMealOnboarding ? 'btn btn-sm btn-accent' : 'btn secondary btn-sm'}
+                    onClick={() => setShowMealOnboarding(true)}
+                  >
+                    {needsMealOnboarding
+                      ? (completedProfiles > 0 ? `Continue (${completedProfiles}/${data.people.length})` : 'Start setup')
+                      : 'Edit tastes'}
+                  </button>
+                </section>
+              )}
               <section className="card week-meals-card" aria-label="This week's dinners">
                 <span className="kicker">This week&apos;s dinners</span>
                 <div className="week-meals-list">
@@ -188,6 +224,10 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
             }}
             onClose={() => setShowRoulette(false)}
           />
+          <MealOnboardingSheet
+            open={showMealOnboarding}
+            onClose={() => setShowMealOnboarding(false)}
+          />
         </>
       )}
       {pane === 'groceries' && (
@@ -219,8 +259,21 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
               )}
             </div>
             <div className="desk-grocery-staples-col stack">
-              {weekRecipeMeals.length > 0 && (
-                <div className="grocery-tools-row">
+              <div className="grocery-tools-row">
+                <button
+                  type="button"
+                  data-glass-host
+                  className="btn btn-sm btn-accent grocery-cart-btn"
+                  onClick={() => setShowCartSheet(true)}
+                >
+                  <HearthGlassLayer variant="cta" optics={{ tintColor: '#e07a4c' }} />
+                  <span>
+                    {uncheckedGroceries.length > 0
+                      ? `Send to Cart (${uncheckedGroceries.length})`
+                      : 'Kroger & Store Carts'}
+                  </span>
+                </button>
+                {weekRecipeMeals.length > 0 && (
                   <button
                     type="button"
                     className="chip grocery-week-chip"
@@ -232,8 +285,8 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
                   >
                     🍽️ From this week&apos;s dinners ({weekRecipeMeals.length})
                   </button>
-                </div>
-              )}
+                )}
+              </div>
               <div>
                 <p className="kicker" style={{ marginBottom: '6px' }}>Quick staples</p>
                 <div className="chips" role="group" aria-label="Quick add staples">
@@ -343,6 +396,10 @@ export function MealsView({ weekStart, selected, today, onSelect, onShift, onTod
             </>
           )}
 
+          <GroceryCartSheet
+            open={showCartSheet}
+            onClose={() => setShowCartSheet(false)}
+          />
           <Sheet
             open={showWeekImport}
             title={pickingRecipe ? pickingRecipe.title : "Pull from this week's dinners"}

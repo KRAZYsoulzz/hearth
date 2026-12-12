@@ -1,5 +1,7 @@
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config.ts'
 import { resolveTimeZone } from '../dates.ts'
+import { formatFamilyFoodProfiles } from './foodProfiles.ts'
+import type { Person } from '../types.ts'
 
 export type BotSetupGuideInput = {
   householdId: string
@@ -8,6 +10,7 @@ export type BotSetupGuideInput = {
   honeyDoLabel?: string | null
   locationName?: string | null
   timezone?: string | null
+  people?: Array<Pick<Person, 'name' | 'foodProfile'>>
   supabaseUrl?: string
   publishableKey?: string
 }
@@ -21,6 +24,8 @@ export function buildBotSetupGuide(input: BotSetupGuideInput): string {
   const timezone = resolveTimeZone(input.timezone)
   const baseUrl = (input.supabaseUrl || SUPABASE_URL).replace(/\/+$/, '')
   const apiKey = input.publishableKey || SUPABASE_ANON_KEY
+
+  const familyProfiles = input.people ? formatFamilyFoodProfiles(input.people) : ''
 
   return `# Hearth Household Assistant Setup Guide
 
@@ -65,14 +70,14 @@ Content-Type: application/json
 
 When you first connect to **${householdName}**:
 1. **Read household context:**
-   - \`GET /rest/v1/households?id=eq.${householdId}&select=id,name,assistant_name,debrief_style,debrief_include_tomorrow,honey_do_label,show_nutrition,banner_photo_path\`
-   - \`GET /rest/v1/people?household_id=eq.${householdId}&select=id,name,color,avatar,avatar_photo_path,sort_order\`
+   - \`GET /rest/v1/households?id=eq.${householdId}&select=id,name,assistant_name,built_in_assistant,assistant_memory,debrief_style,debrief_include_tomorrow,honey_do_label,show_nutrition,banner_photo_path\`
+   - \`GET /rest/v1/people?household_id=eq.${householdId}&select=id,name,color,avatar,avatar_photo_path,food_profile,sort_order\`
 2. **Confirm your name:** If the family wants to rename you, update \`PATCH /rest/v1/households?id=eq.${householdId}\` with \`{ "assistant_name": "<Name>" }\`.
 3. **Interview the family (save answers in your memory):**
    - **Everyone's dietary profile:** allergies/intolerances (hard rules), likes/dislikes, health or nutrition goals, spice tolerance, and any \`PULL|\` portion rules (e.g., setting aside a plain portion before adding sauce or spice).
    - **Everyday routines & rhythms:** unwritten weekly routines (school drop-off/pickup, sports, trash nights), target bedtimes/wake times, work/commute windows, usual weeknight vs. weekend dinner times, and protected family times where no chores should be scheduled.
    - **Groceries & routines:** preferred store, pickup/order day, budget cap, and whether checkout always needs explicit approval.
-4. **Post a warm welcome note** in \`assistant_notes\` (\`note_type: "debrief"\`) introducing yourself.
+4. **Post a warm welcome note** in \`assistant_notes\` (\`note_type: "debrief"\`) introducing yourself.${familyProfiles ? `\n\n### Saved Family Meal Profiles\n${familyProfiles}` : ''}
 
 ---
 

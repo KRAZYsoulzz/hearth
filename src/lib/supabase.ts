@@ -177,6 +177,7 @@ const MIGRATION_BOOK = 'Apply supabase/migrations/005_recipe_book.sql in the SQL
 const PERSON_BASE = 'id, name, color, avatar, sort_order'
 const PERSON_EXTRA = `${PERSON_BASE}, notify_reminders, notify_notes, notify_inbox, notify_chores`
 const PERSON_MEDIA = `${PERSON_EXTRA}, avatar_photo_path`
+const PERSON_FULL = `${PERSON_MEDIA}, food_profile`
 const INSTANCE_BASE = 'id, chore_id, scheduled_date, assignee_id, status'
 const INSTANCE_MULTI = `${INSTANCE_BASE}, assignee_ids`
 const EVENT_BASE = 'id, title, person_id, start_time, end_time, leave_time, notes, days_of_week, event_date'
@@ -214,6 +215,30 @@ export function onSchemaChange(listener: () => void): () => void {
 }
 
 async function loadHousehold(householdId: string): Promise<Household> {
+  const withAssistant = await supabase
+    .from('households')
+    .select('id, name, assistant_name, built_in_assistant, assistant_memory, debrief_style, debrief_include_tomorrow, honey_do_label, show_nutrition, banner_photo_path, location_name, latitude, longitude, timezone')
+    .eq('id', householdId)
+    .single()
+  if (!withAssistant.error && withAssistant.data) {
+    return {
+      id: withAssistant.data.id as string,
+      name: withAssistant.data.name as string,
+      assistantName: (withAssistant.data.assistant_name as string) || 'House Pip',
+      builtInAssistant: withAssistant.data.built_in_assistant !== false,
+      assistantMemory: typeof withAssistant.data.assistant_memory === 'string' ? withAssistant.data.assistant_memory : '',
+      debriefStyle: (withAssistant.data.debrief_style as 'detailed' | 'brief') || 'detailed',
+      debriefIncludeTomorrow: withAssistant.data.debrief_include_tomorrow !== false,
+      honeyDoLabel: (withAssistant.data.honey_do_label as string) || 'Honey-Do List',
+      showNutrition: withAssistant.data.show_nutrition !== false,
+      bannerPhotoPath: (withAssistant.data.banner_photo_path as string | null) ?? null,
+      locationName: (withAssistant.data.location_name as string | null) ?? null,
+      latitude: typeof withAssistant.data.latitude === 'number' ? withAssistant.data.latitude : null,
+      longitude: typeof withAssistant.data.longitude === 'number' ? withAssistant.data.longitude : null,
+      timezone: (withAssistant.data.timezone as string | null) ?? null,
+    }
+  }
+  if (!isMissingColumn(withAssistant.error)) throw withAssistant.error
   const withLocation = await supabase
     .from('households')
     .select('id, name, assistant_name, debrief_style, debrief_include_tomorrow, honey_do_label, show_nutrition, banner_photo_path, location_name, latitude, longitude, timezone')
@@ -224,6 +249,8 @@ async function loadHousehold(householdId: string): Promise<Household> {
       id: withLocation.data.id as string,
       name: withLocation.data.name as string,
       assistantName: (withLocation.data.assistant_name as string) || 'House Pip',
+      builtInAssistant: true,
+      assistantMemory: '',
       debriefStyle: (withLocation.data.debrief_style as 'detailed' | 'brief') || 'detailed',
       debriefIncludeTomorrow: withLocation.data.debrief_include_tomorrow !== false,
       honeyDoLabel: (withLocation.data.honey_do_label as string) || 'Honey-Do List',
@@ -330,7 +357,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     }),
     loadInstances(householdId),
     supabase.from('grocery_items').select('id, name, done, sort_order').eq('household_id', householdId).order('sort_order'),
-    supabase.from('messages').select('id, author_kind, person_id, author_label, body, status, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(300),
+    loadMessages(householdId),
     supabase.from('assistant_notes').select('id, note_type, title, body, note_date, dismissed, created_at').eq('household_id', householdId).order('created_at', { ascending: false }).limit(100),
     supabase.from('reminders').select('id, body, due_at, person_id, repeat, done, completed_at, created_at').eq('household_id', householdId).order('due_at').limit(300),
     loadMeals(householdId),
@@ -341,7 +368,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     loadHoneyDo(householdId),
     loadSharedEventPeople(householdId),
   ])
-  const error = [chores, groceries, messages, notes, reminders].find((result) => result.error)?.error
+  const error = [chores, groceries, notes, reminders].find((result) => result.error)?.error
   if (error) throw error
   noteCaps({ eventExtras: events.extras, mealExtras: meals.extras, recipes: recipes.ok, signals: signals.ok })
   const mappedPeople = people.rows.map((row) => mapPerson(row as never))
@@ -357,7 +384,7 @@ export async function fetchAll(householdId: string): Promise<Data> {
     meals: meals.rows.map((row) => mapMeal(row as never)),
     groceries: (groceries.data ?? []).map((row) => mapGrocery(row as never)),
     events: resolveSharedPeople(filterHiddenEvents(events.rows.map((row) => mapEvent(row as never))), mappedPeople, sharedPeople, householdId),
-    messages: (messages.data ?? []).map((row) => mapMessage(row as never)).reverse(),
+    messages: messages.rows.map((row) => mapMessage(row as never)).reverse(),
     notes: (notes.data ?? []).map((row) => mapNote(row as never)),
     reminders: (reminders.data ?? []).map((row) => mapReminder(row as never)),
     recipes: recipes.rows.map((row) => mapRecipe(row as never)),
@@ -411,7 +438,29 @@ async function loadHoneyDo(householdId: string): Promise<{ items: unknown[]; det
   }
 }
 
+async function loadMessages(householdId: string): Promise<{ rows: unknown[] }> {
+  const full = await supabase
+    .from('messages')
+    .select('id, author_kind, person_id, author_label, body, photo_path, status, addressee, created_at')
+    .eq('household_id', householdId)
+    .order('created_at', { ascending: false })
+    .limit(300)
+  if (!full.error) return { rows: full.data ?? [] }
+  if (!isMissingColumn(full.error)) throw full.error
+  const base = await supabase
+    .from('messages')
+    .select('id, author_kind, person_id, author_label, body, status, created_at')
+    .eq('household_id', householdId)
+    .order('created_at', { ascending: false })
+    .limit(300)
+  if (base.error) throw base.error
+  return { rows: base.data ?? [] }
+}
+
 async function loadPeople(householdId: string): Promise<{ rows: unknown[] }> {
+  const full = await supabase.from('people').select(PERSON_FULL).eq('household_id', householdId).order('sort_order')
+  if (!full.error) return { rows: full.data ?? [] }
+  if (!isMissingColumn(full.error)) throw full.error
   const media = await supabase.from('people').select(PERSON_MEDIA).eq('household_id', householdId).order('sort_order')
   if (!media.error) return { rows: media.data ?? [] }
   if (!isMissingColumn(media.error)) throw media.error
@@ -752,6 +801,8 @@ export async function applyChange(change: Change, householdId: string) {
     const patch: Record<string, unknown> = {}
     if (change.patch.name !== undefined) patch.name = change.patch.name
     if (change.patch.assistantName !== undefined) patch.assistant_name = change.patch.assistantName
+    if (change.patch.builtInAssistant !== undefined) patch.built_in_assistant = change.patch.builtInAssistant
+    if (change.patch.assistantMemory !== undefined) patch.assistant_memory = change.patch.assistantMemory
     if (change.patch.debriefStyle !== undefined) patch.debrief_style = change.patch.debriefStyle
     if (change.patch.debriefIncludeTomorrow !== undefined) patch.debrief_include_tomorrow = change.patch.debriefIncludeTomorrow
     if (change.patch.honeyDoLabel !== undefined) patch.honey_do_label = change.patch.honeyDoLabel
@@ -793,10 +844,10 @@ export async function applyChange(change: Change, householdId: string) {
 const EXTRA_KEYS: Record<string, string[]> = {
   events: ['all_day', 'end_date', 'exception_dates', 'share_scope', 'shared_with_household_id', 'source', 'external_id', 'external_calendar_id'],
   meals: ['dinner_time', 'recipe_id'],
-  people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores', 'avatar_photo_path'],
+  people: ['notify_reminders', 'notify_notes', 'notify_inbox', 'notify_chores', 'avatar_photo_path', 'food_profile'],
   chores: ['assignee_ids'],
   recipes: ['emoji', 'subtitle', 'servings_label', 'protein_note', 'timing_label', 'footer', 'kind', 'favorite', 'is_shared', 'calories', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugar_g', 'sodium_mg'],
-  messages: ['addressee'],
+  messages: ['addressee', 'photo_path'],
 }
 
 function migrationMessage(table: string): string {
@@ -890,11 +941,25 @@ function relaxRow(table: string, row: Record<string, unknown>, error: QueryError
     const bookColumn = column === 'kind' || column === 'favorite'
     if (bookColumn || (column == null && !extrasMatter(table, row))) return withoutBook(row)
   }
-  if (table === 'messages' && 'addressee' in row) {
+  if (table === 'messages' && ('addressee' in row || 'photo_path' in row)) {
     const column = missingColumn(error)
+    if (column === 'photo_path' && 'photo_path' in row) {
+      const next = { ...row }
+      delete next.photo_path
+      return next
+    }
     if (column === 'addressee' || column == null) {
       const next = { ...row }
       delete next.addressee
+      if (column == null) delete next.photo_path
+      return next
+    }
+  }
+  if (table === 'people' && 'food_profile' in row) {
+    const column = missingColumn(error)
+    if (column === 'food_profile') {
+      const next = { ...row }
+      delete next.food_profile
       return next
     }
   }
@@ -1000,6 +1065,17 @@ export async function uploadHouseholdBanner(householdId: string, file: File): Pr
   const { error } = await supabase.storage.from('household-media').upload(path, file, {
     contentType: file.type || 'image/jpeg',
     upsert: true,
+  })
+  if (error) throw error
+  return path
+}
+
+export async function uploadChatPhoto(householdId: string, file: File): Promise<string> {
+  const ext = validateImageFile(file)
+  const path = `${householdId}/chat/${crypto.randomUUID()}.${ext}`
+  const { error } = await supabase.storage.from('household-media').upload(path, file, {
+    contentType: file.type || 'image/jpeg',
+    upsert: false,
   })
   if (error) throw error
   return path

@@ -28,6 +28,9 @@ import { buildBotSetupGuide } from '../lib/botPrompt.ts'
 import { COMMON_TIMEZONES, resolveTimeZone } from '../dates.ts'
 import { searchLocations, type GeoPlace } from '../lib/geocode.ts'
 import { getThemePref, setThemePref, type ThemePref } from '../lib/theme.ts'
+import { isFoodProfileComplete } from '../lib/foodProfiles.ts'
+import { GroceryCartSheet } from './GroceryCartSheet.tsx'
+import { MealOnboardingSheet } from './MealOnboardingSheet.tsx'
 
 export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const api = useHousehold()
@@ -38,6 +41,10 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
   // Identity & Debriefs
   const [householdName, setHouseholdName] = useState(household?.name ?? 'Our Hearth')
   const [assistantName, setAssistantName] = useState(household?.assistantName ?? 'House Pip')
+  const [builtInAssistant, setBuiltInAssistant] = useState<boolean>(household?.builtInAssistant !== false)
+  const [assistantMemory, setAssistantMemory] = useState<string>(household?.assistantMemory ?? '')
+  const [mealOnboardOpen, setMealOnboardOpen] = useState(false)
+  const [cartSheetOpen, setCartSheetOpen] = useState(false)
   const [honeyDoLabel, setHoneyDoLabel] = useState(household?.honeyDoLabel ?? 'Honey-Do List')
   const [debriefStyle, setDebriefStyle] = useState<'detailed' | 'brief'>(household?.debriefStyle ?? 'detailed')
   const [includeTomorrow, setIncludeTomorrow] = useState<boolean>(household?.debriefIncludeTomorrow !== false)
@@ -117,6 +124,8 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     if (household) {
       setHouseholdName(household.name)
       setAssistantName(household.assistantName ?? 'House Pip')
+      setBuiltInAssistant(household.builtInAssistant !== false)
+      setAssistantMemory(household.assistantMemory ?? '')
       setHoneyDoLabel(household.honeyDoLabel ?? 'Honey-Do List')
       setDebriefStyle(household.debriefStyle ?? 'detailed')
       setIncludeTomorrow(household.debriefIncludeTomorrow !== false)
@@ -303,10 +312,17 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
     api.updateHouseholdSettings({
       name: householdName,
       assistantName,
+      builtInAssistant,
+      assistantMemory,
       honeyDoLabel,
       debriefStyle,
       debriefIncludeTomorrow: includeTomorrow,
     })
+  }
+
+  function handleBuiltInAssistantChange(enabled: boolean) {
+    setBuiltInAssistant(enabled)
+    api.updateHouseholdSettings({ builtInAssistant: enabled })
   }
 
   async function handleSearchLocation(e: React.FormEvent) {
@@ -426,6 +442,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
       : 'Synced'
 
   return (
+    <>
     <Sheet open={open} title="Options & Settings" onClose={onClose}>
       <div className="stack settings-stack">
 
@@ -783,8 +800,86 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
             />
           </label>
           <p className="hint" style={{ fontSize: '0.82rem' }}>
-            Your Grok Bot / assistant signs morning debriefs and recipe cards with this name.
+            Your assistant signs morning debriefs, chat replies, and recipe cards with this name.
           </p>
+
+          <div
+            style={{
+              marginTop: '4px',
+              padding: '12px',
+              borderRadius: '10px',
+              background: 'var(--card-subtle, rgba(0,0,0,0.03))',
+              border: '1px solid var(--line, #eee)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <label className="checkline" style={{ alignItems: 'flex-start' }}>
+              <input
+                type="checkbox"
+                checked={builtInAssistant}
+                onChange={(e) => handleBuiltInAssistantChange(e.target.checked)}
+                style={{ marginTop: '3px' }}
+              />
+              <span>
+                <strong style={{ display: 'block', fontSize: '0.92rem' }}>Built-in Hearth assistant</strong>
+                <span className="meta" style={{ fontSize: '0.82rem' }}>
+                  On by default. Replies in Messages, reads recipe photos, plans dinners, and adds groceries. Turn this off if you have your own external Grok or Gemini bot connected.
+                </span>
+              </span>
+            </label>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px solid var(--line, #eee)' }}>
+              <div>
+                <strong style={{ fontSize: '0.88rem', display: 'block' }}>Family Meal Profiles</strong>
+                <span className="meta" style={{ fontSize: '0.8rem' }}>
+                  {people.filter((p) => isFoodProfileComplete(p.foodProfile)).length} of {people.length} completed
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn secondary btn-sm"
+                onClick={() => setMealOnboardOpen(true)}
+              >
+                🍽️ Set up tastes
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px solid var(--line, #eee)' }}>
+              <div>
+                <strong style={{ fontSize: '0.88rem', display: 'block' }}>Grocery Carts</strong>
+                <span className="meta" style={{ fontSize: '0.8rem' }}>
+                  Link Kroger Pickup or quick-shop other stores
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn secondary btn-sm"
+                onClick={() => setCartSheetOpen(true)}
+              >
+                Kroger &amp; Stores
+              </button>
+            </div>
+
+            <details style={{ fontSize: '0.84rem' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Household memory notes</summary>
+              <div className="stack" style={{ gap: '6px', marginTop: '8px' }}>
+                <textarea
+                  rows={4}
+                  value={assistantMemory}
+                  onChange={(e) => setAssistantMemory(e.target.value)}
+                  onBlur={handleSaveAssistant}
+                  placeholder="Routines, preferred grocery store, dinner time goals, or house rules for your assistant…"
+                  maxLength={8000}
+                />
+                <span className="meta" style={{ fontSize: '0.78rem' }}>
+                  Saves automatically when you leave the box.
+                </span>
+              </div>
+            </details>
+          </div>
+
           <label>
             <span className="kicker" style={{ display: 'block', marginBottom: '4px' }}>Honey-Do List Name</span>
             <input
@@ -881,6 +976,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                     honeyDoLabel: household.honeyDoLabel,
                     locationName: household.locationName,
                     timezone: household.timezone,
+                    people,
                   })
                   void navigator.clipboard.writeText(guide)
                   setGuideCopied(true)
@@ -908,6 +1004,7 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
                   honeyDoLabel: household.honeyDoLabel,
                   locationName: household.locationName,
                   timezone: household.timezone,
+                  people,
                 })}
                 onClick={(e) => (e.target as HTMLTextAreaElement).select()}
                 style={{ fontFamily: 'monospace', fontSize: '0.75rem', width: '100%' }}
@@ -1304,6 +1401,9 @@ export function OptionsSheet({ open, onClose }: { open: boolean; onClose: () => 
         </div>
       </div>
     </Sheet>
+    <MealOnboardingSheet open={mealOnboardOpen} onClose={() => setMealOnboardOpen(false)} />
+    <GroceryCartSheet open={cartSheetOpen} onClose={() => setCartSheetOpen(false)} />
+    </>
   )
 }
 

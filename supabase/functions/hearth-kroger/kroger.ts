@@ -104,15 +104,29 @@ export async function getClientCredentialsToken(
   return data.access_token;
 }
 
-export async function findRufeSnowLocation(
+export interface KrogerLocation {
+  locationId: string;
+  name: string;
+  chain: string;
+  address: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  label: string;
+}
+
+export async function searchKrogerLocations(
   accessToken: string,
-  zipCode = '76248',
-  streetHint = 'rufe snow'
-): Promise<{ locationId: string; name: string }> {
+  zipCode: string,
+  limit = 10
+): Promise<KrogerLocation[]> {
+  const cleanZip = zipCode.replace(/\D/g, '').slice(0, 5);
+  if (cleanZip.length !== 5) {
+    throw new Error('Enter a valid 5-digit ZIP code.');
+  }
   const params = new URLSearchParams({
-    'filter.zipCode.near': zipCode,
-    'filter.chain': 'Kroger',
-    'filter.limit': '10',
+    'filter.zipCode.near': cleanZip,
+    'filter.limit': String(Math.min(20, Math.max(1, limit))),
   });
   const res = await fetch(`${KROGER_API_BASE}/locations?${params.toString()}`, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
@@ -123,24 +137,54 @@ export async function findRufeSnowLocation(
   }
   const json = (await res.json()) as {
     data?: Array<{
-      locationId: string;
+      locationId?: string;
       name?: string;
-      address?: { addressLine1?: string; city?: string };
+      chain?: string;
+      address?: {
+        addressLine1?: string;
+        city?: string;
+        state?: string;
+        zipCode?: string;
+      };
     }>;
   };
-  const locations = json.data ?? [];
+  return (json.data ?? [])
+    .filter((loc) => Boolean(loc.locationId))
+    .map((loc) => {
+      const name = loc.name ?? loc.chain ?? 'Kroger Store';
+      const address = loc.address?.addressLine1 ?? '';
+      const city = loc.address?.city ?? '';
+      const state = loc.address?.state ?? '';
+      const zip = loc.address?.zipCode ?? cleanZip;
+      const label = [name, address, city].filter(Boolean).join(' — ');
+      return {
+        locationId: loc.locationId!,
+        name,
+        chain: loc.chain ?? 'Kroger',
+        address,
+        city,
+        state,
+        zipCode: zip,
+        label,
+      };
+    });
+}
+
+export async function findRufeSnowLocation(
+  accessToken: string,
+  zipCode = '76248',
+  streetHint = 'rufe snow'
+): Promise<{ locationId: string; name: string }> {
+  const locations = await searchKrogerLocations(accessToken, zipCode, 10);
   const preferred =
     locations.find((loc) =>
-      `${loc.name ?? ''} ${loc.address?.addressLine1 ?? ''}`.toLowerCase().includes(streetHint.toLowerCase())
+      `${loc.name} ${loc.address}`.toLowerCase().includes(streetHint.toLowerCase())
     ) ?? locations[0];
 
   if (!preferred?.locationId) {
     throw new Error(`No Kroger location found near ${zipCode}`);
   }
-  const label = [preferred.name, preferred.address?.addressLine1, preferred.address?.city]
-    .filter(Boolean)
-    .join(' — ');
-  return { locationId: preferred.locationId, name: label };
+  return { locationId: preferred.locationId, name: preferred.label };
 }
 
 export async function searchPickupProducts(

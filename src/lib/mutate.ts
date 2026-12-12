@@ -55,6 +55,8 @@ export type HouseholdSettingsPatch = Partial<
     Household,
     | 'name'
     | 'assistantName'
+    | 'builtInAssistant'
+    | 'assistantMemory'
     | 'debriefStyle'
     | 'debriefIncludeTomorrow'
     | 'honeyDoLabel'
@@ -106,6 +108,8 @@ export function updateHouseholdSettings(data: Data, patch: HouseholdSettingsPatc
   if (!name || name.length > 80) return fail(data, 'Give the hearth a short name.')
   const assistantName = patch.assistantName !== undefined ? patch.assistantName.trim() : (data.household.assistantName ?? 'House Pip')
   if (!assistantName || assistantName.length > 60) return fail(data, 'Give the assistant a short name.')
+  const builtInAssistant = patch.builtInAssistant !== undefined ? patch.builtInAssistant : (data.household.builtInAssistant !== false)
+  const assistantMemory = patch.assistantMemory !== undefined ? patch.assistantMemory.trim().slice(0, 8000) : (data.household.assistantMemory ?? '')
   const debriefStyle = patch.debriefStyle !== undefined ? patch.debriefStyle : (data.household.debriefStyle ?? 'detailed')
   const debriefIncludeTomorrow = patch.debriefIncludeTomorrow !== undefined ? patch.debriefIncludeTomorrow : (data.household.debriefIncludeTomorrow ?? true)
   const honeyDoLabel = patch.honeyDoLabel !== undefined ? patch.honeyDoLabel.trim() : (data.household.honeyDoLabel ?? 'Honey-Do List')
@@ -126,6 +130,8 @@ export function updateHouseholdSettings(data: Data, patch: HouseholdSettingsPatc
     ...data.household,
     name,
     assistantName,
+    builtInAssistant,
+    assistantMemory,
     debriefStyle,
     debriefIncludeTomorrow,
     honeyDoLabel,
@@ -143,6 +149,8 @@ export function updateHouseholdSettings(data: Data, patch: HouseholdSettingsPatc
     debriefIncludeTomorrow,
     showNutrition,
   }
+  if (patch.builtInAssistant !== undefined) changePatch.builtInAssistant = builtInAssistant
+  if (patch.assistantMemory !== undefined) changePatch.assistantMemory = assistantMemory
   if (patch.honeyDoLabel !== undefined) changePatch.honeyDoLabel = honeyDoLabel
   if (patch.bannerPhotoPath !== undefined) changePatch.bannerPhotoPath = bannerPhotoPath
   if (patch.locationName !== undefined) changePatch.locationName = locationName
@@ -168,7 +176,7 @@ export function addPerson(data: Data, input: { name: string; color: string; avat
   }
 }
 
-export function updatePerson(data: Data, id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'avatar' | 'avatarPhotoPath'>>): Result {
+export function updatePerson(data: Data, id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'avatar' | 'avatarPhotoPath' | 'foodProfile'>>): Result {
   const current = data.people.find((person) => person.id === id)
   if (!current) return fail(data, 'That person is gone.')
   const name = patch.name === undefined ? current.name : patch.name.trim()
@@ -179,6 +187,7 @@ export function updatePerson(data: Data, id: string, patch: Partial<Pick<Person,
   if (patch.color !== undefined) rowPatch.color = patch.color
   if (patch.avatar !== undefined) rowPatch.avatar = patch.avatar
   if (patch.avatarPhotoPath !== undefined) rowPatch.avatar_photo_path = patch.avatarPhotoPath ?? null
+  if (patch.foodProfile !== undefined) rowPatch.food_profile = patch.foodProfile ?? {}
   return {
     data: { ...data, people: data.people.map((person) => (person.id === id ? next : person)) },
     changes: [{ type: 'update', table: 'people', id, patch: rowPatch }],
@@ -1220,10 +1229,17 @@ export function removeEvent(data: Data, id: string): Result {
   }
 }
 
-export function sendMessage(data: Data, personId: string, text: string, addressee: MessageAddressee = 'house_pip'): Result {
+export function sendMessage(
+  data: Data,
+  personId: string,
+  text: string,
+  addressee: MessageAddressee = 'house_pip',
+  photoPath?: string | null,
+): Result {
   const person = data.people.find((item) => item.id === personId)
   if (!person) return fail(data, 'Pick who is writing.')
-  const body = text.trim()
+  const cleanPhoto = photoPath?.trim() || null
+  const body = text.trim() || (cleanPhoto ? 'Shared a photo' : '')
   if (!body) return fail(data, 'Write a note first.')
   if (body.length > 2000) return fail(data, 'That note is a bit long.')
   const message: Message = {
@@ -1232,6 +1248,7 @@ export function sendMessage(data: Data, personId: string, text: string, addresse
     personId: person.id,
     authorLabel: person.name,
     body,
+    photoPath: cleanPhoto,
     status: 'new' as const,
     addressee: addressee === 'pip' ? 'pip' : 'house_pip',
     createdAt: new Date().toISOString(),
@@ -1239,6 +1256,38 @@ export function sendMessage(data: Data, personId: string, text: string, addresse
   return {
     data: { ...data, messages: [...data.messages, message] },
     changes: [{ type: 'insert', table: 'messages', row: messageToRow(message, data.household.id) }],
+  }
+}
+
+export function appendAssistantReply(
+  data: Data,
+  body: string,
+  handledMessageId?: string | null,
+  authorLabel?: string,
+): Result {
+  const clean = body.trim()
+  if (!clean) return { data, changes: [] }
+  const reply: Message = {
+    id: uid(),
+    authorKind: 'assistant',
+    personId: null,
+    authorLabel: authorLabel || data.household.assistantName || 'House Pip',
+    body: clean,
+    photoPath: null,
+    status: 'seen',
+    addressee: 'house_pip',
+    createdAt: new Date().toISOString(),
+  }
+  const messages = data.messages.map((m) =>
+    handledMessageId && m.id === handledMessageId ? { ...m, status: 'handled' as const } : m,
+  )
+  const changes: Change[] = [{ type: 'insert', table: 'messages', row: messageToRow(reply, data.household.id) }]
+  if (handledMessageId) {
+    changes.push({ type: 'update', table: 'messages', id: handledMessageId, patch: { status: 'handled' } })
+  }
+  return {
+    data: { ...data, messages: [...messages, reply] },
+    changes,
   }
 }
 

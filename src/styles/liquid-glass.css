@@ -1110,3 +1110,234 @@
   color: #9ba8c0;
 }
 
+/* ---------- 11. Built-In Intelligence Modal, Meal Profiles & Chat Photos (Liquid Glass) ---------- */
+
+:root:not([data-experience]) .feat-modal-back,
+:root[data-experience="classic"] .feat-modal-back {
+  z-index: 210;
+  background: rgba(12, 16, 30, 0.34);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+:root:not([data-experience]) .feat-modal,
+:root[data-experience="classic"] .feat-modal {
+  border-radius: 28px;
+  background: var(--lg-sheet-bg);
+  backdrop-filter: blur(26px) saturate(1.75);
+  -webkit-backdrop-filter: blur(26px) saturate(1.75);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    0 24px 56px rgba(15, 22, 44, 0.24),
+    inset 0 1.5px 0 var(--lg-card-rim-top),
+    inset 0 -1px 0 var(--lg-card-rim-bot);
+}
+
+:root:not([data-experience]) .feat-modal-top,
+:root[data-experience="classic"] .feat-modal-top {
+  padding-top: 6px;
+}
+
+:root:not([data-experience]) .feat-list,
+:root[data-experience="classic"] .feat-list {
+  border-top: 0;
+  gap: 8px;
+}
+
+:root:not([data-experience]) .feat-row,
+:root[data-experience="classic"] .feat-row {
+  padding: 11px 13px;
+  border-radius: 18px;
+  border: 1px solid var(--lg-card-border);
+  background: rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 3px 10px rgba(32, 42, 72, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+:root:not([data-experience]) .feat-icon,
+:root[data-experience="classic"] .feat-icon {
+  border-radius: 12px;
+  background: rgba(224, 122, 76, 0.13);
+  border: 1px solid rgba(224, 122, 76, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+:root:not([data-experience]) .feat-profile-box,
+:root[data-experience="classic"] .feat-profile-box {
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(47, 111, 98, 0.26);
+  box-shadow:
+    0 4px 12px rgba(32, 42, 72, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+:root:not([data-experience]) .feat-avatar-ring,
+:root[data-experience="classic"] .feat-avatar-ring {
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+:root:not([data-experience]) .feat-modal-actions,
+:root[data-experience="classic"] .feat-modal-actions {
+  background: transparent;
+  border-top: 0;
+  padding: 8px 20px 16px;
+}
+
+:root:not([data-experience]) .feat-primary-btn,
+:root[data-experience="classic"] .feat-primary-btn {
+  border-radius: 999px;
+  color: #ffffff;
+}
+
+:root:not([data-experience]) .feat-secondary-btn,
+:root[data-experience="classic"] .feat-secondary-btn {
+  border-radius: 999px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-card-border);
+  box-shadow:
+    0 3px 10px rgba(32, 42, 72, 0.06),
+    inset 0 1px 0 var(--lg-card-rim-top);
+}
+
+/* Dark Mode Classic: Unified Midnight-Glass surfaces for Announcement, Meal Profiles & Chat Photos */
+:root:not([data-experience])[data-theme="dark"] .feat-modal,
+:root[data-experience="classic"][data-theme="dark"] .feat-modal {
+  background: rgba(16, 21, 36, 0.84);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.56),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-row,
+:root[data-experience="classic"][data-theme="dark"] .feat-row {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-icon,
+:root[data-experience="classic"][data-theme="dark"] .feat-icon {
+  background: rgba(235, 133, 86, 0.15);
+  border-color: rgba(235, 133, 86, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-profile-box,
+:root[data-experience="classic"][data-theme="dark"] .feat-profile-box {
+  background: linear-gradient(135deg, rgba(20, 34, 42, 0.72) 0%, rgba(22, 42, 40, 0.64) 100%);
+  border-color: rgba(109, 184, 122, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-avatar-ring,
+:root[data-experience="classic"][data-theme="dark"] .feat-avatar-ring {
+  border-color: #161d31;
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-modal-actions,
+:root[data-experience="classic"][data-theme="dark"] .feat-modal-actions {
+  background: transparent;
+  border-top: 0;
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-primary-btn,
+:root[data-experience="classic"][data-theme="dark"] .feat-primary-btn {
+  color: #ffffff;
+}
+
+:root:not([data-experience])[data-theme="dark"] .feat-secondary-btn,
+:root[data-experience="classic"][data-theme="dark"] .feat-secondary-btn {
+  background: rgba(22, 29, 48, 0.74);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #eef3fc;
+}
+
+:root:not([data-experience])[data-theme="dark"] .meal-profiles-cta,
+:root[data-experience="classic"][data-theme="dark"] .meal-profiles-cta {
+  background: linear-gradient(135deg, rgba(30, 32, 52, 0.78) 0%, rgba(42, 28, 36, 0.72) 100%);
+  border-color: rgba(235, 133, 86, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+:root:not([data-experience])[data-theme="dark"] .meal-role-btn,
+:root[data-experience="classic"][data-theme="dark"] .meal-role-btn,
+:root:not([data-experience])[data-theme="dark"] .meal-spice-btn,
+:root[data-experience="classic"][data-theme="dark"] .meal-spice-btn,
+:root:not([data-experience])[data-theme="dark"] .meal-summary-card,
+:root[data-experience="classic"][data-theme="dark"] .meal-summary-card,
+:root:not([data-experience])[data-theme="dark"] .composer-photo-btn,
+:root[data-experience="classic"][data-theme="dark"] .composer-photo-btn {
+  background: rgba(22, 29, 48, 0.72);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .composer-photo-strip,
+:root[data-experience="classic"][data-theme="dark"] .composer-photo-strip {
+  background: rgba(30, 36, 56, 0.76);
+  border-color: rgba(235, 133, 86, 0.32);
+}
+
+:root:not([data-experience]) .cart-summary-bar,
+:root[data-experience="classic"] .cart-summary-bar,
+:root:not([data-experience]) .cart-store-card,
+:root[data-experience="classic"] .cart-store-card,
+:root:not([data-experience]) .cart-connect-box,
+:root[data-experience="classic"] .cart-connect-box,
+:root:not([data-experience]) .cart-result-card,
+:root[data-experience="classic"] .cart-result-card {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+:root:not([data-experience]) .cart-cta-btn,
+:root[data-experience="classic"] .cart-cta-btn,
+:root:not([data-experience]) .grocery-cart-btn,
+:root[data-experience="classic"] .grocery-cart-btn {
+  color: #ffffff;
+}
+
+:root:not([data-experience])[data-theme="dark"] .cart-summary-bar,
+:root[data-experience="classic"][data-theme="dark"] .cart-summary-bar {
+  background: rgba(36, 28, 34, 0.74);
+  border-color: rgba(235, 133, 86, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .cart-store-card,
+:root[data-experience="classic"][data-theme="dark"] .cart-store-card {
+  background: rgba(22, 29, 48, 0.72);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .cart-store-card.is-selected,
+:root[data-experience="classic"][data-theme="dark"] .cart-store-card.is-selected {
+  background: rgba(235, 133, 86, 0.18);
+  border-color: rgba(235, 133, 86, 0.55);
+}
+
+:root:not([data-experience])[data-theme="dark"] .cart-connect-box,
+:root[data-experience="classic"][data-theme="dark"] .cart-connect-box,
+:root:not([data-experience])[data-theme="dark"] .cart-result-card,
+:root[data-experience="classic"][data-theme="dark"] .cart-result-card {
+  background: rgba(20, 38, 38, 0.72);
+  border-color: rgba(109, 184, 122, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root:not([data-experience])[data-theme="dark"] .cart-quickshop-row,
+:root[data-experience="classic"][data-theme="dark"] .cart-quickshop-row {
+  background: rgba(22, 29, 48, 0.72);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+
+
+

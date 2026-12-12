@@ -144,12 +144,29 @@ export type NotifyPrefs = {
 
 export const DEFAULT_NOTIFY: NotifyPrefs = { reminders: true, notes: true, inbox: true, chores: true }
 
+export type FoodProfileRole = 'adult' | 'teen' | 'kid' | 'toddler' | ''
+export type SpiceLevel = 'none' | 'mild' | 'medium' | 'spicy' | ''
+
+export type FoodProfile = {
+  role?: FoodProfileRole
+  dietStyle?: string[]
+  healthGoals?: string[]
+  allergies?: string[]
+  dislikes?: string[]
+  loves?: string[]
+  spiceLevel?: SpiceLevel
+  quirks?: string[]
+  pullNote?: string
+  completedAt?: string | null
+}
+
 export type Person = {
   id: string
   name: string
   color: string
   avatar: AvatarId
   avatarPhotoPath?: string | null
+  foodProfile?: FoodProfile | null
   sortOrder: number
   notify: NotifyPrefs
 }
@@ -283,6 +300,7 @@ export type Message = {
   personId: string | null
   authorLabel: string
   body: string
+  photoPath?: string | null
   status: MessageStatus
   addressee: MessageAddressee
   createdAt: string
@@ -362,6 +380,8 @@ export type Household = {
   id: string
   name: string
   assistantName?: string
+  builtInAssistant?: boolean
+  assistantMemory?: string
   debriefStyle?: DebriefStyle
   debriefIncludeTomorrow?: boolean
   honeyDoLabel?: string
